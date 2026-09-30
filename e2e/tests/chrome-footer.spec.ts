@@ -1,29 +1,47 @@
 import { test, expect } from './fixtures';
 import { AppShellPage, DashboardPage } from '../pages';
 
-test.describe('Status Bar', () => {
-  test('status bar is visible on page load', async ({ appPage }) => {
+/**
+ * The app's chrome band: git status, Settings, About, Shortcuts.
+ *
+ * It used to be a 24px bar pinned across the bottom of the viewport. It is the
+ * sidebar's footer now, which is where the app shell puts chrome — the old bar
+ * painted over the shell's own bottom edge, and duplicated the theme picker
+ * and Settings link the sidebar already rendered.
+ */
+test.describe('Chrome footer', () => {
+  test('the footer is visible on page load', async ({ appPage }) => {
     const dashboard = new DashboardPage(appPage);
     await dashboard.navigate();
 
     const shell = new AppShellPage(appPage);
-    await shell.expectStatusBarVisible();
+    await shell.expectChromeFooterVisible();
   });
 
-  test('status bar exposes settings link', async ({ appPage }) => {
+  test('the footer exposes settings', async ({ appPage }) => {
     const dashboard = new DashboardPage(appPage);
     await dashboard.navigate();
 
     const shell = new AppShellPage(appPage);
-    await shell.expectSettingsLinkVisible();
+    await shell.expectSettingsControlVisible();
   });
 
-  test('status bar exposes shortcuts button', async ({ appPage }) => {
+  test('the footer exposes shortcuts', async ({ appPage }) => {
     const dashboard = new DashboardPage(appPage);
     await dashboard.navigate();
 
     const shell = new AppShellPage(appPage);
     await shell.expectShortcutsButtonVisible();
+  });
+
+  test('exactly one theme picker is on screen', async ({ appPage }) => {
+    const dashboard = new DashboardPage(appPage);
+    await dashboard.navigate();
+
+    const shell = new AppShellPage(appPage);
+    // The defect this pins: the old bar carried its own theme control while
+    // RlSidebar rendered the library's, so a user saw two.
+    await expect(shell.themeToggle).toHaveCount(1);
   });
 
   test('git status is either rendered (repo) or hidden (temp dir)', async ({ appPage }) => {
