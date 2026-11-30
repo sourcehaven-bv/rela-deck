@@ -1,4 +1,4 @@
-package dataentry
+package httpapi
 
 import (
 	"crypto/sha256"
