@@ -1,0 +1,92 @@
+# Manual run: gh workflow run bump-rela.yml --ref develop
+name: Bump rela
+
+# Moves the rela pin in go.mod to the newest rela develop commit and opens (or
+# updates) an auto-merging PR on chore/bump-rela. A chore/ branch needs no
+# ticket of its own in the Rela Tickets check. Same as `just bump-rela`.
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bump-rela
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    name: Bump rela to develop
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: chore/bump-rela
+    steps:
+      # The GitHub App token, not GITHUB_TOKEN: a PR pushed with GITHUB_TOKEN
+      # starts no CI, so its required checks never run.
+      - name: Generate app token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Bump rela
+        id: bump
+        env:
+          GOWORK: "off"
+          # setup-go sets GOTOOLCHAIN=local. auto lets go get follow a newer
+          # go/toolchain line in rela's go.mod.
+          GOTOOLCHAIN: auto
+        run: |
+          set -euo pipefail
+          go get github.com/Sourcehaven-BV/rela@develop
+          go mod tidy
+          if git diff --quiet -- go.mod go.sum; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "rela pin is already at develop."
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "version=$(go list -m -f '{{.Version}}' github.com/Sourcehaven-BV/rela)" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update PR with auto-merge
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.bump.outputs.version }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add go.mod go.sum
+          git commit -m "deps: bump rela to $VERSION"
+          git push --force-with-lease origin "$BRANCH"
+
+          PR=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --base develop \
+            --state open --json number --jq '.[0].number // empty')
+          if [[ -z "$PR" ]]; then
+            PR=$(gh pr create \
+              --repo "$GITHUB_REPOSITORY" \
+              --base develop \
+              --head "$BRANCH" \
+              --title "deps: bump rela" \
+              --body "Moves the rela pin to \`$VERSION\` (rela develop).")
+          else
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" \
+              --body "Moves the rela pin to \`$VERSION\` (rela develop)."
+          fi
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash

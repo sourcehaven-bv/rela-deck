@@ -1,0 +1,254 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+version: 2
+
+project_name: rela-deck
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  # rela-deck: the rela server with the web UI.
+  - id: rela-deck
+    main: ./cmd/rela-deck
+    binary: rela-deck
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+    flags:
+      - -trimpath
+
+  # rela-deck-docs: rela-docs with the web UI. screenshot{} links chromedp via
+  # internal/docscapture. Default (filesystem) build only: screenshot{} fails
+  # loud on the postgres build, so there is no postgres variant.
+  - id: rela-deck-docs
+    main: ./cmd/rela-deck-docs
+    binary: rela-deck-docs
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X main.Version={{.Version}}
+    flags:
+      - -trimpath
+
+  # The rela CLI, built from the rela module pinned in go.mod (the `tool`
+  # directive keeps it in the module graph), so each archive is a complete
+  # install. The main package lives in the module cache, hence no_main_check.
+  # RELA_VERSION is the pinned module version, set by the workflow.
+  - id: rela
+    main: github.com/Sourcehaven-BV/rela/cmd/rela
+    no_main_check: true
+    binary: rela
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X github.com/Sourcehaven-BV/rela/internal/cli.Version={{ envOrDefault "RELA_VERSION" .Version }}
+    flags:
+      - -trimpath
+
+  # PostgreSQL-backed variants, selected by the `postgres` build tag. Shipped
+  # under -postgres binary and archive names so they never collide with the
+  # default filesystem binaries on PATH. Deployments pull rela-deck-postgres
+  # by name.
+  - id: rela-deck-postgres
+    main: ./cmd/rela-deck
+    binary: rela-deck-postgres
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+    flags:
+      - -trimpath
+      - -tags=postgres
+
+  - id: rela-postgres
+    main: github.com/Sourcehaven-BV/rela/cmd/rela
+    no_main_check: true
+    binary: rela-postgres
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X github.com/Sourcehaven-BV/rela/internal/cli.Version={{ envOrDefault "RELA_VERSION" .Version }}
+    flags:
+      - -trimpath
+      - -tags=postgres
+
+  # SQLite-backed variants, selected by the `sqlite` build tag. Single-process
+  # by design. CGO_ENABLED=0 like every other binary: modernc.org/sqlite is
+  # pure Go.
+  - id: rela-deck-sqlite
+    main: ./cmd/rela-deck
+    binary: rela-deck-sqlite
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+    flags:
+      - -trimpath
+      - -tags=sqlite
+
+  - id: rela-sqlite
+    main: github.com/Sourcehaven-BV/rela/cmd/rela
+    no_main_check: true
+    binary: rela-sqlite
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X github.com/Sourcehaven-BV/rela/internal/cli.Version={{ envOrDefault "RELA_VERSION" .Version }}
+    flags:
+      - -trimpath
+      - -tags=sqlite
+
+archives:
+  # Default (filesystem) binaries with the matching rela CLI.
+  - id: default
+    ids:
+      - rela-deck
+      - rela-deck-docs
+      - rela
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE*
+      - README*
+      - CHANGELOG*
+
+  # PostgreSQL binaries in their own archive so a user can't extract both
+  # variants onto the same PATH.
+  - id: postgres
+    ids:
+      - rela-deck-postgres
+      - rela-postgres
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}-postgres_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE*
+      - README*
+      - CHANGELOG*
+
+  # SQLite binaries in their own archive, for the same reason.
+  - id: sqlite
+    ids:
+      - rela-deck-sqlite
+      - rela-sqlite
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}-sqlite_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE*
+      - README*
+      - CHANGELOG*
+
+# Snapshot builds publish nothing. staging-build.yml uses them to produce a
+# tarball for the staging environment from any ref. GoReleaser ignores
+# GORELEASER_CURRENT_TAG in snapshot mode, so the version comes from
+# STAGING_VERSION (<calver>-alpha-<short-sha>); the fallback keeps a local
+# `goreleaser release --snapshot` working.
+snapshot:
+  version_template: '{{ envOrDefault "STAGING_VERSION" (printf "%s-snapshot-%s" .Version .ShortCommit) }}'
+
+checksum:
+  name_template: "checksums.txt"
+  algorithm: sha256
+
+changelog:
+  sort: asc
+  use: github
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^ci:"
+      - "^chore:"
+      - Merge pull request
+      - Merge branch
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\([[:word:]]+\))??!?:.+$'
+      order: 0
+    - title: Bug Fixes
+      regexp: '^.*?fix(\([[:word:]]+\))??!?:.+$'
+      order: 1
+    - title: Other
+      order: 999
+
+release:
+  github:
+    owner: Sourcehaven-BV
+    name: rela-deck
+  draft: false
+  prerelease: auto
+  name_template: "{{.Tag}}"
+  header: |
+    ## macOS Desktop App
+
+    The macOS desktop app is ad-hoc signed. After opening the DMG and dragging the app
+    to Applications, macOS Gatekeeper may block it. To allow it to run:
+
+    ```bash
+    xattr -cr "/Applications/Rela Desktop.app"
+    ```
+
+    Alternatively, right-click the app and select **Open**, then confirm in the dialog.

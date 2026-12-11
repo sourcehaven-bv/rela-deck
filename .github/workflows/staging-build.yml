@@ -1,0 +1,184 @@
+name: Staging Build
+
+# Build the rela-deck-postgres tarball from any ref and publish it as an
+# expiring workflow artifact, so the staging environment can run a PR or a
+# branch before anything is released.
+#
+# Not a release. No tag is pushed and no GitHub release is created:
+#
+#   * scripts/generate-version-tag.sh keeps one build counter shared by stable
+#     and -alpha tags. A staging build that tagged would consume release
+#     numbers.
+#   * a staging build is a throwaway artifact whose only consumer is the
+#     staging host. Nothing should resolve it as "the latest release".
+#
+# GoReleaser therefore runs in --snapshot mode, which builds every archive and
+# publishes nothing. The artifact expires after 7 days.
+#
+# A workflow artifact is not anonymously downloadable, so the operator fetches
+# it with `gh run download` and hands the tarball to the deploy.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag, or SHA to build"
+        required: true
+        default: develop
+  # Labelling a PR `staging` builds its head automatically.
+  pull_request:
+    types: [labeled, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  # One staging build per ref; only the newest build of a ref is wanted.
+  group: staging-build-${{ github.event.inputs.ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build staging artifact
+    # `synchronize` fires on every push to every PR, so require the label.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.pull_request.labels.*.name, 'staging')
+    # 26.04 to match ci.yml / release.yml.
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # On the PR path this is the merge ref, which is what CI tests too.
+          ref: ${{ github.event.inputs.ref || github.ref }}
+          # GoReleaser needs history + tags to derive a base version.
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      # rela-deck embeds the Vue SPA from the gitignored
+      # internal/dataentry/static/v2/. Without this build the binary exits at
+      # startup with "embedded SPA is missing index.html" (BUG-2YZ575) while
+      # the Go build stays green.
+      - name: Build Vue frontend
+        run: |
+          cd frontend
+          npm ci
+          npm run build
+
+      - name: Verify SPA build output
+        run: |
+          ./scripts/check-embedded-spa-test.sh
+          ./scripts/check-embedded-spa.sh tree internal/dataentry/static/v2
+          # app_editor_dist keeps a committed .gitkeep, so its embed glob always
+          # matches and a missing bundle is not even a build error.
+          test -s internal/dataentry/app_editor_dist/rela-editor.js \
+            || { echo "FAIL: app editor bundle missing or empty" >&2; exit 1; }
+
+      # The -alpha- pre-release component keeps the version valid semver and
+      # sorts it below the equivalent stable version.
+      - name: Compute staging version
+        id: version
+        run: |
+          set -euo pipefail
+          base="$(./scripts/generate-version-tag.sh)"   # vYY.M.BUILD, not pushed
+          sha="$(git rev-parse --short HEAD)"
+          version="${base#v}-alpha-${sha}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Staging version: $version (no tag will be created)"
+
+      # The bundled rela CLI reports the pinned rela module version.
+      - name: Record pinned rela version
+        run: echo "RELA_VERSION=$(go list -m -f '{{.Version}}' github.com/Sourcehaven-BV/rela)" >> "$GITHUB_ENV"
+
+      # --snapshot builds every archive and publishes nothing. The version
+      # comes from .goreleaser.yaml's snapshot.version_template, which reads
+      # STAGING_VERSION; GORELEASER_CURRENT_TAG is ignored in snapshot mode.
+      - name: Run GoReleaser (snapshot; publishes nothing)
+        uses: goreleaser/goreleaser-action@v7.3.0
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean --snapshot
+        env:
+          STAGING_VERSION: ${{ steps.version.outputs.version }}
+
+      # Artifact-level guard, same as release.yml: the packaged server embeds
+      # the SPA and the archive carries the rela CLI.
+      - name: Verify the packaged server
+        run: |
+          set -euo pipefail
+          archive=$(find dist -maxdepth 1 -name 'rela-deck-postgres_*_linux_amd64.tar.gz' | head -1)
+          if [ -z "$archive" ]; then
+            echo "FAIL: no rela-deck-postgres_*_linux_amd64.tar.gz in dist/" >&2
+            exit 1
+          fi
+          dir=$(mktemp -d)
+          tar xzf "$archive" -C "$dir" rela-deck-postgres rela-postgres
+          ./scripts/check-embedded-spa.sh binary "$dir/rela-deck-postgres" \
+            internal/dataentry/static/v2
+          test -s "$dir/rela-postgres" \
+            || { echo "FAIL: $archive has no rela-postgres" >&2; exit 1; }
+          rm -rf "$dir"
+          echo "rela-deck-postgres embeds the SPA: $(basename "$archive")"
+
+      # The digest the deploy pins and verifies.
+      - name: Stage artifact + sha256
+        id: stage
+        run: |
+          set -euo pipefail
+          mkdir -p staging-out
+          archive=$(find dist -maxdepth 1 -name 'rela-deck-postgres_*_linux_amd64.tar.gz' | head -1)
+          cp "$archive" staging-out/
+          name=$(basename "$archive")
+          ( cd staging-out && sha256sum "$name" > "${name}.sha256" )
+          sha=$(awk '{print $1}' < "staging-out/${name}.sha256")
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+          echo "asset=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Upload staging artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: rela-deck-postgres-staging-${{ steps.version.outputs.version }}
+          path: staging-out/
+          # Expiry is the whole retention policy. Re-dispatch on the same ref
+          # to rebuild an expired pin.
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Summary
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          ASSET: ${{ steps.stage.outputs.asset }}
+          SHA256: ${{ steps.stage.outputs.sha256 }}
+          # Passed through env so no ${{ }} lands in the script body.
+          REF: ${{ github.event.inputs.ref || github.ref }}
+          RUN_ID: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          {
+            echo "### Staging build :package:"
+            echo ""
+            echo "**Ref:** \`$REF\`"
+            echo "**Version:** \`$VERSION\` (no tag, no release)"
+            echo "**Asset:** \`$ASSET\`"
+            echo "**sha256:** \`$SHA256\`"
+            echo ""
+            echo "Artifact expires in 7 days. Download with:"
+            echo ""
+            echo '```'
+            echo "gh run download $RUN_ID --repo $REPO --dir /tmp/rela-deck-staging"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

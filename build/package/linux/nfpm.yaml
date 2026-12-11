@@ -7,7 +7,7 @@ priority: optional
 maintainer: Sourcehaven BV
 description: Traceability desktop app for managing entities and relationships
 vendor: Sourcehaven BV
-homepage: https://github.com/Sourcehaven-BV/rela
+homepage: https://github.com/Sourcehaven-BV/rela-deck
 license: MIT
 
 overrides:

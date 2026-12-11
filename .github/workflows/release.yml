@@ -1,0 +1,474 @@
+# Manual run: gh workflow run release.yml --ref vYY.M.BUILD (the tag, not a branch)
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  # Escape hatch: rebuild and republish an existing tag after a failed run, or
+  # one pushed by hand. Tag Release pushes with a GitHub App token, which fires
+  # the `push` trigger above (the default GITHUB_TOKEN would not).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test
+    # Must match ci.yml's test job. 26.04: the command sandbox needs
+    # unprivileged user namespaces, which 24.04 restricts via AppArmor.
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      # bubblewrap: external commands run confined and fail closed without a
+      # sandbox. GTK4 + WebKitGTK headers: cmd/rela-desktop links Wails v3.
+      - name: Install bubblewrap (command sandbox) and Wails deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap libgtk-4-dev libwebkitgtk-6.0-dev
+
+      - name: Verify the sandbox actually works on this runner
+        run: bwrap --unshare-all --ro-bind / / /bin/true
+
+      # internal/dataentry embeds the built SPA; its tests check the bundle.
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build the frontend
+        working-directory: frontend
+        run: npm ci && npm run build
+
+      - name: Run tests
+        # node_modules ships a Go package (flatted); go list ./... would test it.
+        run: go test -v -race -timeout 20m $(go list ./... | grep -v /node_modules/)
+
+  security:
+    name: Security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      # rela-desktop links Wails v3, whose Linux build needs GTK4 + WebKitGTK
+      # headers to type-check. The desktop binary ships to users, so it stays
+      # in the scan. Mirrors security.yml.
+      - name: Install Wails Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+
+      - name: Run govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          ./scripts/govulncheck-filtered.sh
+
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    needs: [test, security]
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      # The binaries embed the Vue SPA from the gitignored
+      # internal/dataentry/static/v2/. Without this build the release ships a
+      # dead web UI while the Go build stays green (BUG-2YZ575).
+      - name: Build Vue frontend
+        run: |
+          cd frontend
+          npm ci
+          npm run build
+
+      - name: Verify SPA build output
+        run: |
+          ./scripts/check-embedded-spa-test.sh
+          ./scripts/check-embedded-spa.sh tree internal/dataentry/static/v2
+          # app_editor_dist keeps a committed .gitkeep, so its embed glob always
+          # matches and a missing bundle is not even a build error.
+          test -s internal/dataentry/app_editor_dist/rela-editor.js \
+            || { echo "FAIL: app editor bundle missing or empty" >&2; exit 1; }
+
+      # The bundled rela CLI reports the pinned rela module version.
+      - name: Record pinned rela version
+        run: echo "RELA_VERSION=$(go list -m -f '{{.Version}}' github.com/Sourcehaven-BV/rela)" >> "$GITHUB_ENV"
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@v7.3.0
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Artifact-level guard: the binaries that were actually packaged embed
+      # the SPA. One linux/amd64 archive per binary is enough: all platforms
+      # are built from the same embed source in this job.
+      - name: Verify packaged binaries embed the SPA
+        run: |
+          set -euo pipefail
+          check() {
+            local pattern="$1" binary="$2" archive dir
+            archive=$(find dist -maxdepth 1 -name "$pattern" | head -1)
+            if [ -z "$archive" ]; then
+              echo "FAIL: no $pattern found in dist/" >&2
+              exit 1
+            fi
+            dir=$(mktemp -d)
+            echo "Checking $binary in $archive"
+            tar xzf "$archive" -C "$dir" "$binary"
+            ./scripts/check-embedded-spa.sh binary "$dir/$binary" \
+              internal/dataentry/static/v2
+            rm -rf "$dir"
+          }
+          check 'rela-deck_*_linux_amd64.tar.gz'          rela-deck-docs
+          check 'rela-deck_*_linux_amd64.tar.gz'          rela-deck
+          check 'rela-deck-postgres_*_linux_amd64.tar.gz' rela-deck-postgres
+          check 'rela-deck-sqlite_*_linux_amd64.tar.gz'   rela-deck-sqlite
+
+      # Each archive must carry its rela CLI, so one archive is a complete
+      # install.
+      - name: Verify archives bundle the rela CLI
+        run: |
+          set -euo pipefail
+          has() {
+            local pattern="$1" binary="$2" archive
+            archive=$(find dist -maxdepth 1 -name "$pattern" | head -1)
+            if [ -z "$archive" ]; then
+              echo "FAIL: no $pattern found in dist/" >&2
+              exit 1
+            fi
+            tar tzf "$archive" | grep -qx "$binary" \
+              || { echo "FAIL: $archive has no $binary" >&2; exit 1; }
+          }
+          has 'rela-deck_*_linux_amd64.tar.gz'          rela
+          has 'rela-deck-postgres_*_linux_amd64.tar.gz' rela-postgres
+          has 'rela-deck-sqlite_*_linux_amd64.tar.gz'   rela-sqlite
+
+      # The tag GoReleaser released. Not github.ref_name: a workflow_dispatch
+      # from a branch has the branch name there.
+      - name: Record released tag
+        id: meta
+        run: echo "tag=$(jq -r .tag dist/metadata.json)" >> "$GITHUB_OUTPUT"
+
+  # One CycloneDX JSON SBOM per GoReleaser archive, attached to the release as
+  # <archive>.cdx.json, e.g.
+  #   https://github.com/sourcehaven-bv/rela-deck/releases/download/v<ver>/rela-deck-postgres_<ver>_linux_amd64.tar.gz.cdx.json
+  # It scans the published assets, checked against checksums.txt. A separate
+  # job, so an SBOM failure does not stop the desktop builds.
+  sbom:
+    name: SBOM
+    runs-on: ubuntu-latest
+    needs: release
+    permissions:
+      contents: write
+    env:
+      # Pinned SBOM generator. Bump both together; the sha256 is the
+      # syft_<ver>_linux_amd64.tar.gz line of syft_<ver>_checksums.txt.
+      SYFT_VERSION: "1.54.1"
+      SYFT_SHA256: "c069905b391cc4c20a5ba65ad5c10be2a7ba074f8ea6ad203e24d14e303dad47"
+      SYFT_CHECK_FOR_APP_UPDATE: "false"
+    steps:
+      - name: Install syft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          tarball="syft_${SYFT_VERSION}_linux_amd64.tar.gz"
+          gh release download "v$SYFT_VERSION" -R anchore/syft -p "$tarball"
+          echo "$SYFT_SHA256  $tarball" | sha256sum -c -
+          tar xzf "$tarball" syft
+          ./syft version
+
+      - name: Generate and attach SBOMs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir assets
+          cd assets
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p checksums.txt
+          grep -E '  [^ ]+\.(tar\.gz|zip)$' checksums.txt > archives.sha256
+          if [ ! -s archives.sha256 ]; then
+            echo "FAIL: no archives in checksums.txt of $TAG" >&2
+            exit 1
+          fi
+          mapfile -t archives < <(awk '{print $2}' archives.sha256)
+          for archive in "${archives[@]}"; do
+            gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$archive"
+          done
+          sha256sum -c archives.sha256
+          sboms=()
+          for archive in "${archives[@]}"; do
+            sbom="$archive.cdx.json"
+            "$RUNNER_TEMP/syft" scan "file:$archive" -o "cyclonedx-json=$sbom"
+            # An SBOM without the Go stdlib means syft did not read the
+            # binaries' build info; OSV lookups would then miss everything.
+            jq -e '[.components[] | select((.purl // "") | startswith("pkg:golang/stdlib@"))] | length > 0' \
+              "$sbom" > /dev/null \
+              || { echo "FAIL: $sbom has no Go stdlib component" >&2; exit 1; }
+            sboms+=("$sbom")
+          done
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" "${sboms[@]}" --clobber
+
+  desktop:
+    name: Desktop (${{ matrix.os_name }}-${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    needs: release
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            os_name: darwin
+            arch: arm64
+            goarch: arm64
+            ext: ""
+            cgo_ldflags: "-framework UniformTypeIdentifiers"
+            build_tags: "production,sqlite"
+          - runner: macos-latest
+            os_name: darwin
+            arch: amd64
+            goarch: amd64
+            ext: ""
+            cgo_ldflags: "-framework UniformTypeIdentifiers"
+            build_tags: "production,sqlite"
+          - runner: windows-latest
+            os_name: windows
+            arch: amd64
+            goarch: amd64
+            ext: ".exe"
+            cgo_ldflags: ""
+            build_tags: "production,sqlite"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Build Vue frontend
+        shell: bash
+        run: |
+          cd frontend
+          npm ci
+          npm run build
+
+      - name: Install Linux dependencies
+        if: matrix.os_name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libgtk-3-dev libwebkit2gtk-4.1-dev
+
+      # The CalVer tag (vYY.M.BUILD) is a legal MSI ProductVersion, so it is
+      # used verbatim everywhere, installers included.
+      - name: Extract version
+        shell: bash
+        # VERSION in the environment keeps the tag-derived value out of
+        # the scripts below: ${{ }} would splice it in as shell text.
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Build
+        env:
+          CGO_ENABLED: "1"
+          GOARCH: ${{ matrix.goarch }}
+          CGO_LDFLAGS: ${{ matrix.cgo_ldflags }}
+        shell: bash
+        run: go build -tags ${{ matrix.build_tags }} -trimpath -ldflags "-s -w -X main.Version=${VERSION}" -o rela-desktop${{ matrix.ext }} ./cmd/rela-desktop
+
+      # --- macOS: Create .app bundle and DMG ---
+
+      - name: Create macOS app bundle
+        if: matrix.os_name == 'darwin'
+        run: |
+          APP_DIR="Rela Desktop.app/Contents"
+          mkdir -p "$APP_DIR/MacOS" "$APP_DIR/Resources"
+          cp rela-desktop "$APP_DIR/MacOS/"
+          cp build/package/macos/rela-desktop.icns "$APP_DIR/Resources/"
+          sed "s/VERSION_PLACEHOLDER/${VERSION}/g" \
+            build/package/macos/Info.plist > "$APP_DIR/Info.plist"
+
+      - name: Ad-hoc sign macOS app
+        if: matrix.os_name == 'darwin'
+        run: |
+          codesign --force --deep -s - "Rela Desktop.app"
+          codesign --verify "Rela Desktop.app"
+
+      # hdiutil sizes an image from -srcfolder too tightly (BUG-1YDTHIY).
+      # -size adds 20% plus 20 MB of headroom; the free space compresses away.
+      - name: Create DMG
+        if: matrix.os_name == 'darwin'
+        run: |
+          mkdir dmg_staging
+          cp -r "Rela Desktop.app" dmg_staging/
+          ln -s /Applications dmg_staging/Applications
+          STAGING_KB=$(du -sk dmg_staging | cut -f1)
+          hdiutil create \
+            -volname "Rela Desktop" \
+            -srcfolder dmg_staging \
+            -size "$((STAGING_KB * 12 / 10 + 20480))k" \
+            -ov -format UDZO \
+            "rela-desktop_${VERSION}_darwin_${{ matrix.arch }}.dmg"
+
+      # --- Windows: Create MSI installer ---
+
+      - name: Install WiX Toolset
+        if: matrix.os_name == 'windows'
+        run: dotnet tool install --global wix --version 6.0.1
+
+      - name: Copy icon for MSI
+        if: matrix.os_name == 'windows'
+        shell: pwsh
+        run: Copy-Item build/package/windows/rela-desktop.ico -Destination .
+
+      - name: Create MSI
+        if: matrix.os_name == 'windows'
+        shell: pwsh
+        run: |
+          wix build build/package/windows/rela-desktop.wxs `
+            -d "Version=${env:VERSION}" `
+            -d "SourceDir=." `
+            -arch x64 `
+            -o "rela-desktop_${env:VERSION}_windows_${{ matrix.arch }}.msi"
+
+      # --- Linux: Create .deb and .rpm packages ---
+
+      - name: Install nFPM
+        if: matrix.os_name == 'linux'
+        run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+
+      - name: Create .deb package
+        if: matrix.os_name == 'linux'
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          nfpm package -p deb -f build/package/linux/nfpm.yaml \
+            -t "rela-desktop_${VERSION}_linux_${ARCH}.deb"
+
+      - name: Create .rpm package
+        if: matrix.os_name == 'linux'
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          nfpm package -p rpm -f build/package/linux/nfpm.yaml \
+            -t "rela-desktop_${VERSION}_linux_${ARCH}.rpm"
+
+      # --- Package archives (tar.gz/zip) ---
+
+      - name: Package archive (Unix)
+        if: matrix.os_name != 'windows'
+        run: |
+          tar czf "rela-desktop_${VERSION}_${{ matrix.os_name }}_${{ matrix.arch }}.tar.gz" \
+            rela-desktop${{ matrix.ext }}
+
+      - name: Package archive (Windows)
+        if: matrix.os_name == 'windows'
+        shell: pwsh
+        run: |
+          Compress-Archive -Path rela-desktop.exe `
+            -DestinationPath "rela-desktop_${env:VERSION}_windows_amd64.zip"
+
+      # --- Upload all artifacts to release ---
+
+      - name: Upload to release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          gh release upload "$GITHUB_REF_NAME" \
+            "rela-desktop_${VERSION}_${{ matrix.os_name }}_${{ matrix.arch }}".* \
+            --clobber
+
+  # Update the Homebrew cask after all desktop builds complete.
+  # Requires a HOMEBREW_TAP_TOKEN secret with push access to Sourcehaven-BV/homebrew-tap.
+  # To enable: add the secret and remove the `false &&` guard from the if condition.
+  homebrew:
+    name: Update Homebrew Cask
+    runs-on: macos-latest
+    needs: desktop
+    # Disabled until HOMEBREW_TAP_TOKEN is configured. Also skips pre-releases.
+    if: ${{ false && !contains(github.ref_name, '-') }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Extract version
+        # VERSION in the environment keeps the tag-derived value out of
+        # the scripts below: ${{ }} would splice it in as shell text.
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Download DMGs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" \
+            --pattern 'rela-desktop_*_darwin_*.dmg' \
+            --dir .
+
+      - name: Generate cask formula
+        run: |
+          ARM_SHA=$(shasum -a 256 "rela-desktop_${VERSION}_darwin_arm64.dmg" | cut -d' ' -f1)
+          AMD_SHA=$(shasum -a 256 "rela-desktop_${VERSION}_darwin_amd64.dmg" | cut -d' ' -f1)
+
+          sed -e "s/VERSION_PLACEHOLDER/$VERSION/g" \
+              -e "s/ARM64_SHA_PLACEHOLDER/$ARM_SHA/g" \
+              -e "s/AMD64_SHA_PLACEHOLDER/$AMD_SHA/g" \
+              build/package/homebrew/rela-desktop.rb.tmpl > rela-desktop.rb
+
+          echo "Generated cask:"
+          cat rela-desktop.rb
+
+      - name: Push to Homebrew tap
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          git clone "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/Sourcehaven-BV/homebrew-tap.git" tap
+          mkdir -p tap/Casks
+          cp rela-desktop.rb tap/Casks/rela-desktop.rb
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add Casks/rela-desktop.rb
+          git diff --cached --quiet || git commit -m "Update rela-desktop cask to ${VERSION}"
+          git push
