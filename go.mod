@@ -6,7 +6,7 @@ toolchain go1.26.11
 
 require (
 	github.com/Sourcehaven-BV/rela v0.0.0-20261211193047-7e31466c37bb
-	github.com/chromedp/cdproto v0.161.2
+	github.com/chromedp/cdproto v0.161.3
 	github.com/chromedp/chromedp v0.24.6
 	github.com/stretchr/testify v1.12.1
 	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261205
