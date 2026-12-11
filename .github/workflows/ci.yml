@@ -86,11 +86,14 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      # cmd/rela-desktop needs the Wails system libraries; the Lint job,
+      # which installs them, covers it.
       - name: Vet every backend
         run: |
-          go vet -tags postgres ./...
-          go vet -tags sqlite ./...
-          go vet -tags memorybackend ./...
+          pkgs=$(go list ./... | grep -v -e /node_modules/ -e /cmd/rela-desktop)
+          go vet -tags postgres $pkgs
+          go vet -tags sqlite $pkgs
+          go vet -tags memorybackend $pkgs
       - name: rela-deck-postgres keeps its name
         # Deployments pull this binary by name.
         run: CGO_ENABLED=0 go build -tags postgres -o bin/rela-deck-postgres ./cmd/rela-deck
