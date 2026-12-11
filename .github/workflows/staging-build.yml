@@ -43,7 +43,8 @@ jobs:
     # `synchronize` fires on every push to every PR, so require the label.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      contains(github.event.pull_request.labels.*.name, 'staging')
+      (contains(github.event.pull_request.labels.*.name, 'staging') &&
+       github.event.pull_request.head.repo.full_name == github.repository)
     # 26.04 to match ci.yml / release.yml.
     runs-on: ubuntu-26.04
     steps:
