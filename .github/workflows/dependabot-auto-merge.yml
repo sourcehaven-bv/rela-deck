@@ -4,8 +4,7 @@ name: Dependabot Auto-Merge
 # CI is green without a human review. The GitHub App's approval satisfies the
 # ruleset's one required approval. The controls are the cooldown and SHA
 # pinning in dependabot.yml, CI and the vulnerability scan below; the human
-# gate is the production rollout, not this merge. PROCEDURE-ojo4 1.1 in
-# Atlas sets these conditions.
+# gate is the production rollout, not this merge.
 #
 # Triggered by pull_request, because GitHub blocks pull_request_target on
 # public repositories by default. A Dependabot-triggered run gets a read-only
