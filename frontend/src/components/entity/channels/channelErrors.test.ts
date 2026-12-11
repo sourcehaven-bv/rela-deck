@@ -8,7 +8,7 @@ import { resetLanguageState } from '@/i18n/locale'
 // The refusal types the channel service declares. Every one needs a rule,
 // so a type the server gains cannot fall through to "toast and do nothing"
 // unnoticed (TKT-91BK6F AC 14). The message-file types sit in files.go.
-const REALTIME_GO = resolve(__dirname, '../../../../../internal/realtime')
+const REALTIME_GO = resolve(process.env.RELA_DIR!, 'internal/realtime')
 const TYPE_FILES = ['errors.go', 'files.go']
 
 function goTypes(): string[] {

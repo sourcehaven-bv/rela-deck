@@ -7,13 +7,13 @@ import { CHANNEL_WIRE_FIELDS, MESSAGE_OPS } from './channels'
 // JSON field set of each channel wire type, and this compares it with the
 // hand-kept key lists next to the TypeScript mirror. A field added, removed
 // or renamed on one side alone fails here.
-const FIXTURE = resolve(__dirname, '../../../internal/httpapi/testdata/channel_wire_fields.json')
+const FIXTURE = resolve(process.env.RELA_DIR!, 'internal/httpapi/testdata/channel_wire_fields.json')
 // Real answers of the handlers, written by the same Go test.
-const SAMPLES = resolve(__dirname, '../../../internal/httpapi/testdata/channel_wire.json')
+const SAMPLES = resolve(process.env.RELA_DIR!, 'internal/httpapi/testdata/channel_wire.json')
 // realtimecfg.MessageOpNames, written by the same Go test.
 const MESSAGE_OPS_FIXTURE = resolve(
-  __dirname,
-  '../../../internal/httpapi/testdata/channel_message_ops.json'
+  process.env.RELA_DIR!,
+  'internal/httpapi/testdata/channel_message_ops.json'
 )
 
 describe('message operation names agree with the server', () => {

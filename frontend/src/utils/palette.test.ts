@@ -14,7 +14,12 @@ import {
 // Go test TestGenerateDarkParityGoldens via UPDATE_GOLDENS=1. The TS
 // test reads the same file directly so there's no copy step that
 // can drift (RR-MFFU).
-import goldens from '../../../internal/dataentryconfig/testdata/generate_dark_goldens.json'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const goldens = JSON.parse(
+  readFileSync(join(process.env.RELA_DIR!, 'internal/dataentryconfig/testdata/generate_dark_goldens.json'), 'utf-8')
+)
 
 describe('normalizeHex', () => {
   it('normalizes 6-digit with #', () => {

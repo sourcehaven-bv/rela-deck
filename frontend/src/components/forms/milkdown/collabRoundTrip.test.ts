@@ -83,8 +83,12 @@ describe('a body through a co-editing room', () => {
     expect(serialize(after)).toBe(serialize(before))
   })
 
-  const repoRoot = resolve(process.cwd(), '..')
-  const roots = [join(repoRoot, 'tickets/entities'), join(repoRoot, 'docs-project')]
+  const relaDir = process.env.RELA_DIR!
+  const roots = [
+    join(relaDir, 'tickets/entities'),
+    join(relaDir, 'docs-project'),
+    resolve(process.cwd(), '../tickets/entities'),
+  ]
   const all = roots.flatMap((r) => walk(r))
   const FULL = process.env.RELA_FULL_CORPUS === '1'
   const files = FULL ? all : all.filter((_, i) => i % 8 === 0)

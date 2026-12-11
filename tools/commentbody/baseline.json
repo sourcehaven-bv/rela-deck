@@ -1,0 +1,11 @@
+{
+  "cmd/rela-desktop/main.go": 41,
+  "cmd/rela-desktop/mainwindow.go": 3,
+  "cmd/rela-desktop/menu.go": 5,
+  "cmd/rela-desktop/registry.go": 1,
+  "cmd/rela-desktop/window.go": 6,
+  "internal/docscapture/annotate.go": 2,
+  "internal/docscapture/browser.go": 5,
+  "internal/docscapture/capture.go": 11,
+  "internal/docscapture/inspect.go": 3
+}

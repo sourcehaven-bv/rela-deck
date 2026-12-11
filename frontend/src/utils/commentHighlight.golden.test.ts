@@ -8,7 +8,12 @@
 import { describe, it, expect } from 'vitest'
 import { applyHighlights } from './commentHighlight'
 import { renderMarkdown } from './markdown'
-import goldens from '../../../internal/comments/testdata/segments_golden.json'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const goldens = JSON.parse(
+  readFileSync(join(process.env.RELA_DIR!, 'internal/comments/testdata/segments_golden.json'), 'utf-8')
+)
 
 describe('server segments render as marks', () => {
   for (const g of goldens) {

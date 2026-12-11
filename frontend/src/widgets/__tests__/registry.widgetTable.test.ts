@@ -16,8 +16,8 @@ import type { PropertyDef } from '@/types'
 // change this test, verify it still FAILS when you mutate a
 // supportedPropertyTypes entry in registry.ts.
 const FIXTURE = resolve(
-  __dirname,
-  '../../../../internal/dataentryconfig/testdata/widget_property_types.json',
+  process.env.RELA_DIR!,
+  'internal/dataentryconfig/testdata/widget_property_types.json',
 )
 
 function loadFixture(): Record<string, string[]> {

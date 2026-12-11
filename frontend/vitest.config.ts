@@ -1,6 +1,16 @@
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
+import { execFileSync } from 'node:child_process'
+
+// The rela module these tests share fixtures with: RELA_DIR, or the module
+// go.mod pins (../rela when a go.work file points there).
+const relaDir =
+  process.env.RELA_DIR ||
+  execFileSync('go', ['list', '-m', '-f', '{{.Dir}}', 'github.com/Sourcehaven-BV/rela'], {
+    cwd: fileURLToPath(new URL('..', import.meta.url)),
+    encoding: 'utf-8',
+  }).trim()
 
 export default defineConfig({
   // Mirror the main vite config's isCustomElement so `<rela-slot>` and
@@ -27,6 +37,7 @@ export default defineConfig({
     __INTLIFY_PROD_DEVTOOLS__: 'false',
   },
   test: {
+    env: { RELA_DIR: relaDir },
     globals: true,
     environment: 'happy-dom',
     setupFiles: ['./src/test/setup.ts'],

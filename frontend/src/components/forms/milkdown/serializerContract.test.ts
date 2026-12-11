@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { unified } from 'unified'
 import remarkParse from 'remark-parse'
 import remarkStringify from 'remark-stringify'
@@ -139,8 +139,12 @@ describe('serializer contract', () => {
     // Resolved from the repo root rather than the test file, so a moved test
     // fails loudly on the corpus-size assertion instead of silently scanning
     // an empty set.
-    const repoRoot = resolve(process.cwd(), '..')
-    const roots = [join(repoRoot, 'tickets/entities'), join(repoRoot, 'docs-project')]
+    const relaDir = process.env.RELA_DIR!
+    const roots = [
+      join(relaDir, 'tickets/entities'),
+      join(relaDir, 'docs-project'),
+      resolve(process.cwd(), '../tickets/entities'),
+    ]
     const all = roots.flatMap((r) => walk(r))
 
     /**
@@ -169,7 +173,7 @@ describe('serializer contract', () => {
     for (const file of files) {
       const root = roots.find((r) => file.startsWith(r + '/'))
       if (!root) throw new Error(`corpus file outside the roots: ${file}`)
-      const dir = relative(repoRoot, join(root, relative(root, file).split('/')[0]))
+      const dir = join(relative(dirname(root), root), relative(root, file).split('/')[0])
       const list = byDir.get(dir)
       if (list) list.push(file)
       else byDir.set(dir, [file])

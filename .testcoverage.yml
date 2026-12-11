@@ -1,0 +1,22 @@
+# go-test-coverage floors (https://github.com/vladopajic/go-test-coverage).
+# Packages may move freely above their floor; a floor catches an untested new
+# package or a package that lost its tests.
+
+profile: coverage.out
+
+threshold:
+  file: 0
+  package: 50
+  total: 60
+
+override:
+  - path: ^internal/dataentry$
+    threshold: 80
+  - path: ^internal/dataentry/uiconfig$
+    threshold: 85 # the UI keys of data-entry.yaml: decode, checks, served links
+  - path: ^internal/docscapture$
+    threshold: 25 # the chromedp orchestration only runs where Chrome is present; the non-browser units cover the floor
+
+exclude:
+  paths:
+    - ^cmd/ # entry points

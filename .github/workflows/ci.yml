@@ -1,0 +1,722 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  # No `branches:` filter on pull_request, deliberately. The filter matches the
+  # TARGET branch, so a stacked PR (one opened against another feature branch
+  # rather than develop) matched nothing and ran ZERO checks — while the PR page
+  # showed no failures, which reads identically to "everything passed". A
+  # security-relevant endpoint was reviewed that way before this was caught.
+  # Every PR gets CI regardless of what it targets.
+  pull_request:
+  # Required for the merge queue: entries are tested on an ephemeral
+  # `gh-readonly-queue/...` ref, and a required check that never runs there
+  # leaves the entry queued forever. Every check listed as required on
+  # develop must therefore also report on merge_group.
+  merge_group:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test
+    # 26.04: the command sandbox needs unprivileged user namespaces, which
+    # 24.04 restricts via AppArmor.
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        id: setup-go
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Cache Go build cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/go-build
+          key: go-test-${{ runner.arch }}-ubuntu-26.04-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            go-test-${{ runner.arch }}-ubuntu-26.04-${{ steps.setup-go.outputs.go-version }}-
+
+      - name: Install bubblewrap (command sandbox) and Wails deps
+        run: |
+          for i in 1 2 3; do
+            sudo apt-get -o Acquire::Retries=5 update && break
+            [ "$i" = 3 ] && exit 1
+            sleep 15
+          done
+          sudo apt-get -o Acquire::Retries=5 install -y bubblewrap libgtk-4-dev libwebkitgtk-6.0-dev
+
+      # internal/dataentry embeds the built SPA; its tests check the bundle.
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build the frontend
+        working-directory: frontend
+        run: npm ci && npm run build
+
+      - name: Run tests
+        env:
+          GOFLAGS: ${{ github.event_name == 'push' && '-race' || '' }}
+        # node_modules ships a Go package (flatted); go list ./... would test it.
+        run: go test -shuffle=on -timeout 20m -coverprofile=coverage.out -covermode=atomic $(go list ./... | grep -v /node_modules/)
+
+      - name: Check coverage thresholds
+        uses: vladopajic/go-test-coverage@v2.23.1
+        with:
+          config: .testcoverage.yml
+          github-action-output: true
+
+  build-tags:
+    name: Build (all backends)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Vet every backend
+        run: |
+          go vet -tags postgres ./...
+          go vet -tags sqlite ./...
+          go vet -tags memorybackend ./...
+      - name: rela-deck-postgres keeps its name
+        # Deployments pull this binary by name.
+        run: CGO_ENABLED=0 go build -tags postgres -o bin/rela-deck-postgres ./cmd/rela-deck
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    env:
+      GOLANGCI_LINT_VERSION: "v2.11.4"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        id: setup-go
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Cache Go build cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/go-build
+          key: go-lint-${{ runner.arch }}-ubuntu-latest-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            go-lint-${{ runner.arch }}-ubuntu-latest-${{ steps.setup-go.outputs.go-version }}-
+
+      - name: Cache golangci-lint
+        id: cache-golangci-lint
+        uses: actions/cache@v6
+        with:
+          path: ~/go/bin/golangci-lint
+          key: tool-golangci-lint-${{ env.GOLANGCI_LINT_VERSION }}-${{ runner.arch }}-ubuntu-latest-${{ steps.setup-go.outputs.go-version }}
+
+      - name: Install golangci-lint
+        if: steps.cache-golangci-lint.outputs.cache-hit != 'true'
+        # Build from source against the active Go toolchain so the linter can
+        # analyse our code regardless of the go.mod toolchain directive.
+        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${{ env.GOLANGCI_LINT_VERSION }}
+
+      # rela-desktop links Wails v3, whose Linux build needs GTK4 + WebKitGTK
+      # headers. Without them the cgo packages fail to build.
+      - name: Install Wails Linux dependencies
+        run: |
+          # Retry the index fetch: the Ubuntu mirror has outages (exit 100).
+          for i in 1 2 3; do
+            sudo apt-get -o Acquire::Retries=5 update && break
+            [ "$i" = 3 ] && exit 1
+            sleep 15
+          done
+          sudo apt-get -o Acquire::Retries=5 install -y libgtk-4-dev libwebkitgtk-6.0-dev
+
+      - name: Cache golangci-lint analysis
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/golangci-lint
+          key: golangci-lint-analysis-${{ runner.arch }}-${{ env.GOLANGCI_LINT_VERSION }}-${{ hashFiles('go.sum', '.golangci.yml') }}
+          restore-keys: |
+            golangci-lint-analysis-${{ runner.arch }}-${{ env.GOLANGCI_LINT_VERSION }}-
+
+      # maildemo and mailmanual only add test files, so they ride on the
+      # default build.
+      - name: Run golangci-lint
+        run: golangci-lint run ./...
+
+      # Files behind a backend build tag are invisible to the default run, so
+      # neither the linters nor gosec would see them (#1775). The tags select
+      # mutually exclusive backends, so each needs its own run. Steps rather
+      # than a matrix keep the required check named "Lint"; !cancelled() runs
+      # every step even after one fails, so one push reports all findings.
+      # A //nolint needed under one tag only is reported as unused by the
+      # other runs (nolintlint): put it in the tagged file.
+      - name: Comment bodies
+        if: ${{ !cancelled() }}
+        run: go tool commentbody
+
+      - name: Run golangci-lint (sqlite)
+        if: ${{ !cancelled() }}
+        run: golangci-lint run --build-tags sqlite ./...
+
+      - name: Run golangci-lint (postgres)
+        if: ${{ !cancelled() }}
+        run: golangci-lint run --build-tags postgres ./...
+
+      - name: Run golangci-lint (memorybackend)
+        if: ${{ !cancelled() }}
+        run: golangci-lint run --build-tags memorybackend ./...
+
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    # Playwright's image ships Chromium and its system libraries, so no apt
+    # step runs (`playwright install --with-deps` failed on mirror outages).
+    # The tag must match `playwright` in frontend/package-lock.json; the
+    # digest pins the image itself. Running as the runner's uid (1001) keeps
+    # the checkout owned by the job user, which is Playwright's documented CI
+    # setup and keeps git happy without a safe.directory override.
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
+      options: --user 1001
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Unit tests share fixtures with rela (wire goldens, the markdown
+      # corpus). They read them from the rela module go.mod pins.
+      - name: Locate the pinned rela module
+        working-directory: .
+        run: |
+          go mod download github.com/Sourcehaven-BV/rela
+          echo "RELA_DIR=$(go list -m -f '{{.Dir}}' github.com/Sourcehaven-BV/rela)" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Lint comment bodies
+        run: npm run lint:comments
+
+      - name: Test
+        # RELA_FULL_CORPUS sweeps every entity body through the markdown
+        # editor's parse/serialize pair instead of the 1-in-8 sample the local
+        # run uses. It is the gate on the WYSIWYG editor never rewriting what
+        # a user did not edit, and it takes over a minute.
+        run: RELA_FULL_CORPUS=1 npm run test:run
+
+      - name: Build
+        run: npm run build
+
+      # The component library is an npm workspace (frontend/packages). Its
+      # guards and story tests run here; its stories run in a real browser.
+      - name: Component library checks
+        working-directory: frontend/packages/rela-components
+        run: npx vue-tsc -b && npm run check
+
+      - name: Component library tests
+        working-directory: frontend/packages/rela-components
+        run: npm test
+
+      - name: Work tree clean after build
+        # Whole-repo tripwire: fails when any step of this job modified
+        # tracked files or left untracked files behind (e.g. the vue-tsc
+        # artifacts that once shadowed vite.config.ts, BUG-P0DZA5).
+        run: |
+          DIRTY=$(git status --porcelain --untracked-files=all)
+          if [ -n "$DIRTY" ]; then
+            echo "Repo not clean after build:"
+            echo "$DIRTY"
+            exit 1
+          fi
+
+  e2e:
+    name: E2E
+    # 26.04, not ubuntu-latest — same reason as the `test` job above: the
+    # command sandbox needs unprivileged user namespaces, which earlier images
+    # restrict via AppArmor. This job only started needing a working sandbox
+    # when document `command:` renderers moved off `sh -c` onto cmdexec
+    # (TKT-QGHNVA), which fails closed rather than running unconfined.
+    runs-on: ubuntu-26.04
+    # A postgres service backs the pgstore-only e2e specs (relation/entity
+    # content history). The default fsstore specs ignore it; the postgres specs
+    # skip when RELA_E2E_DATABASE_URL is unset, so this is what turns them on.
+    env:
+      RELA_E2E_DATABASE_URL: postgres://rela@127.0.0.1:5432/rela_e2e?sslmode=disable
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: rela
+          POSTGRES_DB: rela_e2e
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rela"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        id: setup-go
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Cache Go build cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/go-build
+          key: go-e2e-${{ runner.arch }}-ubuntu-26.04-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            go-e2e-${{ runner.arch }}-ubuntu-26.04-${{ steps.setup-go.outputs.go-version }}-
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: e2e/package-lock.json
+
+      # Document `command:` renderers run confined via internal/cmdexec, which
+      # FAILS CLOSED when no sandbox is available (TKT-QGHNVA moved them off
+      # `sh -c`). Without bubblewrap the fixture documents never render and the
+      # document specs fail. Same rationale as the `test` job above.
+      - name: Install bubblewrap (command sandbox)
+        # Retried as a whole: the Ubuntu mirror has outages (exit 100).
+        run: |
+          for i in 1 2 3; do
+            sudo apt-get -o Acquire::Retries=5 update &&
+              sudo apt-get -o Acquire::Retries=5 install -y bubblewrap && break
+            [ "$i" = 3 ] && exit 1
+            sleep 15
+          done
+
+      - name: Locate the pinned rela module
+        run: |
+          go mod download github.com/Sourcehaven-BV/rela
+          echo "RELA_DIR=$(go list -m -f '{{.Dir}}' github.com/Sourcehaven-BV/rela)" >> "$GITHUB_ENV"
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build rela-deck (embeds E2E dev-mode frontend)
+        # build:e2e produces a development-mode bundle (import.meta.env.DEV
+        # === true) so DEV-guarded test hooks compile in for the E2E suite.
+        # Release builds use the production `build`, which strips them (#890).
+        # Also build the postgres-tagged server for the pgstore-only specs (the
+        # fixture forbids in-fixture builds under CI, so both must exist here).
+        run: |
+          cd frontend && npm run build:e2e && cd ..
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o bin/rela-deck ./cmd/rela-deck
+          CGO_ENABLED=0 go build -tags postgres -trimpath -ldflags "-s -w" -o bin/rela-deck-postgres ./cmd/rela-deck
+          CGO_ENABLED=0 go build -tags memorybackend -trimpath -ldflags "-s -w" -o bin/rela-deck-memory ./cmd/rela-deck
+
+      # The SPA's unit tests run against a fake of the data-entry API
+      # (frontend/src/test/fakeApi). This compares the fake with the real
+      # server on the memory store, on random request sequences, so the fake
+      # cannot drift from the API it stands in for (TKT-7LTLHW3).
+      - name: Contract test (fake API vs rela-deck)
+        working-directory: frontend
+        env:
+          RELA_CONTRACT_SERVER: ${{ github.workspace }}/bin/rela-deck-memory
+        run: npm run contract
+
+      - name: Install e2e dependencies
+        working-directory: e2e
+        run: npm ci
+
+      - name: Lint e2e (Page Object Pattern enforcement)
+        working-directory: e2e
+        run: npm run lint
+
+      - name: Typecheck e2e
+        working-directory: e2e
+        run: npm run typecheck
+
+      - name: Install Playwright browser
+        working-directory: e2e
+        # --with-deps runs apt-get; retried for the same mirror outages. The
+        # apt.conf.d entry gives its apt-get calls Acquire::Retries too.
+        run: |
+          echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
+          for i in 1 2 3; do
+            npx playwright install --with-deps chromium && break
+            [ "$i" = 3 ] && exit 1
+            sleep 15
+          done
+
+      - name: Run E2E tests
+        working-directory: e2e
+        # Short sweep cadence so the postgres relation-history spec sees
+        # create/update version captures within seconds instead of the 5-minute
+        # production default. Ignored by the fsstore specs.
+        env:
+          RELA_VERSION_SWEEP_INTERVAL: 500ms
+          RELA_VERSION_SWEEP_IDLE: 150ms
+          RELA_VERSION_SWEEP_MAX_STALENESS: 2s
+        run: npx playwright test --reporter=line
+
+      # The worlds manual is EXECUTABLE — its shows{}/page{}/api{} islands assert
+      # the prose against a running rela — but it was built only by the opt-in
+      # `just docs-visual-postgres`, never in CI. So the document that says "every
+      # claim below is checked" could rot silently, and did: a section described
+      # neighbour resolution the software does not do (QA F-6a).
+      #
+      # It runs HERE rather than in the docs job because this is the only job
+      # with all four things a build needs: Chrome (installed above for
+      # Playwright), a built frontend, postgres (screenshot{} of the history
+      # view needs a backend that versions), and bubblewrap for confined
+      # `command:` renderers.
+      #
+      # The sweep overrides match the E2E ones and for the same reason: version
+      # capture is debounced 5 minutes in production, far longer than a build.
+      - name: Build the worlds manual (executable doc assertions)
+        env:
+          RELA_DATABASE_URL: postgres://rela@127.0.0.1:5432/rela_e2e?sslmode=disable
+          RELA_VERSION_SWEEP_INTERVAL: 500ms
+          RELA_VERSION_SWEEP_IDLE: 150ms
+          RELA_VERSION_SWEEP_MAX_STALENESS: 2s
+        # The manual and its project live in rela; copy them out of the
+        # read-only module cache first.
+        run: |
+          cp -R "$RELA_DIR/prototypes/worlds" "$RUNNER_TEMP/worlds"
+          chmod -R u+w "$RUNNER_TEMP/worlds"
+          go build -tags postgres -o bin/rela-deck-docs-postgres ./cmd/rela-deck-docs
+          ./bin/rela-deck-docs-postgres build "$RUNNER_TEMP/worlds/manual/worlds-manual.md" \
+            --project "$RUNNER_TEMP/worlds/project" \
+            --out "$RUNNER_TEMP/worlds-manual.md"
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 7
+
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces
+          path: e2e/test-results
+          retention-days: 7
+
+
+  rela-tickets:
+    name: Rela Tickets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Decide whether the ticket gate applies
+        id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          # Two independent switches:
+          #   applies      — run the ticket gate at all (validation + done-check).
+          #   require_new  — additionally require this PR to add/modify a ticket.
+          #
+          # dependabot PRs are fully exempt (bot dependency bumps carry no ticket).
+          # chore/* PRs are NOT exempt from validation anymore: they still get the
+          # `validate` + done-check steps (this is the hole TKT-QXHFJZ slipped
+          # through — a chore branch merged a stale `ready` ticket). They are only
+          # exempt from the "must reference a ticket" requirement, since a pure
+          # chore may legitimately touch no ticket.
+          if [[ "$EVENT_NAME" == "push" || "$EVENT_NAME" == "merge_group" ]]; then
+            # Post-merge safety net, and the merge-queue check.
+            #
+            # push: the PR-time gate can only see the PR's own diff, so a rule
+            # that starts failing because of what ALREADY landed (or because a
+            # rule/entity elsewhere changed) reaches develop unnoticed and then
+            # fails the next unrelated PR. Validating on push pins the blame to
+            # the merge that actually broke it.
+            #
+            # merge_group: this is the last gate before the commit lands, run
+            # against the queued combination rather than the PR in isolation —
+            # exactly where a cross-PR ticket conflict shows up. Reporting a
+            # hollow success here would make the queue's guarantee worthless.
+            #
+            # Neither has a ticket to add, so `require_new` stays false.
+            echo "applies=true" >> "$GITHUB_OUTPUT"
+            echo "require_new=false" >> "$GITHUB_OUTPUT"
+            echo "$EVENT_NAME on ${GITHUB_REF_NAME:-?}: validating tickets."
+          elif [[ "$EVENT_NAME" != "pull_request" ]] \
+             || [[ "$HEAD_REF" == dependabot/* ]]; then
+            echo "applies=false" >> "$GITHUB_OUTPUT"
+            echo "require_new=false" >> "$GITHUB_OUTPUT"
+            echo "Ticket gate does not apply for $EVENT_NAME / $HEAD_REF; reporting success."
+          elif [[ "$HEAD_REF" == chore/* ]]; then
+            echo "applies=true" >> "$GITHUB_OUTPUT"
+            echo "require_new=false" >> "$GITHUB_OUTPUT"
+            echo "chore/* branch: validating tickets but not requiring a new/modified ticket."
+          else
+            echo "applies=true" >> "$GITHUB_OUTPUT"
+            echo "require_new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.gate.outputs.applies == 'true'
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        if: steps.gate.outputs.applies == 'true'
+        uses: actions/setup-go@v7
+        id: setup-go
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Cache Go build cache
+        # Gated like the checkout above. Without it, an ungated run has no
+        # workspace, so hashFiles() returns "" rather than failing, and the key
+        # collapses to exactly the restore-keys prefix — saving a cache built
+        # from an empty checkout under the very key every later run falls back
+        # to.
+        if: steps.gate.outputs.applies == 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/go-build
+          key: go-rela-tickets-${{ runner.arch }}-ubuntu-latest-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            go-rela-tickets-${{ runner.arch }}-ubuntu-latest-${{ steps.setup-go.outputs.go-version }}-
+
+      - name: Build rela
+        if: steps.gate.outputs.applies == 'true'
+        run: go build -o bin/rela github.com/Sourcehaven-BV/rela/cmd/rela
+
+      - name: Check for new or modified work-item entity
+        if: steps.gate.outputs.require_new == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+
+          # Get list of added or modified entity files in this PR
+          # A = Added (new tickets), M = Modified (continuation work on existing tickets)
+          #
+          # Any work-item entity counts, not just bugs/features/tickets: flipping a
+          # review-response to `addressed` or closing out a doc-task is exactly the
+          # ticket hygiene this gate wants, and failing it for touching the "wrong"
+          # entity subdirectory taught people to bolt a no-op ticket edit onto the PR.
+          # Reference material (concepts, decisions, ideas, guides) is deliberately
+          # NOT here — editing a concept is not evidence of tracked work.
+          CHANGED_ENTITIES=$(git diff --name-only --diff-filter=AM "${BASE_SHA}"...HEAD -- \
+            'tickets/entities/bugs/*.md' \
+            'tickets/entities/features/*.md' \
+            'tickets/entities/tickets/*.md' \
+            'tickets/entities/researchs/*.md' \
+            'tickets/entities/review-responses/*.md' \
+            'tickets/entities/doc-tasks/*.md' \
+            'tickets/entities/bug-analysis-checklists/*.md' \
+            'tickets/entities/implementation-checklists/*.md' \
+            'tickets/entities/planning-checklists/*.md' \
+            'tickets/entities/review-checklists/*.md' \
+            'tickets/entities/docs-checklists/*.md' || true)
+
+          # A code-only PR may carry its tickets on a companion branch (so the code
+          # PR is reviewable as code, and the ticket PR merges when the work actually
+          # reaches a terminal state). Such a PR declares the companion explicitly.
+          TICKETS_PR=""
+          if [[ -n "${PR_BODY:-}" ]]; then
+            TICKETS_PR=$(printf '%s' "$PR_BODY" \
+              | grep -oiE 'Tickets-PR:[[:space:]]*#?[0-9]+' \
+              | head -1 | grep -oE '[0-9]+' || true)
+          fi
+
+          if [[ -z "$CHANGED_ENTITIES" && -n "$TICKETS_PR" ]]; then
+            echo "No work-item entity in this PR, but it declares its tickets live in #${TICKETS_PR}."
+            echo "Ticket state is gated on that PR; this one is code-only."
+            exit 0
+          fi
+
+          if [[ -z "$CHANGED_ENTITIES" ]]; then
+            echo ""
+            echo "ERROR: PR must include a new or modified work-item entity in tickets/entities/"
+            echo ""
+            echo "Create one with:"
+            echo "  rela create bug --project tickets -P title='Title'"
+            echo "  rela create feature --project tickets -P title='Title'"
+            echo "  rela create ticket --project tickets -P title='Title'"
+            echo ""
+            echo "Or, if this PR is code-only and its tickets live on a companion"
+            echo "branch, add a line to the PR body:"
+            echo "  Tickets-PR: #1234"
+            exit 1
+          fi
+
+          echo "Found work-item entities:"
+          echo "$CHANGED_ENTITIES"
+
+      - name: Entities all parse
+        if: steps.gate.outputs.applies == 'true'
+        run: |
+          set -euo pipefail
+          cd tickets
+
+          # An entity whose frontmatter does not parse is SKIPPED by the store
+          # rather than failing it: the loader logs the error and carries on, so
+          # `rela validate` then happily reports success over a graph that is
+          # quietly missing entities. That is not hypothetical — it is how the
+          # 10 violations this guard was written for reached develop (#1338
+          # logged the warning and passed). Every workflow gate is only as
+          # strong as the parser feeding it, so fail loudly on any parse error
+          # before trusting a single validation result.
+          echo "Checking every entity parses..."
+          if ! err=$(../bin/rela list 2>&1 >/dev/null); then
+            echo "$err"
+            echo ""
+            echo "ERROR: rela could not list entities."
+            exit 1
+          fi
+
+          if printf '%s' "$err" | grep -q "failed to parse frontmatter"; then
+            echo "$err"
+            echo ""
+            echo "ERROR: some entities have unparseable frontmatter."
+            echo ""
+            echo "These entities are SILENTLY SKIPPED by validation, so the"
+            echo "checks below would pass while not actually checking them."
+            echo "Fix the YAML before relying on any validation result."
+            echo ""
+            echo "Most common cause: an unquoted scalar containing ': ' or"
+            echo "starting with a character YAML treats specially. Quote it:"
+            echo "  title: 'Something: with a colon'"
+            exit 1
+          fi
+
+          echo "✓ All entities parse."
+
+      - name: Run rela validate
+        if: steps.gate.outputs.applies == 'true'
+        run: |
+          set -euo pipefail
+          cd tickets
+
+          echo "Running validation checks..."
+          ../bin/rela validate --check cardinality --check properties --check validations
+
+          echo ""
+          echo "All rela checks passed!"
+
+      # The checklist triggers of tickets/flows.yaml are the workflow every
+      # agent relies on; prove them on an in-memory copy (TKT-XB4M29R).
+      # --require-tests fails when tickets/tests/ is gone.
+      - name: Ticket workflow triggers
+        if: steps.gate.outputs.applies == 'true'
+        run: |
+          set -euo pipefail
+          cd tickets
+          ../bin/rela flow validate
+          ../bin/rela test --require-tests
+
+      # PR-only: it diffs against the PR base to find what THIS PR touched.
+      # On push that base does not exist, and the question is meaningless
+      # anyway — the merge already happened.
+      - name: Ticket done-before-merge check
+        if: steps.gate.outputs.applies == 'true' && github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+
+          # Any ticket/bug touched by this PR must be brought to a terminal
+          # state (done / wont-fix), not left mid-flight or parked in `ready`.
+          # The `ci-no-*` validation rules already block planning / in-progress
+          # / review / analyzing / blocked; this catches the remaining hole: a
+          # work item left in `ready` while its code merges (how TKT-QXHFJZ
+          # shipped stale). backlog is allowed (untouched work).
+          #
+          # `blocked` is NOT accepted here, deliberately. It reads like a
+          # terminal state and the previous version of this list accepted it,
+          # but ci-no-blocked-tickets / ci-no-blocked-bugs are `severity:
+          # error`, so a blocked item failed validation in the same CI run that
+          # this gate waved it through. The two gates disagreed; they now
+          # agree, in the direction those rules state ("resolve or revert").
+          # A ticket genuinely parked on an external dependency stays in the
+          # repo at `blocked` — nothing stops that. What is refused is merging
+          # a PR that LEAVES its own work item blocked.
+          CHANGED=$(git diff --name-only --diff-filter=AM "${BASE_SHA}"...HEAD -- \
+            'tickets/entities/bugs/*.md' \
+            'tickets/entities/tickets/*.md' || true)
+
+          # Read a frontmatter scalar: only scan between the first two `---`
+          # fences so a `status:`/`id:` mention in the markdown body can't be
+          # picked up.
+          fm_field() {
+            awk -v key="$2" '
+              /^---[[:space:]]*$/ { fence++; if (fence == 2) exit; next }
+              fence == 1 && $0 ~ "^" key ":" {
+                sub("^" key ":[[:space:]]*", ""); gsub(/["\x27]/, "");
+                print; exit
+              }' "$1"
+          }
+
+          FAIL=0
+          for f in $CHANGED; do
+            [[ -f "$f" ]] || continue
+            STATUS=$(fm_field "$f" status)
+            ID=$(fm_field "$f" id)
+            case "$STATUS" in
+              done|wont-fix|backlog) ;;
+              ready)
+                echo "ERROR: $ID is '$STATUS' — finish it (status=done) before merging its PR, or move it back to backlog."
+                FAIL=1
+                ;;
+              blocked)
+                # Also caught by ci-no-blocked-{tickets,bugs}; named here so the
+                # failure says what to do instead of "not a terminal state".
+                echo "ERROR: $ID is 'blocked' — resolve the blocker and finish it (status=done), or move it back to backlog."
+                echo "  A ticket may STAY blocked in the repo; what is refused is merging a PR that leaves its own work item blocked."
+                FAIL=1
+                ;;
+              *)
+                # planning/in-progress/review/analyzing are caught by ci-no-* rules;
+                # flag here too for a clear message.
+                echo "ERROR: $ID is '$STATUS' — not a mergeable terminal state."
+                FAIL=1
+                ;;
+            esac
+          done
+          exit $FAIL

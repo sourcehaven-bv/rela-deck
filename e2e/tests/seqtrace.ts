@@ -1,5 +1,6 @@
 import * as fs from "fs";
 import * as path from "path";
+import { RELA_DIR } from "./relaDir";
 import type { BrowserContext, TestInfo } from "@playwright/test";
 
 // SPA-to-backend call tracing (tools/seqtrace/README.md, "Tracing the SPA").
@@ -11,10 +12,7 @@ const DIR = process.env.RELA_E2E_SEQTRACE
   ? path.resolve(process.env.RELA_E2E_SEQTRACE)
   : "";
 
-const RECORDER = path.resolve(
-  __dirname,
-  "../../tools/seqtrace/browser/recorder.js",
-);
+const RECORDER = path.join(RELA_DIR, "tools/seqtrace/browser/recorder.js");
 
 let servers = 0;
 
