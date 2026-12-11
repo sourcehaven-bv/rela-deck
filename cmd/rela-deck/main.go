@@ -13,7 +13,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/Sourcehaven-BV/rela/internal/dataentry/serverui"
+	"github.com/Sourcehaven-BV/rela-deck/internal/dataentry/serverui"
 	"github.com/Sourcehaven-BV/rela/pkg/relaserver"
 )
 

@@ -14,7 +14,7 @@ import (
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 
-	"github.com/Sourcehaven-BV/rela/internal/dataentry"
+	"github.com/Sourcehaven-BV/rela-deck/internal/dataentry"
 	"github.com/Sourcehaven-BV/rela/pkg/doccapture"
 )
 

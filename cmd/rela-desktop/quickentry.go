@@ -8,7 +8,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
-	"github.com/Sourcehaven-BV/rela/internal/dataentry/uiconfig"
+	"github.com/Sourcehaven-BV/rela-deck/internal/dataentry/uiconfig"
 	"github.com/Sourcehaven-BV/rela/pkg/uihost/uiconf"
 )
 

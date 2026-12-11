@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/Sourcehaven-BV/rela/internal/dataentry/uiconfig"
+	"github.com/Sourcehaven-BV/rela-deck/internal/dataentry/uiconfig"
 	"github.com/Sourcehaven-BV/rela/pkg/localbackend"
 	"github.com/Sourcehaven-BV/rela/pkg/relaapp"
 )

@@ -3,7 +3,7 @@ package serverui
 import (
 	"testing"
 
-	"github.com/Sourcehaven-BV/rela/internal/dataentry"
+	"github.com/Sourcehaven-BV/rela-deck/internal/dataentry"
 )
 
 func TestOptions_TenantCommandGetsNone(t *testing.T) {
