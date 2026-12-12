@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isFieldWritable, isPropertyRedacted, optionVerdictsFor } from './affordances'
+import { isBodyWritable, isFieldWritable, isPropertyRedacted, optionVerdictsFor } from './affordances'
 import type { FieldAffordance } from '@/types'
 
 describe('isFieldWritable', () => {
@@ -75,5 +75,21 @@ describe('optionVerdictsFor', () => {
   it('returns the sparse options map verbatim', () => {
     const verdict: FieldAffordance = { options: { rejected: false } }
     expect(optionVerdictsFor(verdict)).toEqual({ rejected: false })
+  })
+})
+
+describe('isBodyWritable', () => {
+  it('is writable without a verdict', () => {
+    expect(isBodyWritable(undefined)).toBe(true)
+    expect(isBodyWritable({})).toBe(true)
+  })
+
+  it('follows the server verdict on _content', () => {
+    expect(isBodyWritable({ _content: { writable: false } })).toBe(false)
+    expect(isBodyWritable({ _content: { writable: true } })).toBe(true)
+  })
+
+  it('ignores other fields', () => {
+    expect(isBodyWritable({ title: { writable: false } })).toBe(true)
   })
 })

@@ -121,7 +121,7 @@ import LeaseBadge from '@/components/common/LeaseBadge.vue'
 import { usePresence } from '@/composables/usePresence'
 import EntityBody from './EntityBody.vue'
 import RelatedSectionRows from './RelatedSectionRows.vue'
-import { isFieldWritable, isPropertyRedacted } from '@/utils/affordances'
+import { isBodyWritable, isFieldWritable, isPropertyRedacted } from '@/utils/affordances'
 import {
   buildSectionEditFields as buildSectionEditFieldsPure,
   sectionShouldRouteToInlineEdit as sectionShouldRouteToInlineEditPure,
@@ -585,6 +585,9 @@ const textHighlights = computed<HighlightRange[]>(() =>
     }))
 )
 
+// A `fields:` grant that leaves out `_content` keeps the body read-only.
+const bodyWritable = computed(() => isBodyWritable(entry.value?._fields))
+
 const renderedEntryContent = computed(() => {
   if (!entryContentSection.value) return ''
   // Marks are inserted into the SOURCE before rendering: the server's offsets
@@ -594,7 +597,7 @@ const renderedEntryContent = computed(() => {
   const source = applyHighlights(entryContentSection.value.content || '', textHighlights.value)
   return renderMarkdown(source, {
     refResolver: refResolver.value,
-    interactive: true,
+    interactive: bodyWritable.value,
     world: viewWorld.value,
   })
 })
@@ -761,7 +764,11 @@ watch(session.loading, (now) => (loading.value = now), { flush: 'sync' })
 // first, and toggles are refused while the accept is in flight.
 const accepting = ref(false)
 const canAccept = computed(
-  () => canUpdate.value && !accepting.value && contentAutoSave.value?.status.value !== 'saving'
+  () =>
+    canUpdate.value &&
+    bodyWritable.value &&
+    !accepting.value &&
+    contentAutoSave.value?.status.value !== 'saving'
 )
 
 async function acceptSuggestion(c: Comment) {
@@ -832,8 +839,8 @@ const titleValue = computed(() => {
 })
 
 // The body edits in place under the same gate as a checkbox toggle, which is
-// already a write to it.
-const canEditBody = computed(() => canUpdate.value && !isInaccessible.value)
+// already a write to it, and only when no `fields:` grant keeps it read-only.
+const canEditBody = computed(() => canUpdate.value && !isInaccessible.value && bodyWritable.value)
 
 // A pause in typing, not a keystroke, is worth a save.
 const BODY_SAVE_DEBOUNCE_MS = 800
@@ -1032,7 +1039,7 @@ function handleCheckboxToggle(index: number) {
   // A checkbox click is a WRITE (it schedules a content PATCH to the row's
   // address). Checkboxes render inside markdown and cannot be hidden by a
   // `v-if` the way a button can, so the affordance gate lives at the handler.
-  if (!canUpdate.value) {
+  if (!canUpdate.value || !bodyWritable.value) {
     uiStore.warning(t('entity.updateNotPermitted'))
     return
   }

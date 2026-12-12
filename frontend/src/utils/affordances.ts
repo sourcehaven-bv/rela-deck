@@ -1,5 +1,15 @@
 import type { FieldAffordance } from '@/types'
 
+// CONTENT_FIELD is the `_fields` key of the entity body. The server marks it
+// `writable: false` when a `fields:` grant restricts the caller and does not
+// name the body.
+const CONTENT_FIELD = '_content'
+
+// isBodyWritable: the server's verdict on changing the entity body.
+export function isBodyWritable(fields: Record<string, FieldAffordance> | undefined): boolean {
+  return isFieldWritable(fields?.[CONTENT_FIELD])
+}
+
 // isFieldWritable: the rendered field is writable unless EITHER the
 // static config marks it readonly OR the server's `_fields` verdict
 // reports `writable === false`. Both signals are honored — the server

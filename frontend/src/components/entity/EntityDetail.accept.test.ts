@@ -151,6 +151,27 @@ describe('EntityDetail accepting a suggestion', () => {
     expect(w.find('.content-body').text()).toContain(OLD)
   })
 
+  // A `fields:` grant without `_content` freezes the body: no accept, and the
+  // task checkboxes render inert.
+  it('does not accept or toggle when the body is read-only', async () => {
+    const frozen = view(OLD + '\n\n- [ ] open item')
+    frozen.entry._fields = { _content: { writable: false } }
+    fetchViewMock.mockResolvedValue(frozen)
+    const w = mount(EntityDetail, {
+      props: { entityType: 'ticket', entityId: 'TKT-1' },
+      attachTo: document.body,
+      global: { plugins: [pinia, PiniaColada] },
+    })
+    await flushPromises()
+    const box = w.find('.content-body input[type="checkbox"]')
+    expect(box.exists()).toBe(true)
+    expect(box.attributes('disabled')).toBeDefined()
+    w.findComponent(CommentsPanel).vm.$emit('accept', suggestion)
+    await flushPromises()
+    expect(acceptMock).not.toHaveBeenCalled()
+    expect(w.find('.content-body').text()).toContain(OLD)
+  })
+
   // A kanban card shows its entity's comment count, and comment writes raise
   // no store event, so a change here must refetch the lists itself.
   it("refetches the type's lists when a comment changes", async () => {
