@@ -24,6 +24,7 @@ import { entityRef, refBareId, refFace } from '@/utils/entityRef'
 import { worldText } from '@/utils/worldText'
 import { entityDisplayTitle } from '@/utils/entityDisplay'
 import {
+  isBodyWritable,
   isFieldWritable,
   isPropertyRedacted,
   optionVerdictsFor as optionVerdictsForVerdict,
@@ -77,6 +78,7 @@ import TaskItemConversions, {
   type TaskItemEditor,
 } from './TaskItemConversions.vue'
 import { makeRefResolver } from '@/utils/entityRefResolver'
+import { renderMarkdown } from '@/utils/markdown'
 import SidePanel from './SidePanel.vue'
 import HelpModal from '@/components/ui/HelpModal.vue'
 import { useDelayedPending } from '@/composables/useDelayedPending'
@@ -360,6 +362,8 @@ const entityType = computed(() => {
 })
 
 const isEdit = computed(() => !!props.entityId)
+// A `fields:` grant without `_content` shows the body but offers no editor.
+const bodyReadonly = computed(() => isEdit.value && !isBodyWritable(fieldAffordances.value))
 
 /** The entity whose body the editor holds; the `@` menu starts from it. */
 const mentionSelf = computed(() =>
@@ -445,12 +449,13 @@ const showBodyEditor = computed(
 // An embedded wizard keeps its step in memory: `?step=` is a single global key
 // that the host form already owns (see FormWizardOptions.syncUrl).
 const wizard = useFormWizard(formConfig, conditionBindings, { syncUrl: !props.embedded })
-const { stagedFiles, updateStagedFiles, hasStagedFiles, uploadStagedFiles, stagedFailureMessage } = useStagedFiles({
-  errors,
-  onChange: () => checkDirty(),
-  isSkipped: (property) =>
-    wizard.managedProperties.value.has(property) && !wizard.activeProperties.value.has(property),
-})
+const { stagedFiles, updateStagedFiles, hasStagedFiles, uploadStagedFiles, stagedFailureMessage } =
+  useStagedFiles({
+    errors,
+    onChange: () => checkDirty(),
+    isSkipped: (property) =>
+      wizard.managedProperties.value.has(property) && !wizard.activeProperties.value.has(property),
+  })
 
 // Field lookup by property, for reading per-field config (clear_when_hidden)
 // without re-scanning allFields at every call site.
@@ -3005,7 +3010,15 @@ defineExpose({
         <!-- Content field (markdown body). Shown on the final (or only) step. -->
         <div v-if="wizard.isLastStep.value && showBodyEditor" class="form-field content-field">
           <label for="content">{{ t('form.content') }}</label>
+          <div
+            v-if="bodyReadonly"
+            id="content"
+            class="content-body md-body"
+            data-testid="content-readonly"
+            v-html="renderMarkdown(content, { refResolver })"
+          />
           <MarkdownEditor
+            v-else
             ref="markdownEditorRef"
             :model-value="content"
             :ref-resolver="refResolver"
@@ -3015,7 +3028,7 @@ defineExpose({
             @task-item-convert="(target) => taskItemConversionsRef?.start(target)"
           />
           <TaskItemConversions
-            v-if="taskItemLabel && mentionSelf"
+            v-if="!bodyReadonly && taskItemLabel && mentionSelf"
             ref="taskItemConversionsRef"
             :offers="taskItemOffers"
             :source="mentionSelf"
