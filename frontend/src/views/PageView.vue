@@ -488,4 +488,9 @@ onBeforeUnmount(() => {
 .page-view__header {
   margin-bottom: var(--space-sm);
 }
+
+/* A list under the intro is no longer first in the pane, so it must not pull up over it. */
+.page-view__intro ~ * {
+  --pane-padding-top: 0px;
+}
 </style>
