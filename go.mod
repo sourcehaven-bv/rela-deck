@@ -2,7 +2,7 @@ module github.com/Sourcehaven-BV/rela-deck
 
 go 1.26.10
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/Sourcehaven-BV/rela v0.0.0-20261212103948-a5afc035f87d
