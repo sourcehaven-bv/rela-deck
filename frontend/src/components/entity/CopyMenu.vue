@@ -74,6 +74,19 @@ function choose(o: CopyOffer) {
 
 const refusalPopover = ref<InstanceType<typeof RlPopover> | null>(null)
 
+// onRefusalClosed returns focus to the copy control when closing left it
+// nowhere. The popover restores it only to a trigger that declares a popup,
+// which the single button does not; a click elsewhere keeps its own focus.
+async function onRefusalClosed() {
+  emit('dismiss')
+  await nextTick()
+  const root = (refusalPopover.value?.$el ?? null) as HTMLElement | null
+  const lost = document.activeElement === null || document.activeElement === document.body
+  if (root && lost) {
+    root.querySelector<HTMLElement>('button')?.focus()
+  }
+}
+
 const refusalTitle = computed(() =>
   props.refusal ? t('entity.copyRefused.title', { label: props.refusal.label }) : ''
 )
@@ -81,9 +94,9 @@ const refusalTitle = computed(() =>
 watch(
   () => props.refusal,
   async (refusal) => {
-    if (!refusal) return
     await nextTick()
-    refusalPopover.value?.open()
+    if (refusal) refusalPopover.value?.open()
+    else refusalPopover.value?.close()
   }
 )
 </script>
@@ -93,9 +106,9 @@ watch(
     v-if="allowed.length > 0"
     ref="refusalPopover"
     class="copy-refusal"
-    :title="refusalTitle || labelOf(allowed[0])"
+    :title="refusalTitle || t('entity.copyTo')"
     align="end"
-    @close="emit('dismiss')"
+    @close="onRefusalClosed"
   >
     <template #trigger>
       <RlButton

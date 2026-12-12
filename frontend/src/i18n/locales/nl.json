@@ -471,7 +471,7 @@
     "convertedTo": "Omgezet naar {type}",
     "copyFailed": "Kopiëren mislukt",
     "copyRefused": {
-      "title": "{label} kan nog niet",
+      "title": "Nog niet mogelijk: {label}",
       "intro": "Los eerst dit op:"
     },
     "viewFace": "{face} bekijken",

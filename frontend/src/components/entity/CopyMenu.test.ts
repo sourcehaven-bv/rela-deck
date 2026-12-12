@@ -167,4 +167,31 @@ describe('CopyMenu', () => {
     expect(w.emitted('dismiss')).toHaveLength(1)
     w.unmount()
   })
+
+  it('closes the panel when the refusal is cleared', async () => {
+    const w = mount(CopyMenu, { props: { offers: [offer()] }, attachTo: document.body })
+    await w.setProps({
+      refusal: { offer: 'promote-policy', label: 'Publish this policy', messages: ['x'] },
+    })
+    await flushPromises()
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+    await w.setProps({ refusal: null })
+    await flushPromises()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    w.unmount()
+  })
+
+  it('returns focus to the copy button after Escape', async () => {
+    const w = mount(CopyMenu, { props: { offers: [offer()] }, attachTo: document.body })
+    await w.setProps({
+      refusal: { offer: 'promote-policy', label: 'Publish this policy', messages: ['x'] },
+    })
+    await flushPromises()
+    document
+      .querySelector<HTMLElement>('[role="dialog"]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(document.activeElement).toBe(w.get('button').element)
+    w.unmount()
+  })
 })

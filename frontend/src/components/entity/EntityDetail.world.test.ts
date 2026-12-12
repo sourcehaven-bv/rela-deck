@@ -1189,23 +1189,49 @@ describe('EntityDetail world binding', () => {
       )
     })
 
-    it('shows a validation refusal at the copy button instead of a toast', async () => {
-      invokeCopyMock.mockRejectedValue(
-        new ApiError('refused', {
-          kind: 'http',
+    function guardRefusal() {
+      return new ApiError('refused', {
+        kind: 'http',
+        status: 422,
+        problem: {
+          type: 'https://rela.dev/errors/copy_guard_failed',
+          title: 'Copy refused',
           status: 422,
-          problem: {
-            type: 'https://rela.dev/errors/copy_guard_failed',
-            title: 'Copy refused',
-            status: 422,
-            errors: [
-              { code: 'rule', detail: 'risks-treated', message: 'RISK-1 has no treatment plan' },
-              { code: 'rule', detail: 'risks-treated', message: 'RISK-2 has no treatment plan' },
-            ],
-          },
-          original: null,
-        })
-      )
+          errors: [
+            { code: 'rule', detail: 'risks-treated', message: 'RISK-1 has no treatment plan' },
+            { code: 'rule', detail: 'risks-treated', message: 'RISK-2 has no treatment plan' },
+          ],
+        },
+        original: null,
+      })
+    }
+
+    it('toasts the refusal messages on a phone, where the copy button is hidden', async () => {
+      const original = window.matchMedia
+      window.matchMedia = ((query: string) => ({
+        matches: query === '(max-width: 720px)',
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia
+      try {
+        invokeCopyMock.mockRejectedValue(guardRefusal())
+        const w = await mountDetail(viewResponse({ _copies: [promoteOffer()] }))
+        const toast = vi.spyOn(useUIStore(), 'error')
+
+        await clickPromote(w)
+
+        expect(w.findComponent(CopyMenu).props('refusal')).toBeNull()
+        expect(toast).toHaveBeenCalledWith(
+          expect.stringContaining('RISK-1 has no treatment plan; RISK-2 has no treatment plan')
+        )
+      } finally {
+        window.matchMedia = original
+      }
+    })
+
+    it('shows a validation refusal at the copy button instead of a toast', async () => {
+      invokeCopyMock.mockRejectedValue(guardRefusal())
       const w = await mountDetail(viewResponse({ _copies: [promoteOffer()] }))
       const toast = vi.spyOn(useUIStore(), 'error')
 

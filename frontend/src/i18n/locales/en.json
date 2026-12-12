@@ -471,7 +471,7 @@
     "convertedTo": "Converted to {type}",
     "copyFailed": "Copy failed",
     "copyRefused": {
-      "title": "{label} is not possible yet",
+      "title": "Not possible yet: {label}",
       "intro": "Fix these first:"
     },
     "viewFace": "View {face}",

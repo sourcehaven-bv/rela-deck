@@ -1595,11 +1595,27 @@ const copyRefusal = ref<CopyRefusal | null>(null)
 
 function copyRefusalOf(offer: CopyOffer, err: unknown): CopyRefusal | null {
   if (!(err instanceof ApiError) || err.code !== 'copy_guard_failed') return null
-  const messages = err.validationErrors
-    .map((e) => e.message || e.detail || '')
-    .filter((m) => m !== '')
+  const messages = err.validationErrors.map((e) => e.message ?? '').filter((m) => m !== '')
+  if (messages.length === 0) return null
   return { offer: offer.name, label: offer.label || offer.name, messages }
 }
+
+// copyMenuShown reports whether the copy button is on screen to anchor a
+// refusal. The overflow menus, the side panel and the phone layout run the
+// same copy without it, and get the messages as a toast instead.
+function copyMenuShown(): boolean {
+  if (hideActions || compactActions.value) return false
+  return !(
+    typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 720px)').matches
+  )
+}
+
+watch(
+  () => servedRef.value,
+  () => {
+    copyRefusal.value = null
+  }
+)
 
 async function runCopy(offer: CopyOffer) {
   // Every offer is same-entity (the server filters cross-entity definitions
@@ -1641,11 +1657,13 @@ async function runCopy(offer: CopyOffer) {
     // name the subject if the user has since navigated away — an unqualified
     // "Copy failed" beside an unrelated entity reads as that entity failing.
     const refusal = copyRefusalOf(offer, err)
-    if (refusal && bareEntityId.value === subject) {
+    if (refusal && bareEntityId.value === subject && copyMenuShown()) {
       copyRefusal.value = refusal
       return
     }
-    const detail = getErrorMessage(err, t('entity.copyFailed'))
+    const detail = refusal
+      ? `${t('entity.copyRefused.title', { label: refusal.label })} ${refusal.messages.join('; ')}`
+      : getErrorMessage(err, t('entity.copyFailed'))
     uiStore.error(bareEntityId.value === subject ? detail : `${subject}: ${detail}`)
   } finally {
     copyBusy.value = false
