@@ -314,6 +314,17 @@ describe('PageView header and type notice', () => {
     expect(html.indexOf('type-notice')).toBeLessThan(html.indexOf('Page intro'))
   })
 
+  it('shows no intro while the anchor loads or when it is missing', async () => {
+    setNotice('Every topic is reviewed yearly.')
+    usePageStore().set({ topic: { ...topicPage, header: 'Page intro' } })
+    getEntityMock.mockReturnValue(new Promise(() => {}))
+    const loading = await mountPage({ page: 'topic', entity: 'TOP-1', tab: 'board' })
+    expect(loading.find('[data-testid="page-intro"]').exists()).toBe(false)
+    getEntityMock.mockRejectedValue(new ApiError('Entity not found', { kind: 'http', status: 404, original: null }))
+    const missing = await mountPage({ page: 'topic', entity: 'TOP-2', tab: 'board' })
+    expect(missing.find('[data-testid="page-intro"]').exists()).toBe(false)
+  })
+
   it('shows no notice when the anchor type declares none', async () => {
     setNotice()
     getEntityMock.mockResolvedValue({ id: 'TOP-1', type: 'topic', properties: {} })

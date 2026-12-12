@@ -279,7 +279,11 @@ const typeNotice = computed(() =>
 )
 const headerHtml = computed(() => renderMarkdown(pageConfig.value?.header ?? ''))
 const showIntro = computed(
-  () => !!activeTab.value && !anchorMissing.value && !!(typeNotice.value || headerHtml.value)
+  () =>
+    !!activeTab.value &&
+    !anchorMissing.value &&
+    (!anchorType.value || !!anchor.value) &&
+    !!(typeNotice.value || headerHtml.value)
 )
 
 /*
@@ -449,6 +453,7 @@ onBeforeUnmount(() => {
         :entity-type="walk.entityType.value"
         :entity-id="walkItem"
         :follow-owner="false"
+        :hide-type-notice="walk.entityType.value === anchorType"
       />
     </PageWalk>
     <component
