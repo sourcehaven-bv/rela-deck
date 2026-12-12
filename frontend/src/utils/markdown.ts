@@ -604,8 +604,8 @@ function sanitizeMermaidSVG(svg: string): HTMLElement {
   const labels = liftedLabels
   liftedLabels = []
 
-  const root = fragment.firstElementChild
-  if (!root || root.nodeName.toLowerCase() !== 'svg') return host
+  const root = fragment?.firstElementChild
+  if (!fragment || !root || root.nodeName.toLowerCase() !== 'svg') return host
   host.appendChild(fragment)
 
   for (const slot of Array.from(host.querySelectorAll(`[${LABEL_SLOT_ATTR}]`))) {
