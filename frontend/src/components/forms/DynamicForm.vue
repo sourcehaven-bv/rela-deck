@@ -89,6 +89,7 @@ import RlStatusRegion from 'rela-components/components/feedback/RlStatusRegion.v
 import RlKbd from 'rela-components/components/data/RlKbd.vue'
 import { parseDecimal } from '@/utils/decimal'
 import MarkdownHelp from './MarkdownHelp.vue'
+import TypeNotice from '@/components/common/TypeNotice.vue'
 import NotFoundState from '@/components/feedback/NotFoundState.vue'
 
 const props = defineProps<{
@@ -2846,6 +2847,8 @@ defineExpose({
           ?
         </button>
       </header>
+
+      <TypeNotice :notice="entityType?.notice" />
 
       <MarkdownHelp
         v-if="formConfig.description"

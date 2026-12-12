@@ -1593,6 +1593,8 @@ export interface PageConfig {
   assign?: AssignConfig
   label: string
   icon?: string
+  /** Operator markdown shown below the page title. Sanitize it to render it. */
+  header?: string
   entity_type?: string
   badge?: string
   /** `steps` draws the tabs as numbered steps; absent or `tabs` is a tab bar. */
@@ -1682,6 +1684,8 @@ export interface SidebarPageLink {
 export interface SidebarPage {
   label: string
   icon?: string
+  /** Operator markdown shown below the page title. Sanitize it to render it. */
+  header?: string
   /**
    * Set on an entity page, which shows one entity of this type and is
    * addressed as `/p/<page>/<entity>/<tab>`.

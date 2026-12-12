@@ -30,6 +30,18 @@ vi.mock('@/api/pageStatus', () => ({
   getPageStatus: (...args: unknown[]) => getPageStatusMock(...args),
 }))
 
+const renderMarkdownSpy = vi.hoisted(() => vi.fn())
+vi.mock('@/utils/markdown', async (orig) => {
+  const actual = await orig<typeof import('@/utils/markdown')>()
+  return {
+    ...actual,
+    renderMarkdown: (...args: Parameters<typeof actual.renderMarkdown>) => {
+      renderMarkdownSpy(...args)
+      return actual.renderMarkdown(...args)
+    },
+  }
+})
+
 const replaceMock = vi.fn()
 const pushMock = vi.fn()
 const routeState = reactive<{ path: string; query: Record<string, string> }>({ path: '/', query: {} })
@@ -157,7 +169,11 @@ describe('PageView on an entity page', () => {
   it('shows the anchor in its detail view on a detail tab', async () => {
     getEntityMock.mockResolvedValue({ id: 'TOP-1', type: 'topic', _title: 'T', properties: {} })
     const wrapper = await mountPage({ page: 'topic', entity: 'TOP-1', tab: 'detail' })
-    expect(viewProps(wrapper, 'EntityDetail')).toEqual({ entityType: 'topic', entityId: 'TOP-1' })
+    expect(viewProps(wrapper, 'EntityDetail')).toEqual({
+      entityType: 'topic',
+      entityId: 'TOP-1',
+      hideTypeNotice: true,
+    })
   })
 
   it('publishes the tab on screen for the Create menu, and clears it on leave', async () => {
@@ -254,6 +270,55 @@ describe('PageView dashboard tabs', () => {
   it('passes the default dashboard tab no name', async () => {
     const wrapper = await mountPage({ page: 'sales', tab: 'home' })
     expect(viewProps(wrapper, 'DashboardView')).toEqual({})
+  })
+})
+
+describe('PageView header and type notice', () => {
+  function setNotice(notice?: string) {
+    useSchemaStore().entityTypes.set('topic', {
+      label: 'Topic',
+      properties: { title: { type: 'string' } },
+      ...(notice ? { notice } : {}),
+    } as never)
+  }
+
+  it('renders nothing below the title without a header or notice', async () => {
+    usePageStore().set({ sales: { label: 'Sales', tabs: [{ id: 'home', label: 'Home', view: 'dashboard' }] } })
+    const w = await mountPage({ page: 'sales', tab: 'home' })
+    expect(w.find('[data-testid="page-intro"]').exists()).toBe(false)
+  })
+
+  it('renders the header markdown through the sanitizing renderer', async () => {
+    renderMarkdownSpy.mockClear()
+    usePageStore().set({
+      sales: {
+        label: 'Sales',
+        header: '**Quarterly** view',
+        tabs: [{ id: 'home', label: 'Home', view: 'dashboard' }],
+      },
+    })
+    const w = await mountPage({ page: 'sales', tab: 'home' })
+    expect(renderMarkdownSpy).toHaveBeenCalledWith('**Quarterly** view')
+    expect(w.find('.page-view__header strong').text()).toBe('Quarterly')
+  })
+
+  it('shows the anchor type notice before the header on an entity page', async () => {
+    setNotice('Every topic is reviewed yearly.')
+    usePageStore().set({ topic: { ...topicPage, header: 'Page intro' } })
+    getEntityMock.mockResolvedValue({ id: 'TOP-1', type: 'topic', properties: {} })
+    const w = await mountPage({ page: 'topic', entity: 'TOP-1', tab: 'board' })
+    const intro = w.find('[data-testid="page-intro"]')
+    const notice = intro.find('[data-testid="type-notice"]')
+    expect(notice.text()).toBe('Every topic is reviewed yearly.')
+    const html = intro.html()
+    expect(html.indexOf('type-notice')).toBeLessThan(html.indexOf('Page intro'))
+  })
+
+  it('shows no notice when the anchor type declares none', async () => {
+    setNotice()
+    getEntityMock.mockResolvedValue({ id: 'TOP-1', type: 'topic', properties: {} })
+    const w = await mountPage({ page: 'topic', entity: 'TOP-1', tab: 'board' })
+    expect(w.find('[data-testid="type-notice"]').exists()).toBe(false)
   })
 })
 
