@@ -470,6 +470,10 @@
     },
     "convertedTo": "Converted to {type}",
     "copyFailed": "Copy failed",
+    "copyRefused": {
+      "title": "Not possible yet: {label}",
+      "intro": "Fix these first:"
+    },
     "viewFace": "View {face}",
     "faceToggle": "Versions",
     "defaultFace": "default",

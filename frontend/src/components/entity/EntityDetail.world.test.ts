@@ -9,12 +9,14 @@ import CommandModal from './CommandModal.vue'
 import CommentsPanel from './CommentsPanel.vue'
 import DocumentsPanel from './DocumentsPanel.vue'
 import ExportMenu from './ExportMenu.vue'
+import CopyMenu from './CopyMenu.vue'
 
 import EntityActionsMenu from './EntityActionsMenu.vue'
 import type { EntityAction } from './entityActions'
 import { useSchemaStore } from '@/stores/schema'
 import { useUIStore } from '@/stores/ui'
 import { workspaceReadOnly } from '@/api/workspaceReadOnly'
+import { ApiError } from '@/api/errors'
 import type { Entity, CopyOffer, EntityWorld } from '@/types'
 import type { ViewEntity, ViewResponse, ViewSection } from '@/api'
 import type { CopyInvokeResult } from '@/api/copies'
@@ -1185,6 +1187,63 @@ describe('EntityDetail world binding', () => {
       expect(routerPush).not.toHaveBeenCalledWith(
         expect.objectContaining({ path: expect.stringContaining('POL-1@') })
       )
+    })
+
+    function guardRefusal() {
+      return new ApiError('refused', {
+        kind: 'http',
+        status: 422,
+        problem: {
+          type: 'https://rela.dev/errors/copy_guard_failed',
+          title: 'Copy refused',
+          status: 422,
+          errors: [
+            { code: 'rule', detail: 'risks-treated', message: 'RISK-1 has no treatment plan' },
+            { code: 'rule', detail: 'risks-treated', message: 'RISK-2 has no treatment plan' },
+          ],
+        },
+        original: null,
+      })
+    }
+
+    it('toasts the refusal messages on a phone, where the copy button is hidden', async () => {
+      const original = window.matchMedia
+      window.matchMedia = ((query: string) => ({
+        matches: query === '(max-width: 720px)',
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia
+      try {
+        invokeCopyMock.mockRejectedValue(guardRefusal())
+        const w = await mountDetail(viewResponse({ _copies: [promoteOffer()] }))
+        const toast = vi.spyOn(useUIStore(), 'error')
+
+        await clickPromote(w)
+
+        expect(w.findComponent(CopyMenu).props('refusal')).toBeNull()
+        expect(toast).toHaveBeenCalledWith(
+          expect.stringContaining('RISK-1 has no treatment plan; RISK-2 has no treatment plan')
+        )
+      } finally {
+        window.matchMedia = original
+      }
+    })
+
+    it('shows a validation refusal at the copy button instead of a toast', async () => {
+      invokeCopyMock.mockRejectedValue(guardRefusal())
+      const w = await mountDetail(viewResponse({ _copies: [promoteOffer()] }))
+      const toast = vi.spyOn(useUIStore(), 'error')
+
+      await clickPromote(w)
+
+      expect(w.findComponent(CopyMenu).props('refusal')).toEqual({
+        offer: 'promote-policy',
+        label: 'Publish this policy',
+        messages: ['RISK-1 has no treatment plan', 'RISK-2 has no treatment plan'],
+      })
+      expect(toast).not.toHaveBeenCalled()
+      expect(routerPush).not.toHaveBeenCalled()
     })
 
     it('surfaces a refusal rather than pretending the copy ran', async () => {

@@ -131,4 +131,67 @@ describe('CopyMenu', () => {
     await flushPromises()
     expect(menuItems()).toHaveLength(0)
   })
+
+  it('shows a refusal at the copy control, one line per message', async () => {
+    const w = mount(CopyMenu, { props: { offers: [offer()] }, attachTo: document.body })
+    expect(document.querySelector('[data-testid="copy-refusal"]')).toBeNull()
+
+    await w.setProps({
+      refusal: {
+        offer: 'promote-policy',
+        label: 'Publish this policy',
+        messages: ['RISK-1 has no treatment plan', 'RISK-2 has no treatment plan'],
+      },
+    })
+    await flushPromises()
+
+    const panel = document.querySelector<HTMLElement>('[role="dialog"]')
+    expect(panel).not.toBeNull()
+    expect(panel?.getAttribute('aria-label')).toContain('Publish this policy')
+    const items = Array.from(panel?.querySelectorAll('li') ?? []).map((li) => li.textContent)
+    expect(items).toEqual(['RISK-1 has no treatment plan', 'RISK-2 has no treatment plan'])
+    expect(w.get('button').text()).toBe('Publish this policy')
+    w.unmount()
+  })
+
+  it('emits dismiss when the refusal is closed', async () => {
+    const w = mount(CopyMenu, { props: { offers: [offer()] }, attachTo: document.body })
+    await w.setProps({
+      refusal: { offer: 'promote-policy', label: 'Publish this policy', messages: ['x'] },
+    })
+    await flushPromises()
+    const panel = document.querySelector<HTMLElement>('[role="dialog"]')
+    panel?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(w.emitted('dismiss')).toHaveLength(1)
+    w.unmount()
+  })
+
+  it('closes the panel when the refusal is cleared', async () => {
+    const w = mount(CopyMenu, { props: { offers: [offer()] }, attachTo: document.body })
+    await w.setProps({
+      refusal: { offer: 'promote-policy', label: 'Publish this policy', messages: ['x'] },
+    })
+    await flushPromises()
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+    await w.setProps({ refusal: null })
+    await flushPromises()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    w.unmount()
+  })
+
+  it('returns focus to the copy button after Escape', async () => {
+    const w = mount(CopyMenu, { props: { offers: [offer()] }, attachTo: document.body })
+    await w.setProps({
+      refusal: { offer: 'promote-policy', label: 'Publish this policy', messages: ['x'] },
+    })
+    await flushPromises()
+    document
+      .querySelector<HTMLElement>('[role="dialog"]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(document.activeElement).toBe(w.get('button').element)
+    w.unmount()
+  })
 })

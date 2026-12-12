@@ -470,6 +470,10 @@
     },
     "convertedTo": "Omgezet naar {type}",
     "copyFailed": "Kopiëren mislukt",
+    "copyRefused": {
+      "title": "Nog niet mogelijk: {label}",
+      "intro": "Los eerst dit op:"
+    },
     "viewFace": "{face} bekijken",
     "faceToggle": "Versies",
     "defaultFace": "standaard",
