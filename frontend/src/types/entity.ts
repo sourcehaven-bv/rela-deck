@@ -328,6 +328,18 @@ export interface CopyOffer {
   // The operator's follow-through (TKT-5SZG2L): the toast (absent means the
   // copy's label) and where to land. Absent means land on the face written.
   onSuccess?: CopyOnSuccess
+  // True when the copy runs validation rules on the source when invoked
+  // (`guard.validations`). `allowed` does not cover them, so an allowed copy
+  // can still be refused with 422 `copy_guard_failed` and the rule messages.
+  checks?: boolean
+}
+
+// CopyRefusal is a copy that its validation rules refused: the offer and the
+// messages to show at its button.
+export interface CopyRefusal {
+  offer: string
+  label: string
+  messages: string[]
 }
 
 export interface ConversionOffer {

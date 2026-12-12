@@ -112,7 +112,7 @@ import LLMProposalDialog from '@/components/entity/LLMProposalDialog.vue'
 import WorldBadge from '@/components/ui/WorldBadge.vue'
 import WorldBanner from '@/components/common/WorldBanner.vue'
 import { invokeCopy } from '@/api/copies'
-import type { CopyOffer, ConversionOffer, Face } from '@/types'
+import type { CopyOffer, CopyRefusal, ConversionOffer, Face } from '@/types'
 import SectionEditForm, { type SectionEditField } from '@/components/forms/SectionEditForm.vue'
 import AutoSaveIndicator from '@/components/forms/AutoSaveIndicator.vue'
 import EntityTitle from './EntityTitle.vue'
@@ -1591,6 +1591,15 @@ function goToFace(f: Face) {
 }
 
 const copyBusy = ref(false)
+const copyRefusal = ref<CopyRefusal | null>(null)
+
+function copyRefusalOf(offer: CopyOffer, err: unknown): CopyRefusal | null {
+  if (!(err instanceof ApiError) || err.code !== 'copy_guard_failed') return null
+  const messages = err.validationErrors
+    .map((e) => e.message || e.detail || '')
+    .filter((m) => m !== '')
+  return { offer: offer.name, label: offer.label || offer.name, messages }
+}
 
 async function runCopy(offer: CopyOffer) {
   // Every offer is same-entity (the server filters cross-entity definitions
@@ -1604,6 +1613,7 @@ async function runCopy(offer: CopyOffer) {
   // for the one they are now on.
   const subject = bareEntityId.value
   const label = offer.label || offer.name
+  copyRefusal.value = null
   copyBusy.value = true
   try {
     const res = await invokeCopy(offer.name, subject)
@@ -1630,6 +1640,11 @@ async function runCopy(offer: CopyOffer) {
     // (a permission revoked between render and click). Report it plainly, and
     // name the subject if the user has since navigated away — an unqualified
     // "Copy failed" beside an unrelated entity reads as that entity failing.
+    const refusal = copyRefusalOf(offer, err)
+    if (refusal && bareEntityId.value === subject) {
+      copyRefusal.value = refusal
+      return
+    }
     const detail = getErrorMessage(err, t('entity.copyFailed'))
     uiStore.error(bareEntityId.value === subject ? detail : `${subject}: ${detail}`)
   } finally {
@@ -2752,7 +2767,13 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
             allowed — a denied copy is ABSENT, not disabled — and nothing under
             a world, where copyOffers is empty; see its comment for why.
           -->
-            <CopyMenu :offers="copyOffers" :busy="copyBusy" @invoke="runCopy" />
+            <CopyMenu
+              :offers="copyOffers"
+              :busy="copyBusy"
+              :refusal="copyRefusal"
+              @invoke="runCopy"
+              @dismiss="copyRefusal = null"
+            />
             <ConversionMenu :offers="conversionOffers" @choose="conversionOffer = $event" />
           </template>
           <!--
