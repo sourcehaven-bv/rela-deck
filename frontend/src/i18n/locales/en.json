@@ -1674,6 +1674,11 @@
       "busy": "A sync is running on this remote. Try again shortly."
     }
   },
+  "configureEntityType": {
+    "notice": "Notice",
+    "noticeHint": "A fixed sentence above every record of this type and on its forms.",
+    "noticeTooLong": "Use at most {max} characters."
+  },
   "configureList": {
     "emptyMessage": "Text when empty"
   },

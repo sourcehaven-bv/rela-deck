@@ -55,6 +55,8 @@ export interface EntityTypeModel {
   color: string
   borderColor: string
   description: string
+  /** The fixed sentence shown on every record of the type. */
+  notice: string
   displayProperty: string
   properties: PropertyModel[]
   relationCount: number
@@ -166,6 +168,7 @@ export function entityTypeModel(
     color: str(get(node, 'color')) ?? '',
     borderColor: str(get(node, 'border_color')) ?? '',
     description: str(get(node, 'description')) ?? '',
+    notice: str(get(node, 'notice')) ?? '',
     displayProperty: str(get(node, 'display_property')) ?? '',
     properties: propertiesOf(schema, name),
     relationCount: relations(schema).filter((r) => r.from.includes(name) || r.to.includes(name))
