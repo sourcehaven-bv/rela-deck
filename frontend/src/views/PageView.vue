@@ -63,6 +63,9 @@ import { liveEntityPath } from '@/api/live'
 import { useLiveSubscription } from '@/composables/useLiveSubscription'
 import { entityKeys } from '@/queries/entities'
 import { usePageStore } from '@/stores/pages'
+import { useSchemaStore } from '@/stores'
+import TypeNotice from '@/components/common/TypeNotice.vue'
+import { renderMarkdown } from '@/utils/markdown'
 import { useSpaceStore } from '@/stores/space'
 import { entityDisplayTitle } from '@/utils/entityDisplay'
 import { entityRef } from '@/utils/entityRef'
@@ -81,6 +84,7 @@ const router = useRouter()
 const route = useRoute()
 const { t } = useI18n()
 const pageStore = usePageStore()
+const schemaStore = useSchemaStore()
 const spaceStore = useSpaceStore()
 const frame = usePageFrame()
 const detailPanel = useDetailPanelOutlet()
@@ -240,7 +244,7 @@ const viewProps = computed((): Record<string, unknown> => {
   const tab = activeTab.value
   if (tab?.view === 'detail') {
     return anchorType.value && anchorId.value
-      ? { entityType: anchorType.value, entityId: anchorId.value }
+      ? { entityType: anchorType.value, entityId: anchorId.value, hideTypeNotice: true }
       : {}
   }
   if (!tab?.target) return {}
@@ -264,6 +268,23 @@ const viewProps = computed((): Record<string, unknown> => {
 
 /* An entity page with no entity to show: none named, or none this reader can see. */
 const anchorMissing = computed(() => !!anchorType.value && (!anchorId.value || anchorGone.value))
+
+/*
+ * Below the title: an entity page's type `notice:` first, then the page's
+ * `header:` markdown, sanitized like a list's header. The detail tab leaves
+ * its own copy of the notice out.
+ */
+const typeNotice = computed(() =>
+  anchorType.value ? schemaStore.getEntityType(anchorType.value)?.notice : undefined
+)
+const headerHtml = computed(() => renderMarkdown(pageConfig.value?.header ?? ''))
+const showIntro = computed(
+  () =>
+    !!activeTab.value &&
+    !anchorMissing.value &&
+    (!anchorType.value || !!anchor.value) &&
+    !!(typeNotice.value || headerHtml.value)
+)
 
 /*
  * Steps and present mode. Presenting is read from the route on every
@@ -388,6 +409,11 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="page-view">
+    <div v-if="showIntro" class="page-view__intro" data-testid="page-intro">
+      <TypeNotice :notice="typeNotice" />
+      <!-- eslint-disable-next-line vue/no-v-html -- sanitized by renderMarkdown -->
+      <div v-if="headerHtml" class="view-info page-view__header" v-html="headerHtml" />
+    </div>
     <PageSteps
       v-if="steps && activeTab && !anchorMissing"
       class="page-view__steps"
@@ -427,6 +453,7 @@ onBeforeUnmount(() => {
         :entity-type="walk.entityType.value"
         :entity-id="walkItem"
         :follow-owner="false"
+        :hide-type-notice="walk.entityType.value === anchorType"
       />
     </PageWalk>
     <component
@@ -456,5 +483,19 @@ onBeforeUnmount(() => {
 
 .page-view__steps {
   flex: none;
+}
+
+.page-view__intro {
+  flex: none;
+  padding: var(--space-sm) var(--space-lg) 0;
+}
+
+.page-view__header {
+  margin-bottom: var(--space-sm);
+}
+
+/* A list under the intro is no longer first in the pane, so it must not pull up over it. */
+.page-view__intro ~ * {
+  --pane-padding-top: 0px;
 }
 </style>
