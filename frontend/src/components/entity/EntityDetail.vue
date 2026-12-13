@@ -111,6 +111,7 @@ import DuplicateModal from '@/components/entity/DuplicateModal.vue'
 import LLMProposalDialog from '@/components/entity/LLMProposalDialog.vue'
 import WorldBadge from '@/components/ui/WorldBadge.vue'
 import WorldBanner from '@/components/common/WorldBanner.vue'
+import TypeNotice from '@/components/common/TypeNotice.vue'
 import { invokeCopy } from '@/api/copies'
 import type { CopyOffer, CopyRefusal, ConversionOffer, Face } from '@/types'
 import SectionEditForm, { type SectionEditField } from '@/components/forms/SectionEditForm.vue'
@@ -152,6 +153,7 @@ const {
   hideActions = false,
   followOwner = true,
   namesTab = false,
+  hideTypeNotice = false,
 } = defineProps<{
   entityType: string
   entityId: string
@@ -180,6 +182,11 @@ const {
    * time and never reactive afterwards, like DynamicForm's `embedded`.
    */
   namesTab?: boolean
+  /**
+   * Leave out the type's `notice:`. An entity page whose anchor is this
+   * entity already shows it above its own header.
+   */
+  hideTypeNotice?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -2882,6 +2889,8 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
           <EntityActionsMenu :actions="overflowActions" class="mobile-overflow" />
         </div>
       </header>
+
+      <TypeNotice v-if="!hideTypeNotice" :notice="typeDef?.notice" />
 
       <!--
         Duplicate dialog. Mounted under v-if so the embedded create form inside

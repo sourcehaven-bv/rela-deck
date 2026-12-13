@@ -5,8 +5,8 @@ go 1.26.10
 toolchain go1.26.12
 
 require (
-	github.com/Sourcehaven-BV/rela v0.0.0-20261212103948-a5afc035f87d
-	github.com/chromedp/cdproto v0.161.2
+	github.com/Sourcehaven-BV/rela v0.0.0-20261213103707-49c6b5039561
+	github.com/chromedp/cdproto v0.161.4
 	github.com/chromedp/chromedp v0.24.6
 	github.com/stretchr/testify v1.12.1
 	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261205
@@ -130,7 +130,7 @@ require (
 	github.com/olekukonko/tablewriter v1.1.5 // indirect
 	github.com/philhofer/fwd v1.2.0 // indirect
 	github.com/pjbgf/sha1cd v0.8.0 // indirect
-	github.com/reearth/ygo v1.57.1 // indirect
+	github.com/reearth/ygo v1.59.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/riverqueue/river v0.51.2 // indirect
 	github.com/riverqueue/river/riverdriver v0.51.2 // indirect
