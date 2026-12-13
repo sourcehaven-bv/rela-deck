@@ -47,6 +47,13 @@ describe('EntityTypeSettings notice', () => {
     expect(input.element.value).toBe('Closed')
   })
 
+  it('drops the invisible selector of a picked emoji on leaving the field', async () => {
+    const { input, stored } = mountSettings()
+    await input.setValue('\u26A0\uFE0F Closed')
+    await input.trigger('focusout')
+    expect(stored()).toBe('\u26A0 Closed')
+  })
+
   it.each([
     { name: 'at the limit', notice: '😀'.repeat(500), invalid: false },
     { name: 'over the limit', notice: 'a'.repeat(501), invalid: true },

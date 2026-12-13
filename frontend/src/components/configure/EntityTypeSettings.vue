@@ -36,10 +36,15 @@ const noticeError = computed(() =>
     : undefined
 )
 
-/** The server refuses outer spaces. Trimmed on leaving the field, so a space can be typed. */
-function trimNotice() {
+/**
+ * Removes what the server refuses and the author cannot see: outer spaces, and
+ * the variation selectors an emoji picker adds. Runs on leaving the field, so a
+ * space can be typed.
+ */
+function cleanNotice() {
   const notice = model.value?.notice ?? ''
-  if (notice !== notice.trim()) setting('notice', notice.trim())
+  const clean = notice.replace(/\uFE0E|\uFE0F/g, '').trim()
+  if (notice !== clean) setting('notice', clean)
 }
 
 const idOptions = [
@@ -151,10 +156,11 @@ const titleOptions = computed(() => [
       :model-value="model.notice"
       :label="t('configureEntityType.notice')"
       :hint="t('configureEntityType.noticeHint')"
+      :placeholder="model.inheritedNotice"
       :error="noticeError"
       data-testid="config-entity-notice"
       @update:model-value="setting('notice', $event)"
-      @focusout="trimNotice"
+      @focusout="cleanNotice"
     />
   </aside>
 </template>

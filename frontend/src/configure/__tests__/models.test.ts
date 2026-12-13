@@ -40,6 +40,23 @@ describe('screen models', () => {
     )
   })
 
+  it('finds the notice a type inherits, past a parent without one', () => {
+    const tree = toTree({
+      entities: {
+        base: { notice: 'From base' },
+        middle: { extends: 'base' },
+        leaf: { extends: 'middle' },
+        loop: { extends: 'loop' },
+      },
+    })
+    expect(entityTypeModel(tree, 'leaf')).toMatchObject({
+      notice: '',
+      inheritedNotice: 'From base',
+    })
+    expect(entityTypeModel(tree, 'base')?.inheritedNotice).toBe('')
+    expect(entityTypeModel(tree, 'loop')?.inheritedNotice).toBe('')
+  })
+
   it('marks computed properties as managed and links choice lists', () => {
     const props = propertiesOf(schema, 'ticket')
     expect(props.map((p) => p.name)).toEqual(['title', 'status', 'effort', 'checksum'])
