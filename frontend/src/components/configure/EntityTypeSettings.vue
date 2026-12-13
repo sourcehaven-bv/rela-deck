@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import RlHeading from 'rela-components/components/common/RlHeading.vue'
 import RlText from 'rela-components/components/common/RlText.vue'
 import RlTextField from 'rela-components/components/form/RlTextField.vue'
@@ -16,6 +17,7 @@ import { getIn, isMap, setOrRemove } from '@/configure/tree'
 /** The settings that describe an entity type itself, beside its properties. */
 const props = defineProps<{ name: string }>()
 const draft = useConfigDraftStore()
+const { t } = useI18n()
 
 const model = computed(() => entityTypeModel(draft.currentSchema, props.name))
 
@@ -24,6 +26,25 @@ function setting(key: string, value: TreeValue | undefined) {
     const entity = getIn(tree, ['entities', props.name])
     if (isMap(entity)) setOrRemove(entity, key, value)
   })
+}
+
+/** The longest notice the server accepts, counted in characters, not UTF-16 units. */
+const MAX_NOTICE = 500
+const noticeError = computed(() =>
+  [...(model.value?.notice ?? '')].length > MAX_NOTICE
+    ? t('configureEntityType.noticeTooLong', { max: MAX_NOTICE })
+    : undefined
+)
+
+/**
+ * Removes what the server refuses and the author cannot see: outer spaces, and
+ * the variation selectors an emoji picker adds. Runs on leaving the field, so a
+ * space can be typed.
+ */
+function cleanNotice() {
+  const notice = model.value?.notice ?? ''
+  const clean = notice.replace(/\uFE0E|\uFE0F/g, '').trim()
+  if (notice !== clean) setting('notice', clean)
 }
 
 const idOptions = [
@@ -130,6 +151,16 @@ const titleOptions = computed(() => [
       label="Description"
       :rows="3"
       @update:model-value="setting('description', $event)"
+    />
+    <RlTextField
+      :model-value="model.notice"
+      :label="t('configureEntityType.notice')"
+      :hint="t('configureEntityType.noticeHint')"
+      :placeholder="model.inheritedNotice"
+      :error="noticeError"
+      data-testid="config-entity-notice"
+      @update:model-value="setting('notice', $event)"
+      @focusout="cleanNotice"
     />
   </aside>
 </template>

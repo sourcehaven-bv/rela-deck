@@ -72,6 +72,7 @@ const SETTING_LABELS: Record<string, string> = {
   border_color: 'Border colour',
   display_property: 'Title property',
   description: 'Description',
+  notice: 'Notice',
   currency: 'Currency',
   title: 'Title',
   entity_type: 'Entity type',

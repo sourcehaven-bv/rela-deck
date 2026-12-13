@@ -55,6 +55,10 @@ export interface EntityTypeModel {
   color: string
   borderColor: string
   description: string
+  /** The fixed sentence shown on every record of the type. */
+  notice: string
+  /** The notice of the nearest type it extends, used when it has none itself. */
+  inheritedNotice: string
   displayProperty: string
   properties: PropertyModel[]
   relationCount: number
@@ -150,6 +154,19 @@ export function propertiesOf(schema: TreeValue | undefined, entityType: string):
   )
 }
 
+function inheritedNotice(schema: TreeValue | undefined, name: string): string {
+  const seen = new Set([name])
+  let parent = str(get(entityTypeNode(schema, name), 'extends'))
+  while (parent && !seen.has(parent)) {
+    seen.add(parent)
+    const node = entityTypeNode(schema, parent)
+    const notice = str(get(node, 'notice'))
+    if (notice) return notice
+    parent = str(get(node, 'extends'))
+  }
+  return ''
+}
+
 export function entityTypeModel(
   schema: TreeValue | undefined,
   name: string
@@ -166,6 +183,8 @@ export function entityTypeModel(
     color: str(get(node, 'color')) ?? '',
     borderColor: str(get(node, 'border_color')) ?? '',
     description: str(get(node, 'description')) ?? '',
+    notice: str(get(node, 'notice')) ?? '',
+    inheritedNotice: inheritedNotice(schema, name),
     displayProperty: str(get(node, 'display_property')) ?? '',
     properties: propertiesOf(schema, name),
     relationCount: relations(schema).filter((r) => r.from.includes(name) || r.to.includes(name))

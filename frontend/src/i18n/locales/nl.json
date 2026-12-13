@@ -1674,6 +1674,11 @@
       "busy": "Er loopt een synchronisatie op deze remote. Probeer het zo opnieuw."
     }
   },
+  "configureEntityType": {
+    "notice": "Melding",
+    "noticeHint": "Een vaste zin boven elk record van dit type en op de formulieren.",
+    "noticeTooLong": "Gebruik hoogstens {max} tekens."
+  },
   "configureList": {
     "emptyMessage": "Tekst als de lijst leeg is"
   },
