@@ -2,10 +2,10 @@ module github.com/Sourcehaven-BV/rela-deck
 
 go 1.26.10
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
-	github.com/Sourcehaven-BV/rela v0.0.0-20261212121045-d80e642d7b27
+	github.com/Sourcehaven-BV/rela v0.0.0-20261213103707-49c6b5039561
 	github.com/chromedp/cdproto v0.161.4
 	github.com/chromedp/chromedp v0.24.6
 	github.com/stretchr/testify v1.12.1
