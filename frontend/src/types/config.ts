@@ -536,14 +536,17 @@ export interface ListGroupBy {
  * One group of a list's `groups:`. With `property`, `value` names the enum
  * value it restyles. Without `property` or `relation`, the grouping is
  * computed: `id` names the section, and the server stamps it on each row as
- * `_group` from the group's `condition`.
+ * `_group` from the group's `condition`. `color` is the name from app.yaml:
+ * a hue, a kit shade (`red/700`) or a `palette.colors` name. `class` is the
+ * style class the server resolves from it; older servers leave it out.
  */
 interface ListGroup {
   value?: string
   id?: string
   condition?: string
   label?: string
-  color?: ColorName
+  color?: string
+  class?: string
 }
 
 /**
@@ -1547,6 +1550,11 @@ export interface SidebarData {
   /** The current space's Create menu: types the principal may create. */
   create?: SidebarCreate[]
   /**
+   * `stay` when the current space keeps the page after a create from its
+   * Create menu or a group's "+" (`after_create:`). Absent: open the new entity.
+   */
+  after_create?: AfterCreate
+  /**
    * The built-in sidebar rows that `builtins:` leaves out for this principal,
    * in the current space or the top-level sidebar. Absent when every row is
    * shown. A UX filter: the pages behind the rows stay reachable by URL.
@@ -1739,6 +1747,9 @@ export type BuiltinRow =
   | 'shortcuts'
   | 'settings'
   | 'about'
+
+/** Where the app goes after a create from a space's Create menu. */
+export type AfterCreate = 'open' | 'stay'
 
 /** One row of a space's Create menu. */
 export interface SidebarCreate {

@@ -77,6 +77,17 @@ describe('useSpaceStore', () => {
     expect(store.href('/list/risks')).toBe('/s/isms/list/risks')
     expect(store.create).toHaveLength(1)
   })
+
+  it('takes after_create stay, and anything else as open', () => {
+    const store = useSpaceStore()
+    store.set({ after_create: 'stay' })
+    expect(store.afterCreate).toBe('stay')
+    store.set({ after_create: 'modal' as 'stay' })
+    expect(store.afterCreate).toBe('open')
+    store.set({ after_create: 'stay' })
+    store.set({})
+    expect(store.afterCreate).toBe('open')
+  })
 })
 
 describe('homeTarget', () => {

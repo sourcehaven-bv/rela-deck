@@ -5,8 +5,16 @@ import { useSchemaStore, useUIStore } from '@/stores'
 import { getSidebar, runAction } from '@/api'
 import { isCancelledFetch } from '@/api/errors'
 import { useActionFeedback } from '@/composables/useActionFeedback'
+import { useAfterSpaceCreate } from '@/composables/useAfterSpaceCreate'
 import { useEvents } from '@/composables/useEvents'
-import type { BuiltinRow, Entity, SidebarCreate, SidebarGroup, SidebarItem } from '@/types'
+import type {
+  AfterCreate,
+  BuiltinRow,
+  Entity,
+  SidebarCreate,
+  SidebarGroup,
+  SidebarItem,
+} from '@/types'
 import type { NavGroup, NavItem } from 'rela-components/types'
 import type { ThemeChoice } from 'rela-components/components/layout/RlThemeToggle.vue'
 import RlThemeToggle from 'rela-components/components/layout/RlThemeToggle.vue'
@@ -219,10 +227,12 @@ const navGroups = computed(() =>
 
 /*
  * The "+" on a generated group's heading: the create dialog for the group's
- * list, then the new entity's page. toNavGroups maps one to one, so the
- * library's group finds its source by position.
+ * list, then the new entity's page, or the current page in a space with
+ * `after_create: stay`. toNavGroups maps one to one, so the library's group
+ * finds its source by position.
  */
-const creating = ref<{ offer: SidebarCreate; page?: string } | null>(null)
+const creating = ref<{ offer: SidebarCreate; page?: string; after: AfterCreate } | null>(null)
+const afterCreate = useAfterSpaceCreate()
 
 function onGroupAdd(group: NavGroup) {
   if (group.id === PILES_GROUP_ID) {
@@ -230,14 +240,25 @@ function onGroupAdd(group: NavGroup) {
     return
   }
   const source = shownGroups.value[configNavGroups.value.findIndex((g) => g.id === group.id)]
-  if (source?.items_create) creating.value = { offer: source.items_create, page: source.items_page }
+  if (source?.items_create) {
+    creating.value = {
+      offer: source.items_create,
+      page: source.items_page,
+      after: afterCreate.choice(),
+    }
+  }
 }
 
 function onCreated(entity: Entity) {
   const page = creating.value?.page
+  const after = creating.value?.after ?? 'open'
   creating.value = null
   const id = encodeURIComponent(entity.id)
-  void router.push(spaceStore.href(page ? `/p/${page}/${id}` : `/entity/${entity.type}/${id}`))
+  afterCreate.done(
+    after,
+    entity,
+    spaceStore.href(page ? `/p/${page}/${id}` : `/entity/${entity.type}/${id}`)
+  )
 }
 
 /*
