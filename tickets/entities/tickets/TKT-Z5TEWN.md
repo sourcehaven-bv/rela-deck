@@ -6,7 +6,8 @@ kind: enhancement
 priority: medium
 effort: s
 started: "2026-12-16"
-status: planning
+completed: "2026-12-16"
+status: done
 description: Render old and new values and combined entries from the change log API.
 ---
 
