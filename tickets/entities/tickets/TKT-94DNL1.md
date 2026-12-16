@@ -30,13 +30,19 @@ desktop cannot rename it by renaming a file. Such a document shows rela's error.
 ## Threat model
 
 - Input: the folder comes from the open dialog, the recent list, the command
-line or a file association. The page cannot name the folder: the rename method
-takes no argument and acts on the folder the desktop itself marked.
-- The paths are the folder joined with two fixed names, so nothing outside the
-folder is touched. A symlink named `data-entry.yaml` is renamed as a link; its
-target is not changed.
-- The rename never overwrites: it refuses when `app.yaml` exists. The check
-and the rename are not atomic, but only the local user can change the folder in
-between.
-- Nothing runs without the user's yes, and the user can cancel.
+  line, a file association, or the page through the bound `LoadProject`. The
+  page can name any folder and so raise the dialog; the user's click on Rename
+  in the native dialog, which page script cannot click, is the only gate.
+  Cancel is the default.
+- The paths are the project folder found at or above the chosen folder,
+  joined with two fixed names. The search stops at the first project or
+  `.rela` folder. A symlink named `data-entry.yaml` is renamed as a link; its
+  target is not changed.
+- On local macOS and Linux file systems the rename is atomic and never
+  replaces an `app.yaml` (`renamex_np` with `RENAME_EXCL`, `renameat2` with
+  `RENAME_NOREPLACE`). Where those are missing, such as on a network share,
+  and on other platforms, the desktop checks and then renames. Another writer,
+  such as a second machine on the share, can create `app.yaml` in between; on
+  Windows the rename then replaces it.
+- The files are checked again after the user answers.
 - In a git folder the change shows as a rename for the user to commit.

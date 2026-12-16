@@ -90,8 +90,8 @@ func (d *Desktop) offerConfigRename(dir string) error {
 
 // renameNoReplace renames from to to, and fails with [errConfigExists]
 // rather than replace an existing to. A file system without an exclusive
-// rename gets a check and then a rename; only the local user could race
-// the two.
+// rename, such as a network share, and every platform but macOS and Linux
+// get a check and then a rename. Another writer can race those two steps.
 func renameNoReplace(from, to string) error {
 	err := renameExclusive(from, to)
 	if errors.Is(err, errNoExclusiveRename) {
