@@ -97,12 +97,14 @@ type Desktop struct {
 	pendingSetupTypes []string // entity types of the project pending setup
 	pendingProject    string   // project to load once the instance lock is held
 	keychain          relaapp.Keychain
-	menuReady         atomic.Bool                               // true once the native menu exists (post-Run)
-	menu              *menuBar                                  // the menu bar; nil until main builds it
-	settings          *ProjectSettings                          // the Project Settings service; nil until main builds it
-	notify            *notifyHub                                // notifications and Dock badge; nil in tests
-	quick             *quickEntryHotkey                         // the quick entry shortcut; nil until main builds it
-	ask               func(title, message, approve string) bool // confirmDialog; nil asks nothing
+	menuReady         atomic.Bool       // true once the native menu exists (post-Run)
+	menu              *menuBar          // the menu bar; nil until main builds it
+	settings          *ProjectSettings  // the Project Settings service; nil until main builds it
+	notify            *notifyHub        // notifications and Dock badge; nil in tests
+	quick             *quickEntryHotkey // the quick entry shortcut; nil until main builds it
+
+	// ask is confirmDialog; nil asks nothing.
+	ask func(title, message, approve string) bool
 }
 
 // ServiceName identifies this service to the Wails v3 runtime.

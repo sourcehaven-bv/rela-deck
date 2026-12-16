@@ -6,7 +6,7 @@ kind: enhancement
 priority: high
 effort: m
 started: "2026-12-16"
-status: planning
+status: in-progress
 ---
 
 ## Description

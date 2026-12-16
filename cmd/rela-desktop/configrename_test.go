@@ -6,10 +6,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Sourcehaven-BV/rela/pkg/localbackend"
-	"github.com/Sourcehaven-BV/rela/pkg/relaapp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/Sourcehaven-BV/rela/pkg/localbackend"
+	"github.com/Sourcehaven-BV/rela/pkg/relaapp"
 )
 
 // oldConfigProject writes a project that has its config under the old name.
