@@ -93,15 +93,16 @@ type Desktop struct {
 	prefs             *Preferences
 	cloneAuth         *gitclone.DeviceCode
 	lastCloneDir      string   // tracks the most recent clone for project selection
-	pendingSetupDir   string   // project awaiting data-entry.yaml setup
+	pendingSetupDir   string   // project awaiting app.yaml setup
 	pendingSetupTypes []string // entity types of the project pending setup
 	pendingProject    string   // project to load once the instance lock is held
 	keychain          relaapp.Keychain
-	menuReady         atomic.Bool       // true once the native menu exists (post-Run)
-	menu              *menuBar          // the menu bar; nil until main builds it
-	settings          *ProjectSettings  // the Project Settings service; nil until main builds it
-	notify            *notifyHub        // notifications and Dock badge; nil in tests
-	quick             *quickEntryHotkey // the quick entry shortcut; nil until main builds it
+	menuReady         atomic.Bool                               // true once the native menu exists (post-Run)
+	menu              *menuBar                                  // the menu bar; nil until main builds it
+	settings          *ProjectSettings                          // the Project Settings service; nil until main builds it
+	notify            *notifyHub                                // notifications and Dock badge; nil in tests
+	quick             *quickEntryHotkey                         // the quick entry shortcut; nil until main builds it
+	ask               func(title, message, approve string) bool // replaces confirmDialog in tests
 }
 
 // ServiceName identifies this service to the Wails v3 runtime.
@@ -367,6 +368,11 @@ func (d *Desktop) loadProject(dir string, keepExisting bool) string {
 		d.releaseLoadedProject()
 	}
 	lp, err := relaapp.OpenLocal(context.Background(), localbackend.Opener{}, dir, d.openOptions()...)
+	if renamed, rerr := d.offerConfigRename(dir, err); rerr != nil {
+		return d.failLoad(rerr)
+	} else if renamed {
+		lp, err = relaapp.OpenLocal(context.Background(), localbackend.Opener{}, dir, d.openOptions()...)
+	}
 	if err != nil {
 		return d.failLoad(err)
 	}
@@ -424,7 +430,7 @@ func rememberRecent(prefs *Preferences, path, name string) {
 	}
 }
 
-// NeedsSetup returns true if a project needs data-entry.yaml setup.
+// NeedsSetup returns true if a project needs app.yaml setup.
 func (d *Desktop) NeedsSetup() bool {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
@@ -444,7 +450,7 @@ func (d *Desktop) GetSetupInfo() map[string]any {
 	}
 }
 
-// GenerateDataEntryConfig writes a data-entry.yaml generated from the
+// GenerateDataEntryConfig writes an app.yaml generated from the
 // schema of the project pending setup, then loads it.
 func (d *Desktop) GenerateDataEntryConfig(appName string) string {
 	d.mu.Lock()
