@@ -93,7 +93,7 @@ type Desktop struct {
 	prefs             *Preferences
 	cloneAuth         *gitclone.DeviceCode
 	lastCloneDir      string   // tracks the most recent clone for project selection
-	pendingSetupDir   string   // project awaiting data-entry.yaml setup
+	pendingSetupDir   string   // project awaiting app.yaml setup
 	pendingSetupTypes []string // entity types of the project pending setup
 	pendingProject    string   // project to load once the instance lock is held
 	keychain          relaapp.Keychain
@@ -102,6 +102,9 @@ type Desktop struct {
 	settings          *ProjectSettings  // the Project Settings service; nil until main builds it
 	notify            *notifyHub        // notifications and Dock badge; nil in tests
 	quick             *quickEntryHotkey // the quick entry shortcut; nil until main builds it
+
+	// ask is confirmDialog; nil asks nothing.
+	ask func(title, message, approve string) bool
 }
 
 // ServiceName identifies this service to the Wails v3 runtime.
@@ -363,6 +366,9 @@ func (d *Desktop) loadProject(dir string, keepExisting bool) string {
 			return d.failLoad(err)
 		}
 	}
+	if err := d.offerConfigRename(dir); err != nil {
+		return d.failLoad(err)
+	}
 	if !keepExisting {
 		d.releaseLoadedProject()
 	}
@@ -424,7 +430,7 @@ func rememberRecent(prefs *Preferences, path, name string) {
 	}
 }
 
-// NeedsSetup returns true if a project needs data-entry.yaml setup.
+// NeedsSetup returns true if a project needs app.yaml setup.
 func (d *Desktop) NeedsSetup() bool {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
@@ -444,7 +450,7 @@ func (d *Desktop) GetSetupInfo() map[string]any {
 	}
 }
 
-// GenerateDataEntryConfig writes a data-entry.yaml generated from the
+// GenerateDataEntryConfig writes an app.yaml generated from the
 // schema of the project pending setup, then loads it.
 func (d *Desktop) GenerateDataEntryConfig(appName string) string {
 	d.mu.Lock()
@@ -859,6 +865,7 @@ func main() {
 		os.Exit(1)
 	}
 	d.notify.notes.OnNotificationResponse(d.onNotificationClicked)
+	d.ask = d.confirmDialog
 	if d.settings, err = newProjectSettings(d, d.confirmDialog); err != nil { // coverage-ignore: d is never nil here
 		slog.Error("could not start", "error", err)
 		os.Exit(1)

@@ -1,7 +1,7 @@
 # rela-deck
 
 The web UI for [rela](https://github.com/sourcehaven-bv/rela): a data-entry
-app generated from a rela project's schema and `data-entry.yaml`, the server
+app generated from a rela project's schema and `app.yaml`, the server
 that serves it, and the Rela Desktop app.
 
 ## Binaries
