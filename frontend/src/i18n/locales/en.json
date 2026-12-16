@@ -1737,6 +1737,9 @@
       },
       "incoming": "{label}, from {source}",
       "changedFields": "Changed: {fields}",
+      "unset": "—",
+      "fieldChange": "{field}: {old} → {new}",
+      "combined": "{n} changes since {time}",
       "op": {
         "created": "Created",
         "changed": "Changed",

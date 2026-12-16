@@ -1737,6 +1737,9 @@
       },
       "incoming": "{label}, vanaf {source}",
       "changedFields": "Gewijzigd: {fields}",
+      "unset": "—",
+      "fieldChange": "{field}: {old} → {new}",
+      "combined": "{n} wijzigingen sinds {time}",
       "op": {
         "created": "Aangemaakt",
         "changed": "Gewijzigd",

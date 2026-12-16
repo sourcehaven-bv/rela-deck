@@ -2,10 +2,12 @@ import { describe, it, expect } from 'vitest'
 
 import {
   actorText,
+  fieldChanges,
   opText,
   subjectText,
   summaryText,
   triggerText,
+  valueText,
   type ChangeSchema,
 } from './changeText'
 import type { ChangeRecord } from '@/api/audit'
@@ -136,5 +138,34 @@ describe('changeText', () => {
     [undefined, ''],
   ])('names trigger %s as %s', (trigger, want) => {
     expect(triggerText(rec({ trigger }))).toBe(want)
+  })
+
+  it('names changed fields with their values where sent', () => {
+    const c = rec({
+      subject: { kind: 'entity', type: 'ticket', id: 'TKT-1' },
+      summary: 'updated: status,title',
+      fields: [{ name: 'status', values: { old: 'open', new: null } }, { name: 'title' }],
+    })
+    expect(fieldChanges(c, schema)).toEqual([
+      { label: 'Status', old: 'open', new: '—' },
+      { label: 'title' },
+    ])
+    expect(summaryText(c, schema)).toBe('')
+  })
+
+  it.each([
+    [null, '—'],
+    ['', '—'],
+    [3, '3'],
+    [true, 'true'],
+    [['a', 'b'], 'a, b'],
+    [{ k: 1 }, '{"k":1}'],
+    ['x'.repeat(250), 'x'.repeat(200) + '…'],
+  ])('renders value %j as %s', (v, want) => {
+    expect(valueText(v)).toBe(want)
+  })
+
+  it('renders an enum value by its label', () => {
+    expect(valueText('wip', { wip: 'In progress' })).toBe('In progress')
   })
 })

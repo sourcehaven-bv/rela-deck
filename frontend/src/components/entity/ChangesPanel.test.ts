@@ -253,4 +253,40 @@ describe('ChangesPanel', () => {
     await flushPromises()
     expect(wrapper.findAll('[data-testid="change-row"]')).toHaveLength(2)
   })
+
+  it('shows old and new values and a combined entry (TKT-60J7BMC)', async () => {
+    const store = useSchemaStore()
+    store.setAudit({ changes: true, global: false })
+    store.entityTypes = new Map([
+      [
+        'ticket',
+        {
+          label: 'Ticket',
+          properties: { status: { type: 'string', label: 'Status' } },
+        } as unknown as EntityType,
+      ],
+    ])
+    getChangesMock.mockResolvedValue({
+      changes: [
+        {
+          seq: 9,
+          time: '2026-01-02T10:05:00Z',
+          op: 'update-entity',
+          user: 'alice',
+          subject: { kind: 'entity', type: 'ticket', id: 'TKT-1' },
+          summary: 'updated: status,title',
+          count: 3,
+          first_seq: 7,
+          first_time: '2026-01-02T10:00:00Z',
+          fields: [{ name: 'status', values: { old: 'open', new: 'done' } }, { name: 'title' }],
+        },
+      ],
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+    const row = wrapper.find('[data-testid="change-row"]')
+    expect(row.find('[data-testid="change-values"]').text()).toBe('Status: open → done')
+    expect(row.text()).toContain('Changed: title')
+    expect(row.find('.change-combined').text()).toMatch(/^3 changes since /)
+  })
 })
