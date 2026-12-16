@@ -5,14 +5,15 @@ go 1.26.10
 toolchain go1.26.12
 
 require (
-	github.com/Sourcehaven-BV/rela v0.0.0-20261215082558-83d669a12d42
+	github.com/Sourcehaven-BV/rela v0.0.0-20261216141245-d3f9fba7d02b
 	github.com/chromedp/cdproto v0.161.7
 	github.com/chromedp/chromedp v0.24.6
 	github.com/stretchr/testify v1.12.1
 	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261205
-	github.com/zalando/go-keyring v0.2.8
+	github.com/zalando/go-keyring v0.2.9
 	golang.org/x/sys v0.51.0
 	gopkg.in/yaml.v3 v3.0.1
+	modernc.org/sqlite v1.64.0
 )
 
 require (
@@ -176,7 +177,6 @@ require (
 	modernc.org/libc v1.80.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
-	modernc.org/sqlite v1.64.0 // indirect
 )
 
 tool (

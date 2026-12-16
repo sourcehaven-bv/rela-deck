@@ -1,11 +1,14 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/Sourcehaven-BV/rela/pkg/localbackend"
 )
 
 const (
@@ -86,6 +89,27 @@ func (d *Desktop) offerConfigRename(dir string) error {
 		return fmt.Errorf("could not rename %s to %s in %s: %w", oldConfigName, newConfigName, root, err)
 	}
 	return nil
+}
+
+// offerStoredConfigRename asks the user to rename the config file that the
+// project database at dir stores under its old name, and renames it on yes.
+// It runs after the current project is released, because only the refused
+// open tells this case apart, and nothing is loaded while it asks. It
+// reports whether it renamed one, so the caller opens the project again.
+func (d *Desktop) offerStoredConfigRename(dir string) (bool, error) {
+	if d.ask == nil || !d.menuReady.Load() {
+		return false, nil
+	}
+	msg := fmt.Sprintf("This project stores its config under the old name %s. Rela now reads %s.\n\n"+
+		"Rename the stored file in %s?", oldConfigName, newConfigName, dir)
+	if !d.ask("Rename config file", msg, "Rename") {
+		return false, nil
+	}
+	renamed, err := localbackend.RenameOldConfig(context.Background(), dir)
+	if err != nil {
+		return false, fmt.Errorf("could not rename the stored %s in %s: %w", oldConfigName, dir, err)
+	}
+	return renamed, nil
 }
 
 // renameNoReplace renames from to to, and fails with [errConfigExists]
