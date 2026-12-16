@@ -1547,6 +1547,11 @@ export interface SidebarData {
   /** The current space's Create menu: types the principal may create. */
   create?: SidebarCreate[]
   /**
+   * `stay` when the current space keeps the page after a create from its
+   * Create menu or a group's "+" (`after_create:`). Absent: open the new entity.
+   */
+  after_create?: AfterCreate
+  /**
    * The built-in sidebar rows that `builtins:` leaves out for this principal,
    * in the current space or the top-level sidebar. Absent when every row is
    * shown. A UX filter: the pages behind the rows stay reachable by URL.
@@ -1739,6 +1744,9 @@ export type BuiltinRow =
   | 'shortcuts'
   | 'settings'
   | 'about'
+
+/** Where the app goes after a create from a space's Create menu. */
+export type AfterCreate = 'open' | 'stay'
 
 /** One row of a space's Create menu. */
 export interface SidebarCreate {

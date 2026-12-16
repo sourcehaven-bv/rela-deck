@@ -44,6 +44,17 @@ export class SpacesPage extends BasePage {
    * opens, which happens after the page link (if any) is made.
    */
   async createFromMenu(item: string, plural: string, title: string): Promise<string> {
+    const id = await this.saveFromMenu(item, plural, title);
+    await expect(this.page).toHaveURL(new RegExp(`/entity/[^/]+/${id}$`));
+    return id;
+  }
+
+  /**
+   * Create an entity through the Create menu and return its id once the
+   * create request has answered and the dialog has closed, without waiting
+   * for any navigation.
+   */
+  async saveFromMenu(item: string, plural: string, title: string): Promise<string> {
     await this.openCreateMenu();
     await this.page.getByRole("menuitem", { name: item }).click();
     const dialog = this.page.locator(".inline-create-panel");
@@ -57,7 +68,22 @@ export class SpacesPage extends BasePage {
     );
     await dialog.locator('button[type="submit"]').click();
     const { id } = (await (await created).json()) as { id: string };
-    await expect(this.page).toHaveURL(new RegExp(`/entity/[^/]+/${id}$`));
+    await expect(dialog).toHaveCount(0);
     return id;
+  }
+
+  /** The success toast that names `text`. */
+  successToast(text: string): Locator {
+    return this.toastContainer.filter({ hasText: text });
+  }
+
+  /** Click the Open action of the success toast that names `text`. */
+  async openFromToast(text: string) {
+    await this.successToast(text).getByRole("button", { name: "Open" }).click();
+  }
+
+  /** A row of the list on screen that shows `text`. */
+  listRow(text: string): Locator {
+    return this.page.getByRole("row").filter({ hasText: text });
   }
 }

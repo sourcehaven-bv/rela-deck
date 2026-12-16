@@ -34,6 +34,7 @@ const CreateStub = defineComponent({
 })
 
 import Sidebar from './Sidebar.vue'
+import { useUIStore } from '@/stores/ui'
 import { workspaceReadOnly } from '@/api/workspaceReadOnly'
 
 /**
@@ -77,6 +78,33 @@ describe('Sidebar group add', () => {
     await flushPromises()
     expect(push).toHaveBeenCalledWith('/p/topic/TOP-7')
     expect(wrapper.findComponent(CreateStub).exists()).toBe(false)
+  })
+
+  it('stays on the page in a space with after_create: stay', async () => {
+    sidebar.spaces = [{ id: 'pm', label: 'PM', home: '/' }]
+    sidebar.space = 'pm'
+    sidebar.after_create = 'stay'
+    try {
+      wrapper = mount(Sidebar, {
+        global: { plugins: [router], stubs: { InlineCreateFormModal: CreateStub } },
+      })
+      await flushPromises()
+      await wrapper.get('button[aria-label="New Topic"]').trigger('click')
+      const push = vi.spyOn(router, 'push')
+      const toast = vi.spyOn(useUIStore(), 'showToast')
+      wrapper
+        .getComponent(CreateStub)
+        .vm.$emit('created', { id: 'TOP-7', type: 'topic', properties: {} })
+      await flushPromises()
+      expect(push).not.toHaveBeenCalled()
+      expect(wrapper.findComponent(CreateStub).exists()).toBe(false)
+      toast.mock.calls[0]![3]!.onAction()
+      expect(push).toHaveBeenCalledWith('/s/pm/p/topic/TOP-7')
+    } finally {
+      delete sidebar.spaces
+      delete sidebar.space
+      delete sidebar.after_create
+    }
   })
 
   // The empty group stays only for its "+"; a read-only workspace offers none.

@@ -1160,6 +1160,7 @@
     "configNotReloaded": "Configuratie niet opnieuw geladen; de vorige versie is nog in gebruik.",
     "configAppliedFile": "{applied} is toegepast, maar daarmee kan {file} niet worden geladen; de vorige {file} is nog in gebruik.",
     "configApplied": "{applied} is toegepast, maar daarmee kan de configuratie niet worden geladen; de vorige versie is nog in gebruik.",
+    "createdStay": "{title} aangemaakt.",
     "linkAnchorFailed": "{id} is aangemaakt, maar koppelen aan {anchor} is mislukt. Koppel het zelf.",
     "inaccessible": {
       "label": "niet toegankelijk",

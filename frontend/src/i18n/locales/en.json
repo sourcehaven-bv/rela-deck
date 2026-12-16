@@ -1160,6 +1160,7 @@
     "configNotReloaded": "Configuration not reloaded; the previous version is still in use.",
     "configAppliedFile": "{applied} was applied, but {file} does not load against it; the previous {file} is still in use.",
     "configApplied": "{applied} was applied, but the configuration does not load against it; the previous version is still in use.",
+    "createdStay": "Created {title}.",
     "linkAnchorFailed": "{id} was created, but linking it to {anchor} failed. Link it by hand.",
     "inaccessible": {
       "label": "inaccessible",

@@ -4,7 +4,7 @@ import { createRelation } from '@/api/entities'
 import { entityKeys } from '@/queries/entities'
 import { usePageStore } from '@/stores/pages'
 import { useSchemaStore } from '@/stores/schema'
-import { useUIStore } from '@/stores/ui'
+import { useUIStore, type ToastAction } from '@/stores/ui'
 import { t } from '@/i18n'
 import { pageScopeParams } from '@/utils/listParams'
 import { tabIsRelationOrdered } from '@/utils/relationOrder'
@@ -24,7 +24,11 @@ export interface AnchorLink {
  * exists, so the reader is told which row to link by hand. Reports whether
  * the link was made.
  */
-async function linkToAnchor(link: AnchorLink, entity: Entity): Promise<boolean> {
+async function linkToAnchor(
+  link: AnchorLink,
+  entity: Entity,
+  action?: ToastAction
+): Promise<boolean> {
   try {
     await createRelation(
       link.anchorType,
@@ -36,9 +40,9 @@ async function linkToAnchor(link: AnchorLink, entity: Entity): Promise<boolean> 
     )
     return true
   } catch {
-    useUIStore().error(
-      t('shell.linkAnchorFailed', { id: entity.id, anchor: link.anchor })
-    )
+    const message = t('shell.linkAnchorFailed', { id: entity.id, anchor: link.anchor })
+    if (action) useUIStore().showToast('error', message, 10000, action)
+    else useUIStore().error(message)
     return false
   }
 }
@@ -144,6 +148,8 @@ export function pageCreateLink(
  *
  * `linkCreated` makes the link, then refreshes the type's lists: the row
  * already exists when the link lands, so its own refetch may have missed it.
+ * It reports false only when a link was due and failed; `action` then goes
+ * on the error toast, so the new row can be opened to link it by hand.
  */
 export function usePageCreateLink() {
   const pageStore = usePageStore()
@@ -160,9 +166,15 @@ export function usePageCreateLink() {
     return pageStore.current ? rows.filter((r) => target(r.type)) : rows
   }
 
-  async function linkCreated(to: AnchorLink | undefined, entity: Entity): Promise<void> {
-    if (!to || !(await linkToAnchor(to, entity))) return
+  async function linkCreated(
+    to: AnchorLink | undefined,
+    entity: Entity,
+    action?: ToastAction
+  ): Promise<boolean> {
+    if (!to) return true
+    if (!(await linkToAnchor(to, entity, action))) return false
     void queryCache.invalidateQueries({ key: entityKeys.list(entity.type) })
+    return true
   }
 
   return { target, offered, linkCreated }

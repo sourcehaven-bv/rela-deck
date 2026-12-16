@@ -5,7 +5,7 @@ go 1.26.10
 toolchain go1.26.12
 
 require (
-	github.com/Sourcehaven-BV/rela v0.0.0-20261216141245-d3f9fba7d02b
+	github.com/Sourcehaven-BV/rela v0.0.0-20261216174636-80387b8b2f7d
 	github.com/chromedp/cdproto v0.161.7
 	github.com/chromedp/chromedp v0.24.6
 	github.com/stretchr/testify v1.12.1

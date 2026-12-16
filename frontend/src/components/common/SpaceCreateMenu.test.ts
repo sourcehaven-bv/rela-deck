@@ -361,3 +361,69 @@ describe('SpaceCreateMenu order', () => {
     expect(items(mountMenu())).toEqual(['Organisation', '|', 'Person'])
   })
 })
+
+describe('SpaceCreateMenu with after_create: stay', () => {
+  const titled: Entity = { ...task, _title: 'Write docs' }
+
+  beforeEach(() => {
+    useSpaceStore().set({
+      create: [{ type: 'task', label: 'Task', form: 'create_task' }],
+      after_create: 'stay',
+    })
+  })
+
+  it('stays on the page and offers the new entity in a toast', async () => {
+    const toast = vi.spyOn(useUIStore(), 'showToast')
+    await createFromMenu(titled)
+    expect(pushMock).not.toHaveBeenCalled()
+    expect(toast).toHaveBeenCalledWith(
+      'success',
+      'Created Write docs.',
+      undefined,
+      expect.any(Object)
+    )
+    toast.mock.calls[0]![3]!.onAction()
+    expect(pushMock).toHaveBeenCalledWith(`/entity/task/${task.id}`)
+  })
+
+  it('names the id when the entity has no title', async () => {
+    const toast = vi.spyOn(useUIStore(), 'showToast')
+    await createFromMenu(task)
+    expect(toast).toHaveBeenCalledWith(
+      'success',
+      `Created ${task.id}.`,
+      undefined,
+      expect.any(Object)
+    )
+  })
+
+  it('links to the page entity first, then stays', async () => {
+    usePageStore().current = { page: 'topic', tab: 'board', entity: 'TOPIC-1' }
+    const invalidate = vi.spyOn(useQueryCache(), 'invalidateQueries')
+    await createFromMenu(titled)
+    expect(createRelationMock).toHaveBeenCalledWith(...linkArgs('TOPIC-1'))
+    expect(invalidate).toHaveBeenCalledWith({ key: ['entities', 'task', 'list'] })
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+
+  it('shows only the link error, with an Open action, when the link fails', async () => {
+    usePageStore().current = { page: 'topic', tab: 'board', entity: 'TOPIC-1' }
+    createRelationMock.mockRejectedValue(new Error('forbidden'))
+    const toast = vi.spyOn(useUIStore(), 'showToast')
+    await createFromMenu(titled)
+    expect(toast).toHaveBeenCalledTimes(1)
+    const [tone, message, , action] = toast.mock.calls[0]!
+    expect(tone).toBe('error')
+    expect(message).toContain(`${task.id} was created`)
+    expect(pushMock).not.toHaveBeenCalled()
+    action!.onAction()
+    expect(pushMock).toHaveBeenCalledWith(`/entity/task/${task.id}`)
+  })
+
+  it('keeps the choice made when the dialog opened', async () => {
+    const dialog = await openTaskDialog()
+    useSpaceStore().set({ create: [{ type: 'task', label: 'Task', form: 'create_task' }] })
+    await dialog.save(titled)
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+})
