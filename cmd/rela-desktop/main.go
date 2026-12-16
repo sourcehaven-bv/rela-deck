@@ -373,6 +373,15 @@ func (d *Desktop) loadProject(dir string, keepExisting bool) string {
 		d.releaseLoadedProject()
 	}
 	lp, err := relaapp.OpenLocal(context.Background(), localbackend.Opener{}, dir, d.openOptions()...)
+	if localbackend.IsOldConfigInDatabase(err) {
+		renamed, rerr := d.offerStoredConfigRename(dir)
+		switch {
+		case rerr != nil:
+			err = rerr
+		case renamed:
+			lp, err = relaapp.OpenLocal(context.Background(), localbackend.Opener{}, dir, d.openOptions()...)
+		}
+	}
 	if err != nil {
 		return d.failLoad(err)
 	}
