@@ -1,7 +1,7 @@
 import { defineStore, getActivePinia } from 'pinia'
 import { computed, ref } from 'vue'
 import { relaBase } from '@/api/base'
-import type { SidebarCreate, SidebarSpace } from '@/types'
+import type { AfterCreate, SidebarCreate, SidebarSpace } from '@/types'
 import { spaceOf, stripSpace, withSpace } from '@/utils/spacePath'
 
 // The path helpers live in utils so code outside the store can use them
@@ -64,6 +64,7 @@ export const useSpaceStore = defineStore('space', () => {
   const spaces = ref<SidebarSpace[]>([])
   const current = ref<string | undefined>(undefined)
   const create = ref<SidebarCreate[]>([])
+  const afterCreate = ref<AfterCreate>('open')
   // Whether a sidebar response has been applied. Tells "no spaces" apart
   // from "not loaded yet", so the root can redirect without a request.
   const loaded = ref(false)
@@ -71,10 +72,16 @@ export const useSpaceStore = defineStore('space', () => {
   const enabled = computed(() => spaces.value.length > 0)
   const currentSpace = computed(() => spaces.value.find((s) => s.id === current.value))
 
-  function set(data: { spaces?: SidebarSpace[]; space?: string; create?: SidebarCreate[] }) {
+  function set(data: {
+    spaces?: SidebarSpace[]
+    space?: string
+    create?: SidebarCreate[]
+    after_create?: AfterCreate
+  }) {
     spaces.value = data.spaces ?? []
     current.value = data.space || undefined
     create.value = data.create ?? []
+    afterCreate.value = data.after_create === 'stay' ? 'stay' : 'open'
     loaded.value = true
     if (current.value) rememberSpace(current.value)
   }
@@ -84,7 +91,7 @@ export const useSpaceStore = defineStore('space', () => {
     return enabled.value ? withSpace(path, current.value) : path
   }
 
-  return { spaces, current, create, loaded, enabled, currentSpace, set, href }
+  return { spaces, current, create, afterCreate, loaded, enabled, currentSpace, set, href }
 })
 
 /**
