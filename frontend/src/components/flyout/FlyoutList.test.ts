@@ -166,3 +166,26 @@ describe('FlyoutList grouped by date buckets', () => {
     expect(wrapper.find('[data-entity-id="M-3"]').text()).toContain('Fri')
   })
 })
+
+describe('FlyoutList grouped by an enum with group colours', () => {
+  it('paints a group dot from its served style class', async () => {
+    useSchemaStore().lists.set('bugs', {
+      entity: 'bug',
+      title: 'Bugs',
+      columns: [{ property: 'title' }],
+      group_by: {
+        property: 'severity',
+        groups: [
+          { value: 'low', color: 'teal/300', class: 'kit-teal-300' },
+          { value: 'high', color: 'brand', class: 'custom-brand' },
+        ],
+        max_rows: 500,
+      },
+    } as never)
+    const wrapper = await mountList([bug('B-1', 'Crash', 'high'), bug('B-2', 'Typo', 'low')])
+    const dot = (id: string) =>
+      wrapper.find(`[data-section-id="${id}"] .rl-status-dot`).attributes('style')
+    expect(dot('value:low')).toContain('var(--rl-kit-teal-300)')
+    expect(dot('value:high')).toContain('var(--rl-custom-brand)')
+  })
+})
