@@ -81,6 +81,12 @@ const props = defineProps<{
   // first save of each field goes out without a precondition.
   initialVersions?: FieldVersions
   fields: SectionEditField[]
+  // Fields to leave off the page (`hide_empty_fields`), by `property`. Only
+  // the rendered rows skip them; autosave still covers every field.
+  hiddenProperties?: ReadonlySet<string>
+  // Called when the user changes a field, before the save goes out, so the
+  // host keeps that field on the page while it saves.
+  onFieldEdited?: (property: string) => void
   // Per-`file`-property attachment LISTS for the entity, so the file
   // widget can show the current files and drive upload/remove on the
   // inline-edit path. Keyed by property name.
@@ -130,8 +136,14 @@ interface WidgetRow {
   isBlock: boolean
 }
 
+const shownFields = computed(() =>
+  props.hiddenProperties?.size
+    ? props.fields.filter((field) => !props.hiddenProperties?.has(field.property))
+    : props.fields
+)
+
 const widgetRows = computed<WidgetRow[]>(() =>
-  props.fields.map((field) => {
+  shownFields.value.map((field) => {
     // The config override applies ONLY on the schema arm. The hint arm fires
     // for a property the metamodel does not declare, so there is no
     // PropertyDef the server could have type-checked the widget against
@@ -180,6 +192,7 @@ function isLongValue(field: SectionEditField): boolean {
 }
 
 function onFieldUpdate(field: SectionEditField, value: unknown) {
+  props.onFieldEdited?.(field.property)
   updateField(field.property, value, field.kind === 'schema' ? field.propertyDef : undefined)
 }
 
@@ -233,8 +246,8 @@ defineExpose({
         :stacked="row.isLong || row.isBlock"
       >
         <!-- Per-field affordances, as on PropertyDisplay: the host fills it
-             with the comment indicator. `index` is the row's position in
-             `fields`. -->
+             with the comment indicator. `index` is the row's position among
+             the rows shown, not in `fields`. -->
         <template #label-trailing>
           <slot name="label-affordance" :property="row.field.property" :index="index" />
         </template>

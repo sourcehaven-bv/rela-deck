@@ -441,6 +441,11 @@
     "created": "Created {id}",
     "createdNotShown": "Created {id}.",
     "unknownError": "unknown error",
+    "emptyFields": {
+      "show": "Show {n} empty field | Show {n} empty fields",
+      "hide": "Hide empty fields",
+      "none": "No values"
+    },
     "suggestion": {
       "flushFailed": "Could not save pending changes; the suggestion was not applied",
       "appliedWithWarnings": "Suggestion applied with {n} warning: {codes} | Suggestion applied with {n} warnings: {codes}",

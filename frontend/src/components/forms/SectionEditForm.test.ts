@@ -653,4 +653,33 @@ describe('widget override (TKT-3R7RF3)', () => {
     expect(wrapper.findComponent({ name: 'TextWidget' }).exists()).toBe(true)
     warn.mockRestore()
   })
+
+  describe('hiddenProperties (hide_empty_fields)', () => {
+    it('leaves the hidden fields off the page', async () => {
+      const { wrapper } = mountForm({ initialValues: { title: 'Original' } })
+      await wrapper.setProps({ hiddenProperties: new Set(['status']) })
+      const rows = wrapper.findAll('[data-property]').map((r) => r.attributes('data-property'))
+      expect(rows).toEqual(['title'])
+    })
+
+    it('tells the host about an edit before the save goes out', async () => {
+      makeStoreMock()
+      const { wrapper } = mountForm({})
+      const onFieldEdited = vi.fn()
+      await wrapper.setProps({ onFieldEdited })
+      wrapper.findComponent(InlinePropertyValue).vm.$emit('update', 'New')
+      expect(onFieldEdited).toHaveBeenCalledWith('title')
+    })
+
+    it('still merges a server value into a hidden field, which shows it when revealed', async () => {
+      const { wrapper } = mountForm({ initialValues: { title: 'Original' } })
+      await wrapper.setProps({ hiddenProperties: new Set(['status']) })
+      await wrapper.setProps({ initialValues: { title: 'Original', status: 'closed' } })
+      await wrapper.setProps({ hiddenProperties: new Set<string>() })
+      const status = wrapper
+        .findAllComponents(InlinePropertyValue)
+        .find((c) => c.props('property') === 'status')
+      expect(status?.props('value')).toBe('closed')
+    })
+  })
 })
