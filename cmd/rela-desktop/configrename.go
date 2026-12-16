@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 const (
@@ -14,26 +13,28 @@ const (
 	newConfigName = "app.yaml"
 )
 
-// errConfigExists is returned when the rename would replace an app.yaml.
-var errConfigExists = errors.New(newConfigName + " already exists")
-
-// isOldConfigError reports whether rela refused to open a project because
-// it has only the old config file name.
-//
-// Nil: accepted — no error is not a refusal.
-func isOldConfigError(err error) bool {
-	return err != nil && strings.Contains(err.Error(), oldConfigName+" is now "+newConfigName)
-}
+var (
+	// errConfigExists is returned when the rename would replace an app.yaml.
+	errConfigExists = errors.New(newConfigName + " already exists")
+	// errNoExclusiveRename is returned by renameExclusive when the file
+	// system cannot rename without replacing.
+	errNoExclusiveRename = errors.New("no exclusive rename on this file system")
+)
 
 // oldConfigRoot returns the project folder at or above dir that holds the
 // old config file and no app.yaml, or "" when there is none. It stops at the
-// first folder that is a project, so it never reaches an unrelated folder.
+// first folder that is a project or has a .rela folder, as rela does, so it
+// never reaches an unrelated folder.
 func oldConfigRoot(dir string) string {
-	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
 		return ""
 	}
-	for cur := filepath.Clean(dir); ; {
-		if isRelaProject(cur) {
+	if info, err := os.Stat(abs); err != nil || !info.IsDir() {
+		return ""
+	}
+	for cur := abs; ; {
+		if isRelaProject(cur) || isDir(filepath.Join(cur, ".rela")) {
 			if hasOldConfigOnly(cur) {
 				return cur
 			}
@@ -45,6 +46,11 @@ func oldConfigRoot(dir string) string {
 		}
 		cur = parent
 	}
+}
+
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }
 
 // hasOldConfigOnly reports whether root holds data-entry.yaml as a file or a
@@ -59,28 +65,48 @@ func hasOldConfigOnly(root string) bool {
 }
 
 // offerConfigRename asks the user to rename the old config file of the
-// project at or above dir after rela refused it with openErr. It returns
-// whether the file was renamed; an error means the user agreed and the
-// rename failed.
-func (d *Desktop) offerConfigRename(dir string, openErr error) (bool, error) {
-	if !isOldConfigError(openErr) || !d.menuReady.Load() {
-		return false, nil
+// project at or above dir, which rela would refuse to open. It runs before
+// the current project is released, so a dialog that never returns leaves it
+// open. It asks nothing before the menu exists: a dialog before the app runs
+// may never show. An error means the user agreed and the rename failed.
+func (d *Desktop) offerConfigRename(dir string) error {
+	if d.ask == nil || !d.menuReady.Load() {
+		return nil
 	}
 	root := oldConfigRoot(dir)
 	if root == "" {
-		return false, nil
-	}
-	ask := d.ask
-	if ask == nil {
-		ask = d.confirmDialog
+		return nil
 	}
 	msg := fmt.Sprintf("This project uses the old config file name %s. Rela now reads %s.\n\n"+
 		"Rename the file in %s?", oldConfigName, newConfigName, root)
-	if !ask("Rename config file", msg, "Rename") {
-		return false, nil
+	if !d.ask("Rename config file", msg, "Rename") || !hasOldConfigOnly(root) {
+		return nil
 	}
 	if err := renameNoReplace(filepath.Join(root, oldConfigName), filepath.Join(root, newConfigName)); err != nil {
-		return false, fmt.Errorf("could not rename %s to %s in %s: %w", oldConfigName, newConfigName, root, err)
+		return fmt.Errorf("could not rename %s to %s in %s: %w", oldConfigName, newConfigName, root, err)
 	}
-	return true, nil
+	return nil
+}
+
+// renameNoReplace renames from to to, and fails with [errConfigExists]
+// rather than replace an existing to. A file system without an exclusive
+// rename gets a check and then a rename; only the local user could race
+// the two.
+func renameNoReplace(from, to string) error {
+	err := renameExclusive(from, to)
+	if errors.Is(err, errNoExclusiveRename) {
+		return checkThenRename(from, to)
+	}
+	return err
+}
+
+func checkThenRename(from, to string) error {
+	_, err := os.Lstat(to)
+	if err == nil {
+		return errConfigExists
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return os.Rename(from, to)
 }

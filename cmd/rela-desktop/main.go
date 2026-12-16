@@ -102,7 +102,7 @@ type Desktop struct {
 	settings          *ProjectSettings                          // the Project Settings service; nil until main builds it
 	notify            *notifyHub                                // notifications and Dock badge; nil in tests
 	quick             *quickEntryHotkey                         // the quick entry shortcut; nil until main builds it
-	ask               func(title, message, approve string) bool // replaces confirmDialog in tests
+	ask               func(title, message, approve string) bool // confirmDialog; nil asks nothing
 }
 
 // ServiceName identifies this service to the Wails v3 runtime.
@@ -364,15 +364,13 @@ func (d *Desktop) loadProject(dir string, keepExisting bool) string {
 			return d.failLoad(err)
 		}
 	}
+	if err := d.offerConfigRename(dir); err != nil {
+		return d.failLoad(err)
+	}
 	if !keepExisting {
 		d.releaseLoadedProject()
 	}
 	lp, err := relaapp.OpenLocal(context.Background(), localbackend.Opener{}, dir, d.openOptions()...)
-	if renamed, rerr := d.offerConfigRename(dir, err); rerr != nil {
-		return d.failLoad(rerr)
-	} else if renamed {
-		lp, err = relaapp.OpenLocal(context.Background(), localbackend.Opener{}, dir, d.openOptions()...)
-	}
 	if err != nil {
 		return d.failLoad(err)
 	}
@@ -865,6 +863,7 @@ func main() {
 		os.Exit(1)
 	}
 	d.notify.notes.OnNotificationResponse(d.onNotificationClicked)
+	d.ask = d.confirmDialog
 	if d.settings, err = newProjectSettings(d, d.confirmDialog); err != nil { // coverage-ignore: d is never nil here
 		slog.Error("could not start", "error", err)
 		os.Exit(1)

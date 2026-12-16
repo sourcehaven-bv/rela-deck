@@ -6,12 +6,15 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// renameNoReplace renames from to to, and fails with [errConfigExists]
-// rather than replace an existing to.
-func renameNoReplace(from, to string) error {
+// renameExclusive renames from to to without replacing an existing to.
+func renameExclusive(from, to string) error {
 	err := unix.Renameat2(unix.AT_FDCWD, from, unix.AT_FDCWD, to, unix.RENAME_NOREPLACE)
-	if errors.Is(err, unix.EEXIST) {
+	switch {
+	case errors.Is(err, unix.EEXIST):
 		return errConfigExists
+	case errors.Is(err, unix.EINVAL), errors.Is(err, unix.ENOTSUP), errors.Is(err, unix.EOPNOTSUPP),
+		errors.Is(err, unix.ENOSYS):
+		return errNoExclusiveRename
 	}
 	return err
 }

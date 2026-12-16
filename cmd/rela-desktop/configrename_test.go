@@ -25,13 +25,12 @@ func oldConfigProject(t *testing.T) string {
 	return root
 }
 
-// TestIsOldConfigError_MatchesRela pins the text this package looks for to
-// the error the pinned rela gives.
-func TestIsOldConfigError_MatchesRela(t *testing.T) {
+// TestOldConfigProject_RelaRefuses pins the reason for the offer: the
+// pinned rela does not open a project with only the old config name.
+func TestOldConfigProject_RelaRefuses(t *testing.T) {
 	root := oldConfigProject(t)
 	_, err := relaapp.OpenLocal(context.Background(), localbackend.Opener{}, root)
-	require.Error(t, err)
-	assert.True(t, isOldConfigError(err), "rela's error: %v", err)
+	require.ErrorContains(t, err, oldConfigName)
 }
 
 // TestLoadProject_OffersConfigRename pins that opening a project with the
@@ -65,7 +64,11 @@ func TestLoadProject_OffersConfigRename(t *testing.T) {
 			msg := d.loadProject(dir, false)
 
 			assert.Equal(t, tc.wantAsked, asked)
-			assert.Equal(t, tc.wantRename, msg == "", "load result: %q", msg)
+			if tc.wantRename {
+				assert.Empty(t, msg)
+			} else {
+				assert.Contains(t, msg, oldConfigName)
+			}
 			_, err := os.Stat(filepath.Join(root, newConfigName))
 			assert.Equal(t, tc.wantRename, err == nil, "app.yaml present")
 			_, err = os.Stat(filepath.Join(root, oldConfigName))
@@ -74,34 +77,78 @@ func TestLoadProject_OffersConfigRename(t *testing.T) {
 	}
 }
 
-// TestOldConfigRoot pins that only the project folder itself is considered,
-// never a folder above it, and never a folder that already has app.yaml.
+// TestLoadProject_ConfigRenameNeverReplaces pins that an app.yaml written
+// while the dialog is open is kept, and the load reports the conflict.
+func TestLoadProject_ConfigRenameNeverReplaces(t *testing.T) {
+	root := oldConfigProject(t)
+	d := &Desktop{prefs: &Preferences{}, registry: newProjectRegistry(),
+		ask: func(_, _, _ string) bool {
+			writeTestFile(t, root, newConfigName, "kept")
+			return true
+		}}
+	d.menuReady.Store(true)
+	t.Cleanup(d.releaseLoadedProject)
+
+	d.loadProject(root, false)
+
+	got, err := os.ReadFile(filepath.Join(root, newConfigName))
+	require.NoError(t, err)
+	assert.Equal(t, "kept", string(got))
+	assert.FileExists(t, filepath.Join(root, oldConfigName))
+}
+
+// TestOldConfigRoot pins which folder is offered: the project folder only,
+// never a folder above a project or a .rela folder, never a file, and never
+// a folder that already has app.yaml.
 func TestOldConfigRoot(t *testing.T) {
 	outer := t.TempDir()
+	writeTestFile(t, outer, "schema.yaml", testSchema)
 	writeTestFile(t, outer, oldConfigName, testDataEntry)
 	inner := filepath.Join(outer, "project")
-	require.NoError(t, os.Mkdir(inner, 0o750))
 	writeTestFile(t, inner, "schema.yaml", testSchema)
 	assert.Empty(t, oldConfigRoot(inner), "a data-entry.yaml above the project is not its config")
 
+	stray := filepath.Join(outer, "stray")
+	require.NoError(t, os.MkdirAll(filepath.Join(stray, ".rela"), 0o750))
+	assert.Empty(t, oldConfigRoot(stray), "the walk stops at a .rela folder")
+
+	assert.Empty(t, oldConfigRoot(filepath.Join(outer, "plain")), "a missing folder")
+	require.NoError(t, os.Mkdir(filepath.Join(outer, "plain"), 0o750))
+	assert.Equal(t, outer, oldConfigRoot(filepath.Join(outer, "plain")))
+
 	writeTestFile(t, inner, oldConfigName, testDataEntry)
-	assert.Equal(t, filepath.Clean(inner), oldConfigRoot(inner))
+	assert.Equal(t, inner, oldConfigRoot(inner))
+	assert.Empty(t, oldConfigRoot(filepath.Join(inner, "schema.yaml")), "a file is not a project folder")
 
-	writeTestFile(t, inner, newConfigName, testDataEntry)
-	assert.Empty(t, oldConfigRoot(inner), "app.yaml exists")
-
-	file := filepath.Join(inner, "schema.yaml")
-	assert.Empty(t, oldConfigRoot(file), "a file is not a project folder")
+	require.NoError(t, os.Symlink("missing", filepath.Join(inner, newConfigName)))
+	assert.Empty(t, oldConfigRoot(inner), "a dangling app.yaml symlink still counts as app.yaml")
 }
 
-// TestRenameNoReplace pins that the rename never replaces an app.yaml.
+// TestRenameNoReplace pins both rename paths: each moves the file, keeps a
+// symlink a symlink, and never replaces an app.yaml.
 func TestRenameNoReplace(t *testing.T) {
-	dir := t.TempDir()
-	writeTestFile(t, dir, oldConfigName, "old")
-	writeTestFile(t, dir, newConfigName, "new")
-	err := renameNoReplace(filepath.Join(dir, oldConfigName), filepath.Join(dir, newConfigName))
-	require.ErrorIs(t, err, errConfigExists)
-	got, err := os.ReadFile(filepath.Join(dir, newConfigName))
-	require.NoError(t, err)
-	assert.Equal(t, "new", string(got))
+	for name, rename := range map[string]func(string, string) error{
+		"exclusive":         renameNoReplace,
+		"check then rename": checkThenRename,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			from, to := filepath.Join(dir, oldConfigName), filepath.Join(dir, newConfigName)
+			writeTestFile(t, dir, "target.yaml", "config")
+			require.NoError(t, os.Symlink("target.yaml", from))
+			require.NoError(t, rename(from, to))
+			info, err := os.Lstat(to)
+			require.NoError(t, err)
+			assert.NotZero(t, info.Mode()&os.ModeSymlink, "the link itself moved")
+			got, err := os.ReadFile(to)
+			require.NoError(t, err)
+			assert.Equal(t, "config", string(got))
+
+			writeTestFile(t, dir, oldConfigName, "old")
+			require.ErrorIs(t, rename(from, to), errConfigExists)
+			got, err = os.ReadFile(filepath.Join(dir, "target.yaml"))
+			require.NoError(t, err)
+			assert.Equal(t, "config", string(got))
+		})
+	}
 }
