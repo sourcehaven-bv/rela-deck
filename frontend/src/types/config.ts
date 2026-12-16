@@ -536,14 +536,17 @@ export interface ListGroupBy {
  * One group of a list's `groups:`. With `property`, `value` names the enum
  * value it restyles. Without `property` or `relation`, the grouping is
  * computed: `id` names the section, and the server stamps it on each row as
- * `_group` from the group's `condition`.
+ * `_group` from the group's `condition`. `color` is the name from app.yaml:
+ * a hue, a kit shade (`red/700`) or a `palette.colors` name. `class` is the
+ * style class the server resolves from it; older servers leave it out.
  */
 interface ListGroup {
   value?: string
   id?: string
   condition?: string
   label?: string
-  color?: ColorName
+  color?: string
+  class?: string
 }
 
 /**

@@ -382,3 +382,51 @@ describe('groupRows with calendar buckets', () => {
     ])
   })
 })
+
+describe('groupRows group colours', () => {
+  function colorOf(group: { color?: string; class?: string }) {
+    const groupBy: ListGroupBy = {
+      property: 'status',
+      max_rows: 500,
+      groups: [{ value: 'doing', ...group }],
+    }
+    return groupRows([], groupBy, taskType, { now, tz }).find((s) => s.id === 'value:doing')?.color
+  }
+
+  it('paints a bare hue from its class', () => {
+    expect(colorOf({ color: 'orange', class: 'badge-orange' })).toBe('amber')
+  })
+
+  it('paints a kit shade from its class', () => {
+    expect(colorOf({ color: 'red/700', class: 'kit-red-700' })).toBe('--rl-kit-red-700')
+  })
+
+  it('paints a palette colour from its class', () => {
+    expect(colorOf({ color: 'brand', class: 'custom-brand' })).toBe('--rl-custom-brand')
+  })
+
+  it('falls back to the bare name when the server sends no class', () => {
+    expect(colorOf({ color: 'orange' })).toBe('amber')
+  })
+
+  it('agrees with the bare name for every hue the server resolves', () => {
+    for (const hue of ['grey', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple']) {
+      const cls = hue === 'grey' ? 'badge-gray' : `badge-${hue}`
+      expect(colorOf({ color: hue, class: cls })).toBe(colorOf({ color: hue }))
+    }
+  })
+
+  it('shows no dot for a shade without a class, or for a class it does not know', () => {
+    expect(colorOf({ color: 'red/700' })).toBeUndefined()
+    expect(colorOf({ color: 'pink', class: 'evil;color:red' })).toBeUndefined()
+  })
+
+  it('colours a computed group from its class', () => {
+    const groupBy: ListGroupBy = {
+      max_rows: 500,
+      groups: [{ id: 'hot', condition: 'true', color: 'red/900', class: 'kit-red-900' }],
+    }
+    const rows = [{ ...task('a', {}), _group: 'hot' }]
+    expect(groupRows(rows, groupBy, taskType, { now, tz })[0].color).toBe('--rl-kit-red-900')
+  })
+})

@@ -27,7 +27,7 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRelationColumns, OTHER_COLUMN } from '@/composables/useRelationColumns'
 import type { DotColor } from 'rela-components/types'
-import { namedColor } from '@/utils/styleColors'
+import { namedColor, styleSwatch } from '@/utils/styleColors'
 import { useUIStore } from '@/stores'
 import { formatCellValue } from '@/utils/format'
 import {
@@ -152,7 +152,7 @@ export function groupRows(
     byKey.set(value, {
       id: `value:${value}`,
       title: override?.label || def?.labels?.[value] || value,
-      color: namedColor(override?.color),
+      color: groupColor(override),
       prefill: { [property]: value },
       items: [],
     })
@@ -191,6 +191,17 @@ export function groupRows(
 
 const OTHER_ID = 'other'
 
+/**
+ * The dot colour of a group: its served style class, so a kit shade and a
+ * palette colour paint as they do in `styles:`, else its bare colour name.
+ */
+function groupColor(
+  group: NonNullable<ListGroupBy['groups']>[number] | undefined
+): DotColor | undefined {
+  if (!group) return undefined
+  return styleSwatch(group.class)?.status ?? namedColor(group.color)
+}
+
 /** Sections for a computed grouping; see the file comment. */
 function computedSections(rows: Entity[], groupBy: ListGroupBy): ListSection[] {
   const byId = new Map<string, ListSection>()
@@ -199,7 +210,7 @@ function computedSections(rows: Entity[], groupBy: ListGroupBy): ListSection[] {
     byId.set(g.id, {
       id: `group:${g.id}`,
       title: g.label || g.id,
-      color: namedColor(g.color),
+      color: groupColor(g),
       items: [],
     })
   }
