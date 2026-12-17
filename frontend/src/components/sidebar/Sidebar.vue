@@ -112,7 +112,10 @@ function onFlyoutClick(item: SidebarItem, id: string, event: MouseEvent) {
   if (shouldDeferToBrowser(event) || !item.flyout || !item.href) return
   event.preventDefault()
   event.stopPropagation()
-  flyout.toggle({ navId: id, title: item.label, listId: item.flyout.list, href: item.href })
+  const target = item.flyout.dashboard !== undefined
+    ? { dashboard: item.flyout.dashboard }
+    : { listId: item.flyout.list }
+  flyout.toggle({ navId: id, title: item.label, ...target, href: item.href })
 }
 
 // Counts are fetched only when some entry declares `status:` rules.
@@ -200,7 +203,7 @@ const configNavGroupsWithPiles = computed(() =>
 const allNavGroups = computed(() => {
   if (!navLoaded.value) return []
   const groups = configNavGroupsWithPiles.value
-  if (!piles.available.value) return groups
+  if (!piles.available.value || !showsBuiltin('piles')) return groups
   const unpinned = (p: { id: string }) => !pinnedPileIds.value.has(p.id)
   const declaredGroup = declaredPilesNavGroup(piles.declared.value.filter(unpinned))
   const pilesGroup =
@@ -562,6 +565,7 @@ async function handleAction(item: SidebarItem, ev?: Event) {
     class="sidebar"
     :class="{ collapsed: uiStore.sidebarCollapsed }"
     :workspace-name="appName"
+    :filter-threshold="showsBuiltin('nav_filter') ? undefined : Infinity"
     :groups="navGroups"
     :active-id="activeId"
     :flyout-id="flyout.openNavId.value"
@@ -616,7 +620,7 @@ async function handleAction(item: SidebarItem, ev?: Event) {
         :show-about="navLoaded && showsBuiltin('about')"
       />
       <AccountMenu />
-      <RlThemeToggle v-if="!schemaStore.darkDisabled" v-model="theme" class="sidebar-theme" />
+      <RlThemeToggle v-if="navLoaded && !schemaStore.darkDisabled && showsBuiltin('theme')" v-model="theme" class="sidebar-theme" />
     </template>
   </RlSidebar>
   <InlineCreateFormModal

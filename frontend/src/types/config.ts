@@ -1466,7 +1466,7 @@ export interface SidebarItem {
   entities?: SidebarEntities
   /** Set when the entry slides its list out of the sidebar instead of
    *  navigating (`open: flyout`). `href` still names the list's page. */
-  flyout?: { list: string }
+  flyout?: { list: string; dashboard?: never } | { dashboard: string; list?: never }
   /**
    * Set when the entry declares `status:` rules. Keys the entry's marker in
    * `/_nav_status`, which carries the per-principal counts this config must not.
@@ -1739,6 +1739,9 @@ export interface SidebarSpace {
  * in app.yaml names it.
  */
 export type BuiltinRow =
+  | 'theme'
+  | 'piles'
+  | 'nav_filter'
   | 'search'
   | 'inbox'
   | 'flow_tasks'

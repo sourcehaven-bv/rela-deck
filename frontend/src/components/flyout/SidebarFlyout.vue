@@ -19,6 +19,7 @@ import { entityRef } from '@/utils/entityRef'
 import RlSlidePanelStack, { type SlidePanel } from 'rela-components/components/layout/RlSlidePanelStack.vue'
 import RlIconButton from 'rela-components/components/common/RlIconButton.vue'
 import EntityDetail from '@/components/entity/EntityDetail.vue'
+import DashboardPanel from './DashboardPanel.vue'
 import FlyoutList from './FlyoutList.vue'
 import PilePanel from '@/components/piles/PilePanel.vue'
 import { usePiles } from '@/composables/usePiles'
@@ -81,8 +82,14 @@ watch(() => route.path, () => flyout.close())
     </template>
 
     <template #panel="{ panel }">
+      <DashboardPanel
+        v-if="panel.id === 'list' && flyout.list.value?.dashboard"
+        :key="flyout.list.value.dashboard"
+        :name="flyout.list.value.dashboard"
+        :title="flyout.list.value.title"
+      />
       <FlyoutList
-        v-if="panel.id === 'list' && flyout.list.value"
+        v-else-if="panel.id === 'list' && flyout.list.value?.listId"
         :list-id="flyout.list.value.listId"
       />
       <PilePanel

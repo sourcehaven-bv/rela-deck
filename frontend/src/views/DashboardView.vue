@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted, watch } from 'vue'
+import { shouldDeferToBrowser } from '@/utils/openIntent'
+import { useFlyout } from '@/composables/useFlyout'
 import { usePageTitle } from '@/composables/useDocumentTitle'
 import { useSchemaStore, useUIStore } from '@/stores'
 import {
@@ -48,7 +50,7 @@ import RlEmptyState from 'rela-components/components/feedback/RlEmptyState.vue'
  * such as from a stale `/dashboard/<name>` bookmark, has nothing to count and
  * says so.
  */
-const props = defineProps<{ name?: string; anchor?: string }>()
+const props = defineProps<{ name?: string; anchor?: string; embedded?: boolean }>()
 const { t } = useI18n()
 
 const schemaStore = useSchemaStore()
@@ -121,7 +123,13 @@ function valueMatches(card: DashboardCardEntry, value: DashboardCardValue): bool
 // Computed
 const dashboardConfig = computed(() => (props.name ? named.value : schemaStore.dashboard))
 const title = computed(() => dashboardConfig.value?.title || t('dashboardView.title'))
-usePageTitle(title)
+if (!props.embedded) usePageTitle(title)
+const flyout = useFlyout()
+function openDetail(event: MouseEvent, entity: Entity) {
+  if (!props.embedded || shouldDeferToBrowser(event)) return
+  event.preventDefault()
+  flyout.openEntity(entity)
+}
 const description = computed(() => dashboardConfig.value?.description)
 const cards = computed(() => dashboardConfig.value?.cards || [])
 // Every card of an entity dashboard has a scope, and no other card does.
@@ -434,8 +442,8 @@ watch([() => props.name, () => props.anchor, worldParam], () => void loadData())
       a slot for a menu button that the notice had pushed onto a row of its
       own (BUG-UX4P9T2).
     -->
-    <PageHeaderContent :title="title" />
-    <p v-if="description" class="description">{{ description }}</p>
+    <PageHeaderContent v-if="!embedded" :title="title" />
+    <p v-if="description && !embedded" class="description">{{ description }}</p>
 
     <RlStatusRegion v-if="loading">{{ t('dashboardView.loading') }}</RlStatusRegion>
 
@@ -569,7 +577,12 @@ watch([() => props.name, () => props.anchor, worldParam], () => void loadData())
                     <!-- The column name beside the value, shown only on a phone. -->
                     <span class="cell-label" aria-hidden="true">{{ view.columnLabels[i] }}</span>
                     <span class="cell-value" :class="{ 'cell-value--nowrap': cell.nowrap }">
-                      <router-link v-if="cell.link" :to="cell.link" class="cell-link">
+                      <router-link
+                        v-if="cell.link"
+                        :to="cell.link"
+                        class="cell-link"
+                        @click.capture="openDetail($event, row.entity)"
+                      >
                         {{ cell.text }}
                       </router-link>
                       <span
