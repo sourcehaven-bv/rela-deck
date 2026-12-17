@@ -27,3 +27,14 @@ example ticket tracker at <http://localhost:8080>.
 ## License
 
 AGPL-3.0, like rela. See `LICENSE`.
+
+## Dashboard flyouts
+
+With a compatible rela server, add `open: flyout` to a named dashboard
+in the sidebar. Select a linked row to open its details alongside the
+dashboard. Use the Piles tab to view or create personal lists. A modified
+click still opens the full dashboard.
+
+Under a space’s `builtins`, set `piles`, `nav_filter` or `theme` to
+`{hidden: true}` to remove those controls from the sidebar. Settings
+still offers theme selection when dark mode is enabled.

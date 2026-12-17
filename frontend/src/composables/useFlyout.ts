@@ -13,14 +13,13 @@ import type { Entity } from '@/types'
  * should not bring it back.
  */
 
-export interface FlyoutList {
+export type FlyoutList = {
   /** The sidebar row that opened it, for the row's pressed state. */
   navId: string
   title: string
-  listId: string
   /** The list's own page, for the expand control. */
   href: string
-}
+} & ({ listId: string; dashboard?: never } | { dashboard: string; listId?: never })
 
 /** A pile slid out from its sidebar row (TKT-K3RJLH). */
 export interface FlyoutPile {

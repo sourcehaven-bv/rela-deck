@@ -5,6 +5,7 @@ import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 
+import { useFlyout, resetFlyout } from '@/composables/useFlyout'
 import DashboardView from './DashboardView.vue'
 import { usePageHeaderOutlet } from '@/composables/usePageHeader'
 import { useSchemaStore } from '@/stores/schema'
@@ -782,6 +783,24 @@ describe('DashboardView', () => {
       expect(cells[2].text()).toBe(formatAmount(3500, 'EUR'))
       expect(cells[3].text()).toBe(formatDate('2026-03-01'))
     }
+
+    it('opens a dashboard detail beside the panel only on a plain click', async () => {
+      resetFlyout()
+      seedDeals()
+      searchReturns([deal('D-1', { title: 'Big deal' })])
+      seedDashboard([card({ display: 'table', columns: tableColumns })])
+      const wrapper = mount(DashboardView, {
+        props: { embedded: true },
+        global: { stubs: { RouterLink: RouterLinkStub, 'router-link': RouterLinkStub } },
+      })
+      await flushPromises()
+      const link = wrapper.get('tbody a')
+      await link.trigger('click', { ctrlKey: true })
+      expect(useFlyout().entity.value).toBeNull()
+      await link.trigger('click')
+      expect(useFlyout().entity.value?.id).toBe('D-1')
+      resetFlyout()
+    })
 
     it('renders query table cells as list cells', async () => {
       seedDeals()

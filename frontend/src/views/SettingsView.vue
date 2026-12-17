@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RlThemeToggle from 'rela-components/components/layout/RlThemeToggle.vue'
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { usePageTitle } from '@/composables/useDocumentTitle'
 import { useI18n } from 'vue-i18n'
@@ -801,6 +802,12 @@ watch(
         </template>
       </div>
     </div>
+
+    <RlThemeToggle
+      v-if="!schemaStore.darkDisabled"
+      :model-value="uiStore.themeMode"
+      @update:model-value="uiStore.setThemeMode"
+    />
 
     <RlStatusRegion v-if="loading">Loading settings...</RlStatusRegion>
 

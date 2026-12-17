@@ -448,8 +448,8 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-md);
-  min-width: 260px;
-  max-width: min(420px, calc(100vw - 32px));
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 32px));
   padding: var(--space-sm);
 }
 
@@ -463,6 +463,14 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: var(--space-2xs);
+}
+
+.filter-item :deep(select),
+.filter-item :deep(input) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .filter-item label {
