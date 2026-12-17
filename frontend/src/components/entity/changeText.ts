@@ -93,11 +93,57 @@ export function subjectText(
  * other summary is left out; the operation already says what happened.
  */
 export function summaryText(c: ChangeRecord, schema: ChangeSchema): string {
+  if (c.fields?.length) return ''
   const props = c.summary?.startsWith('updated: ') ? c.summary.slice('updated: '.length) : ''
   if (!props || c.subject?.kind !== 'entity') return ''
   const def = schema.entityType(c.subject.type ?? '')
   const labels = props.split(',').map((p) => def?.properties?.[p]?.label || p)
   return t('audit.changes.changedFields', { fields: labels.join(', ') })
+}
+
+/** The longest value text a change shows before it is cut. */
+const maxValueText = 200
+
+/** One changed property in words: its label and, where sent, its values. */
+export interface FieldChangeText {
+  label: string
+  old?: string
+  new?: string
+}
+
+/**
+ * fieldChanges names the properties an update changed, with the old and new
+ * value where the server sent them (TKT-60J7BMC). Empty for a change
+ * without `fields`; the summary line then names the properties.
+ */
+export function fieldChanges(c: ChangeRecord, schema: ChangeSchema): FieldChangeText[] {
+  if (!c.fields?.length || c.subject?.kind !== 'entity') return []
+  const def = schema.entityType(c.subject.type ?? '')
+  return c.fields.map((f) => {
+    const prop = def?.properties?.[f.name]
+    const label = prop?.label || f.name
+    if (!f.values) return { label }
+    return {
+      label,
+      old: valueText(f.values.old, prop?.labels),
+      new: valueText(f.values.new, prop?.labels),
+    }
+  })
+}
+
+/**
+ * valueText renders one stored value as plain text: an enum value by its
+ * label, a list joined, an unset value as a dash, and anything longer than
+ * maxValueText cut with an ellipsis.
+ */
+export function valueText(v: unknown, labels?: Record<string, string>): string {
+  let text: string
+  if (v === null || v === undefined || v === '') text = t('audit.changes.unset')
+  else if (Array.isArray(v)) text = v.map((x) => valueText(x, labels)).join(', ')
+  else if (typeof v === 'string') text = labels?.[v] ?? v
+  else if (typeof v === 'object') text = JSON.stringify(v)
+  else text = String(v)
+  return text.length > maxValueText ? text.slice(0, maxValueText) + '…' : text
 }
 
 /** What made the change, when not a person: an automation or a schedule. */

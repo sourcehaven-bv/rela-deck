@@ -33,6 +33,25 @@ export interface ChangeRecord {
   tool?: string
   summary?: string
   trigger?: string
+  /**
+   * A combined entry: how many updates it stands for, and the oldest one's
+   * seq and time. `seq` and `time` are then the newest one's (TKT-60J7BMC).
+   */
+  count?: number
+  first_seq?: number
+  first_time?: string
+  /**
+   * The properties an update changed, when the type's change log shows
+   * values. `values` is absent where the reader may not see them or the log
+   * did not keep them.
+   */
+  fields?: ChangedField[]
+}
+
+/** One property an update changed, with its old and new value as JSON. */
+export interface ChangedField {
+  name: string
+  values?: { old: unknown; new: unknown }
 }
 
 export interface ChangesPage {

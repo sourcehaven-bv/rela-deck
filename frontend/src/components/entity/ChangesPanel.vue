@@ -10,11 +10,13 @@ import { useSchemaStore } from '@/stores/schema'
 import { formatInstant } from '@/components/flows/flowView'
 import {
   actorText,
+  fieldChanges,
   opText,
   subjectText,
   summaryText,
   triggerText,
   type ChangeSchema,
+  type FieldChangeText,
 } from './changeText'
 
 // The audit records of the entity face on screen (TKT-X1ZFO04), newest
@@ -64,9 +66,29 @@ const rows = computed(() =>
     op: opText(c.op),
     subject: subjectText(c, selfId.value, titles.value, schema),
     fields: summaryText(c, schema),
+    ...splitFields(fieldChanges(c, schema)),
+    combined:
+      c.count && c.first_time
+        ? t('audit.changes.combined', { n: c.count, time: formatInstant(c.first_time) })
+        : '',
     trigger: triggerText(c),
   }))
 )
+
+/**
+ * splitFields parts an update's changed properties into those shown with
+ * their values, one line each, and those named only.
+ */
+function splitFields(list: FieldChangeText[]) {
+  const valued = list
+    .filter((f) => f.old !== undefined)
+    .map((f) => t('audit.changes.fieldChange', { field: f.label, old: f.old, new: f.new }))
+  const named = list.filter((f) => f.old === undefined).map((f) => f.label)
+  return {
+    valued,
+    named: named.length ? t('audit.changes.changedFields', { fields: named.join(', ') }) : '',
+  }
+}
 
 function reset() {
   changes.value = []
@@ -153,7 +175,12 @@ onBeforeUnmount(() => controller?.abort())
           <span class="change-op">{{ r.op }}</span>
           <span class="change-subject">{{ r.subject }}</span>
         </div>
+        <p v-if="r.combined" class="change-combined">{{ r.combined }}</p>
         <p v-if="r.fields" class="change-summary">{{ r.fields }}</p>
+        <ul v-if="r.valued.length" class="change-values" data-testid="change-values">
+          <li v-for="(line, i) in r.valued" :key="i">{{ line }}</li>
+        </ul>
+        <p v-if="r.named" class="change-summary">{{ r.named }}</p>
         <p v-if="r.trigger" class="change-trigger">{{ r.trigger }}</p>
       </li>
     </ol>
@@ -212,8 +239,20 @@ onBeforeUnmount(() => controller?.abort())
 }
 
 .change-summary,
+.change-combined,
 .change-trigger {
   margin: 2px 0 0;
+}
+
+.change-combined {
+  font-size: var(--font-size-sm);
+  color: var(--rl-color-text-muted);
+}
+
+.change-values {
+  margin: 2px 0 0;
+  padding-left: 16px;
+  overflow-wrap: anywhere;
 }
 
 .panel-note,
