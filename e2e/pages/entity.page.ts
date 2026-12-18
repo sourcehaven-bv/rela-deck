@@ -228,9 +228,51 @@ export class EntityPage extends BasePage {
     await expect(this.sectionByHeading(heading).getByText(text)).toBeVisible();
   }
 
-  /** A property's row in a section, marked by SectionEditForm. */
+  /** Assert a section shows a row for this property. */
+  async expectSectionProperty(heading: string, property: string) {
+    await expect(this.sectionFieldRow(heading, property)).toBeVisible();
+  }
+
+  /** Assert a section shows no row for this property. Waits for the section
+   *  heading first, so an unloaded page cannot pass. */
+  async expectSectionLacksProperty(heading: string, property: string) {
+    await expect(this.sectionHeading(heading)).toBeVisible();
+    await expect(this.sectionFieldRow(heading, property)).toHaveCount(0);
+  }
+
+  /** The "show / hide empty fields" button under a section. */
+  private emptyFieldsToggle(heading: string) {
+    return this.sectionByHeading(heading).getByTestId('empty-fields-toggle');
+  }
+
+  async expectEmptyFieldsToggle(heading: string, label: string) {
+    await expect(this.emptyFieldsToggle(heading)).toHaveText(label);
+  }
+
+  async clickEmptyFieldsToggle(heading: string) {
+    await this.emptyFieldsToggle(heading).click();
+  }
+
+  /** A property's row in a section: a SectionEditForm row or a
+   *  PropertyDisplay item, both marked with `data-property`. */
   private sectionFieldRow(heading: string, property: string) {
-    return this.sectionByHeading(heading).locator(`.property-row[data-property="${property}"]`);
+    return this.sectionByHeading(heading).locator(`[data-property="${property}"]`);
+  }
+
+  /** Clear a text field in place and wait for the save. */
+  async clearSectionTextField(heading: string, property: string) {
+    const row = this.sectionFieldRow(heading, property);
+    const patched = this.page.waitForResponse(
+      (r) => r.request().method() === 'PATCH' && r.status() < 400,
+      { timeout: 5000 },
+    );
+    await row.locator('.rl-inline-edit__trigger').click();
+    const input = row.locator('.inline-property-control input');
+    await expect(input).toBeFocused();
+    await input.fill('');
+    await input.press('Enter');
+    await expect(input).toBeHidden();
+    await patched;
   }
 
   /** The edit control for a property. Its id (`inline-<entity id>-<property>`)

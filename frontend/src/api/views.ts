@@ -206,9 +206,10 @@ export interface ViewSection {
   create?: ViewSectionCreate
   // Entry properties shown under a table section (TKT-4Q2EIVZ).
   totals?: SectionTotal[]
-  // Row parts to leave off (`hide_type`, `hide_id`). A row with no title
-  // keeps its ID. Presentation only.
-  hide?: Array<'type' | 'id'>
+  // What to leave off: row parts (`hide_type`, `hide_id`; a row with no
+  // title keeps its ID) and, on an entry properties section, the fields
+  // without a value (`hide_empty_fields`). Presentation only.
+  hide?: Array<'type' | 'id' | 'empty_fields'>
 }
 
 /**

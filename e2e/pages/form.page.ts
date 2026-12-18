@@ -350,6 +350,10 @@ export class FormPage extends BasePage {
     ).toBeVisible();
   }
 
+  async expectFieldVisible(name: string) {
+    await expect(this.page.locator(`#field-${name}`)).toBeVisible();
+  }
+
   async expectFieldValue(name: string, value: string) {
     const field = this.page.locator(`#field-${name}`);
     await expect(field).toHaveValue(value);

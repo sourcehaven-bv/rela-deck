@@ -441,6 +441,11 @@
     "created": "{id} aangemaakt",
     "createdNotShown": "{id} aangemaakt.",
     "unknownError": "onbekende fout",
+    "emptyFields": {
+      "show": "Toon {n} leeg veld | Toon {n} lege velden",
+      "hide": "Verberg lege velden",
+      "none": "Geen waarden"
+    },
     "suggestion": {
       "flushFailed": "Kon de openstaande wijzigingen niet opslaan; de suggestie is niet toegepast",
       "appliedWithWarnings": "Suggestie toegepast met {n} waarschuwing: {codes} | Suggestie toegepast met {n} waarschuwingen: {codes}",

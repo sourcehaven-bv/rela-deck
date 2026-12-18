@@ -146,6 +146,9 @@ import { sectionRowLabel, useSectionReorder } from '@/composables/useSectionReor
 import { useQueryCache } from '@pinia/colada'
 import { useNextAction } from '@/composables/useNextAction'
 import { entityKeys } from '@/queries/entities'
+import EmptyFieldsToggle from '@/components/entity/EmptyFieldsToggle.vue'
+import { useEmptyFieldHiding } from '@/composables/useEmptyFieldHiding'
+import { sectionHidesEmptyFields } from '@/utils/emptyFields'
 
 const {
   entityType,
@@ -535,6 +538,23 @@ const commentsByProperty = computed(() => {
 function commentsForProperty(name: string): Comment[] {
   return commentsByProperty.value.get(name) ?? []
 }
+
+const {
+  showEmptyFields,
+  setShowEmptyFields,
+  emptyKeys,
+  hiddenKeys,
+  visibleFields,
+  allEmpty,
+  keep: keepField,
+} = useEmptyFieldHiding({
+  sections: () => viewData.value?.sections ?? [],
+  entry: () => entry.value,
+  servedRef: () => servedRef.value,
+  hasComments: (property) => commentsByProperty.value.has(property),
+  comments: () => commentsByProperty.value,
+  getPropertyDef,
+})
 
 // Comments go to the face on screen, not the bare id a world would re-resolve:
 // a remark on the draft is not a remark on the published version (FEAT-9CD2MX).
@@ -2185,6 +2205,12 @@ function memoBuildSectionEditFields(section: ViewSection, ent: Entity): SectionE
   return fields
 }
 
+function visibleEditFields(section: ViewSection, ent: Entity): SectionEditField[] {
+  const hidden = hiddenKeys(section)
+  const fields = memoBuildSectionEditFields(section, ent)
+  return hidden.size === 0 ? fields : fields.filter((f) => !hidden.has(f.property))
+}
+
 function sectionShouldRouteToInlineEdit(section: ViewSection, ent: Entity): boolean {
   // Writability is per field (`_fields`), computed by the server for the
   // face on screen; the inline form writes to that face's address.
@@ -3036,6 +3062,8 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
               :initial-versions="entry._versions"
               :attachments="entry._attachments"
               :fields="memoBuildSectionEditFields(section, entry)"
+              :hidden-properties="hiddenKeys(section)"
+              :on-field-edited="keepField"
               :on-property-applied="handlePropertyApplied"
               :run-write="runSessionWrite"
               :on-error="handleSectionEditError"
@@ -3051,14 +3079,14 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
                   :entity-id="entityRef(entry)"
                   :anchor="{ kind: 'property', ref: property }"
                   :comments="commentsForProperty(property)"
-                  :flip="shouldFlipPopover(memoBuildSectionEditFields(section, entry), index)"
+                  :flip="shouldFlipPopover(visibleEditFields(section, entry), index)"
                   @changed="onCommentsChanged"
                 />
               </template>
             </SectionEditForm>
             <PropertyDisplay
               v-else-if="section.display === 'properties'"
-              :properties="mapFieldsToProperties(section.fields)"
+              :properties="mapFieldsToProperties(visibleFields(section))"
               :entity-type="entry.type"
             >
               <!-- Comment affordance per field (TKT-FIO205). Filled only here:
@@ -3070,7 +3098,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
                   :entity-id="entityRef(entry)"
                   :anchor="{ kind: 'property', ref: property.name }"
                   :comments="commentsForProperty(property.name)"
-                  :flip="shouldFlipPopover(section.fields, index)"
+                  :flip="shouldFlipPopover(visibleFields(section), index)"
                   @changed="onCommentsChanged"
                 />
               </template>
@@ -3617,6 +3645,14 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
             <p v-if="section.incomplete" class="section-incomplete">
               {{ t('entity.sectionIncomplete') }}
             </p>
+
+            <EmptyFieldsToggle
+              v-if="section.display === 'properties' && sectionHidesEmptyFields(section)"
+              :count="emptyKeys(section).size"
+              :showing="showEmptyFields"
+              :all-empty="allEmpty(section)"
+              @toggle="setShowEmptyFields"
+            />
           </section>
         </template>
 

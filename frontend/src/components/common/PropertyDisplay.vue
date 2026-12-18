@@ -101,6 +101,7 @@ function isLong(prop: PropertyItem): boolean {
       v-for="row in rows"
       :key="row.prop.name"
       class="property-item"
+      :data-property="row.prop.name"
       :class="{ 'property-long': isLong(row.prop) }"
       :style="isLong(row.prop) ? undefined : fieldSpanStyle(row.prop.span)"
     >
