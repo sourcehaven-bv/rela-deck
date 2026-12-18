@@ -11,9 +11,8 @@
  *   and re-reads from the query when the change isn't our own write. The
  *   signature comparison is self-healing: even if a write fails or the user's
  *   change collides with a static filter, the next external nav resets it.
- * - Static filters (from `app.yaml` `filters:`) take precedence over URL
- *   filters; collisions log a warning and the URL filter is dropped (silent
- *   zero-result traps are worse than a console warning).
+ * - Static filters lock a property unless a declared control can send
+ *   a separate condition alongside the configured filter.
  *
  * `q` is treated separately from FilterState because it isn't a property
  * filter — it's a free-text query that hits the searcher. It rides the same
@@ -36,6 +35,7 @@ export interface UseUrlFilterSyncOptions {
    * silently override the list's intended scope.
    */
   staticFilterProperties: () => Set<string>
+  allowControl?: (property: string, operator?: string) => boolean
 }
 
 function readQParam(value: unknown): string {
@@ -61,16 +61,11 @@ export function useUrlFilterSync(opts: UseUrlFilterSyncOptions) {
     const fromUrl = parseFilterQueryParams(route.query)
     const blocked = opts.staticFilterProperties()
     for (const prop of Object.keys(fromUrl)) {
-      if (blocked.has(prop)) {
-        // The collision check locks the WHOLE property, not a specific
-        // operator — a static `filter[date][gte]` in app.yaml blocks
-        // any URL filter on `date`, including `[lte]`. If you need range
-        // filters combined with static scope, define both bounds in
-        // app.yaml rather than via URL.
+      if (blocked.has(prop) && !opts.allowControl?.(prop, fromUrl[prop]?.op)) {
         console.warn(
           `useUrlFilterSync: URL filter for "${prop}" ignored ` +
             `(property is locked by a static \`filters:\` entry in app.yaml; ` +
-            `static filters lock the whole property, not individual operators)`,
+            `the whole property is locked unless a control can add a separate condition)`,
         )
         delete fromUrl[prop]
       }

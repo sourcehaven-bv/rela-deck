@@ -40,8 +40,8 @@ TKT-263EZCV (go.work), run on a scratch project with `document` faces
 concept/vastgesteld. As `carol` (role limited to `signed_pdf` on vastgesteld)
 the entity page of DOC-001@vastgesteld shows the body with no edit affordance;
 clicking it opens no editor (no contenteditable element). As `alice` (no
-`fields:` block) the same page shows the body edit pencil. The edit form passes
-`readonly` to the editor from the same verdict.
+`fields:` block) the same page shows the body edit pencil. For a read-only body,
+the edit form renders sanitized markdown and mounts no editor.
 
 ## Quality
 

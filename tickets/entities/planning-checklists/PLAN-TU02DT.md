@@ -47,14 +47,12 @@ reads `_fields` verdicts; the title uses it the same way in `EntityDetail.vue`.
 
 **Technical Approach:** `CONTENT_FIELD` and `isBodyWritable(fields)` in
 `utils/affordances.ts`. `canEditBody` in `EntityDetail.vue` also requires
-`isBodyWritable`. `MilkdownEditor` gets a `readonly` prop folded into
-ProseMirror's `editable`, re-read on change. `DynamicForm` passes `readonly` on
-edit when the body is not writable. Alternative (hide the body editor) rejected:
-the reader should still see the text.
+`isBodyWritable`. Following RR-Z6CKN4, `DynamicForm` renders sanitized markdown
+when the body is read-only and mounts the editor only when editable. The reader
+can still see the text.
 
 **Files to modify:** frontend/src/utils/affordances.ts (+test),
-components/entity/EntityDetail.vue, components/forms/DynamicForm.vue,
-components/forms/milkdown/MilkdownEditor.vue.
+components/entity/EntityDetail.vue, components/forms/DynamicForm.vue.
 
 ## Security Considerations
 
