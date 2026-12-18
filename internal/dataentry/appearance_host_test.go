@@ -206,7 +206,7 @@ func (c customDir) Open(_ context.Context, name string) (fs.File, error) {
 		return nil, err
 	}
 	defer custom.Close()
-	info, err := custom.Lstat(name)
+	info, err := custom.Stat(name)
 	if err != nil {
 		return nil, err
 	}
