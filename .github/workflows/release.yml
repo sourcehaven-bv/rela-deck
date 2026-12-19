@@ -51,7 +51,12 @@ jobs:
 
       - name: Run tests
         # node_modules ships a Go package (flatted); go list ./... would test it.
-        run: go test -v -race -timeout 20m $(go list ./... | grep -v /node_modules/)
+        shell: bash
+        run: |
+          set -euo pipefail
+          packages=$(go list ./... | grep -v /node_modules/)
+          mapfile -t pkgs <<< "$packages"
+          go test -v -race -timeout 20m "${pkgs[@]}"
 
   security:
     name: Security
