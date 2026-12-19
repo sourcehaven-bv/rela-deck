@@ -69,7 +69,12 @@ jobs:
         env:
           GOFLAGS: ${{ github.event_name == 'push' && '-race' || '' }}
         # node_modules ships a Go package (flatted); go list ./... would test it.
-        run: go test -shuffle=on -timeout 20m -coverprofile=coverage.out -covermode=atomic $(go list ./... | grep -v /node_modules/)
+        shell: bash
+        run: |
+          set -euo pipefail
+          packages=$(go list ./... | grep -v /node_modules/)
+          mapfile -t pkgs <<< "$packages"
+          go test -shuffle=on -timeout 20m -coverprofile=coverage.out -covermode=atomic "${pkgs[@]}"
 
       - name: Check coverage thresholds
         uses: vladopajic/go-test-coverage@v2.23.1
@@ -89,11 +94,14 @@ jobs:
       # cmd/rela-desktop needs the Wails system libraries; the Lint job,
       # which installs them, covers it.
       - name: Vet every backend
+        shell: bash
         run: |
-          pkgs=$(go list ./... | grep -v -e /node_modules/ -e /cmd/rela-desktop)
-          go vet -tags postgres $pkgs
-          go vet -tags sqlite $pkgs
-          go vet -tags memorybackend $pkgs
+          set -euo pipefail
+          packages=$(go list ./... | grep -v -e /node_modules/ -e /cmd/rela-desktop)
+          mapfile -t pkgs <<< "$packages"
+          go vet -tags postgres "${pkgs[@]}"
+          go vet -tags sqlite "${pkgs[@]}"
+          go vet -tags memorybackend "${pkgs[@]}"
       - name: rela-deck-postgres keeps its name
         # Deployments pull this binary by name.
         run: CGO_ENABLED=0 go build -tags postgres -o bin/rela-deck-postgres ./cmd/rela-deck
