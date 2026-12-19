@@ -1,7 +1,8 @@
 name: Dependabot Auto-Merge
 
-# Approves and enables auto-merge on every Dependabot PR, so it merges once
-# CI is green without a human review. The GitHub App's approval satisfies the
+# Scan each Dependabot update even when the approval App is unavailable.
+# Without its credentials, leave approval to a reviewer. With them,
+# the GitHub App's approval satisfies the
 # ruleset's one required approval. The controls are the cooldown and SHA
 # pinning in dependabot.yml, CI and the vulnerability scan below; the human
 # gate is the production rollout, not this merge.
@@ -47,7 +48,18 @@ jobs:
           fail-on-severity: low
           fail-on-scopes: runtime, development, unknown
 
+      - name: Check whether approval credentials are configured
+        id: approval
+        env:
+          CONFIGURED: ${{ secrets.APP_ID != '' && secrets.APP_PRIVATE_KEY != '' }}
+        run: |
+          echo "configured=$CONFIGURED" >> "$GITHUB_OUTPUT"
+          if [[ "$CONFIGURED" != true ]]; then
+            echo "::warning::Dependabot App credentials are missing. Human review is required."
+          fi
+
       - name: Generate app token
+        if: steps.approval.outputs.configured == 'true'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token
         with:
