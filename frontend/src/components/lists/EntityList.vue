@@ -26,7 +26,7 @@ import { isToggleColumn } from '@/utils/toggleCell'
 import ListToggleCell from './ListToggleCell.vue'
 import { useLiveSubscription } from '@/composables/useLiveSubscription'
 import { beginOptimisticRemove } from '@/queries/optimisticList'
-import { filterStateToApiParams } from '@/utils/filters'
+import { filterStateToApiParams, toApiOperator } from '@/utils/filters'
 import { defaultSortParam, groupedSort, listBaseParams, sortParam } from '@/utils/listParams'
 import { editFormRoute, entityDetailHref } from '@/utils/entityRoute'
 import { entityRef } from '@/utils/entityRef'
@@ -411,8 +411,18 @@ function staticFilterProperties(): Set<string> {
   return set
 }
 
-// User-selected filters and free-text search synced bidirectionally with the URL.
-const { filters, q: searchQuery, writeToQuery } = useUrlFilterSync({ staticFilterProperties })
+// Equality controls use the bare key. Static filters always use an operator
+// suffix, so both conditions reach the API even on the same property.
+function allowControl(property: string, operator?: string): boolean {
+  const list = schemaStore.getList(props.listId)
+  if (!list?.filter_controls?.some((control) => control.property === property)) return false
+  if (!operator || operator === '=') return true
+  return !list.filters?.some(
+    (filter) => filter.property === property && toApiOperator(filter.operator) === toApiOperator(operator),
+  )
+}
+
+const { filters, q: searchQuery, writeToQuery } = useUrlFilterSync({ staticFilterProperties, allowControl })
 
 // The selected world (`?world=`). A list is one of only two surfaces the API
 // can serve under a non-default world — see worldCapablePath in

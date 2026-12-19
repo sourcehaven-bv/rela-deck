@@ -150,6 +150,22 @@ describe('useUrlFilterSync', () => {
       expect(filters.value).toEqual({ priority: { value: 'high' } })
     })
 
+    it('restores a declared control after back and forward navigation', async () => {
+      const { filters } = setup({
+        staticFilterProperties: () => new Set(['status']),
+        allowControl: (property) => property === 'status',
+      })
+      mockRoute.query = { 'filter[status]': 'open' }
+      await nextTick()
+      expect(filters.value).toEqual({ status: { value: 'open' } })
+      mockRoute.query = {}
+      await nextTick()
+      expect(filters.value).toEqual({})
+      mockRoute.query = { 'filter[status]': 'open' }
+      await nextTick()
+      expect(filters.value).toEqual({ status: { value: 'open' } })
+    })
+
     it('respects static filter collisions on external nav too', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const { filters } = setup({

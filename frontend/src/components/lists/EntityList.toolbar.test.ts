@@ -32,7 +32,7 @@ vi.mock('vue-router', () => ({
 const listId = 'taken'
 const entityType = 'taak'
 
-function seedSchema(opts: { filterControls?: boolean; unsortable?: boolean } = {}) {
+function seedSchema(opts: { filterControls?: boolean; pinned?: boolean; unsortable?: boolean } = {}) {
   const schemaStore = useSchemaStore()
   schemaStore.lists.set(listId, {
     id: listId,
@@ -43,6 +43,7 @@ function seedSchema(opts: { filterControls?: boolean; unsortable?: boolean } = {
       { property: 'status', label: 'Status' },
       { property: 'notes', label: 'Notes', sortable: false },
     ],
+    ...(opts.pinned ? { filters: [{ property: 'status', operator: '!=', value: 'done' }] } : {}),
     ...(opts.filterControls ? { filter_controls: [{ property: 'status', label: 'Status' }] } : {}),
   } as never)
   schemaStore.entityTypes.set(entityType, {
@@ -152,6 +153,23 @@ describe('EntityList toolbar', () => {
       { property: 'status', direction: 'asc' },
     ])
     expect(wrapper.find('[data-testid="sort-menu-button"]').text()).toContain('+1')
+    wrapper.unmount()
+  })
+
+  it('restores a control alongside a static condition on the same property', async () => {
+    seedSchema({ filterControls: true, pinned: true })
+    mockRoute.query = { 'filter[status]': 'todo' }
+    const wrapper = await mountList()
+    expect(lastParams()).toMatchObject({ 'filter[status][ne]': 'done', 'filter[status]': 'todo' })
+    expect(wrapper.findComponent(FilterBar).props('filters')).toMatchObject({ status: { value: 'todo' } })
+    wrapper.unmount()
+  })
+
+  it('keeps the configured value when the URL would overwrite its operator', async () => {
+    seedSchema({ filterControls: true, pinned: true })
+    mockRoute.query = { 'filter[status][ne]': 'todo' }
+    const wrapper = await mountList()
+    expect(lastParams()['filter[status][ne]']).toBe('done')
     wrapper.unmount()
   })
 

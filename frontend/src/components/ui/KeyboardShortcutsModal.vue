@@ -55,7 +55,6 @@ const shortcuts = computed(() => [
     group: t('shortcuts.group.navigation'),
     items: [
       { keys: 'G then D', description: t('shortcuts.goDashboard') },
-      { keys: 'G then G', description: t('shortcuts.goGraph') },
       { keys: 'G then S', description: t('shortcuts.goSearch') },
       { keys: 'G then A', description: t('shortcuts.goAnalyze') },
     ],
