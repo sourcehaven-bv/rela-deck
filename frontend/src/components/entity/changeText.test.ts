@@ -60,6 +60,7 @@ describe('changeText', () => {
     [{ user: 'system:scheduler' }, 'System'],
     [{ user: 'integration:crm' }, 'Integration crm'],
     [{ user: 'webhook:membership.created' }, 'Identity provider (membership.created)'],
+    [{ user: 'system:webhook:idp:membership.created' }, 'Identity provider (membership.created)'],
     [{ user: 'system:webhook:hub' }, 'Webhook hub'],
     [{ user: 'unknown', tool: 'mcp' }, 'System'],
     [{ tool: 'cli' }, 'System'],
