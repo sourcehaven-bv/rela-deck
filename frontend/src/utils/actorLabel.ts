@@ -12,7 +12,7 @@ export function actorLabel(
 ): string {
   const user = principal ?? ''
   if (titles[user]) return titles[user]
-  const idpEvent = cut(user, 'webhook:')
+  const idpEvent = cut(user, 'system:webhook:idp:') || cut(user, 'webhook:')
   if (idpEvent) return t('audit.changes.actor.idp', { event: idpEvent })
   const hook = cut(user, 'system:webhook:')
   if (hook) return t('audit.changes.actor.webhook', { name: hook })
