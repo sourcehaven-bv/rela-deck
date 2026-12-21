@@ -9,7 +9,7 @@ require (
 	github.com/chromedp/cdproto v0.162.1
 	github.com/chromedp/chromedp v0.24.6
 	github.com/stretchr/testify v1.12.1
-	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261205
+	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261216
 	github.com/zalando/go-keyring v0.2.9
 	golang.org/x/sys v0.51.0
 	gopkg.in/yaml.v3 v3.0.1
