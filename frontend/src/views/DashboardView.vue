@@ -568,6 +568,7 @@ watch([() => props.name, () => props.anchor, worldParam], () => void loadData())
 
           <DashboardChecklist
             v-else-if="view.checklist && view.rows.length > 0"
+            :key="`${view.checklist.list}|${worldParam ?? ''}`"
             :config="view.checklist"
             :card="view.card"
             :rows="view.rows.map((row) => row.entity)"

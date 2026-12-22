@@ -123,6 +123,16 @@ export class DashboardPage extends BasePage {
     return this.page.getByRole('checkbox', { name: `${doneLabel}: ${title}`, exact: true });
   }
 
+  /** The note that the permissions of the rows could not be read. */
+  get checklistNote(): Locator {
+    return this.page.locator('.checklist-note');
+  }
+
+  /** The list read that decides which boxes are enabled. */
+  async waitForChecklistPermissions() {
+    await this.page.waitForResponse((r) => r.url().includes('field_verdicts='));
+  }
+
   /** Clicks the visible box and waits for its PATCH. */
   async tickChecklistRow(title: string): Promise<number> {
     return this.patchAfter(() => this.checklistRow(title).locator('.rl-checkbox').click());
