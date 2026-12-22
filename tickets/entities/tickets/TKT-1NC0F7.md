@@ -6,7 +6,8 @@ kind: enhancement
 priority: medium
 effort: m
 started: "2026-12-22"
-status: review
+completed: "2026-12-22"
+status: done
 ---
 
 ## Description
@@ -29,8 +30,9 @@ the other.
 4. A field at `max_incoming: 1` is replaced in one PATCH with `remove` and
 `add`, and only when both are allowed. At another maximum the field offers no
 add.
-5. A refused write restores the old value and shows the error. A second pick
-during a save sends nothing.
+5. A refused write shows the error and restores the old value, or shows the
+reloaded value if one arrived during the save. A second pick during a save sends
+nothing.
 6. The field can be changed with the keyboard, and the button has a name.
 7. Under `hide_empty_fields` an empty field stays when the reader can fill it:
 `render: input`, `creatable` and a known inverse id. It then does not count as

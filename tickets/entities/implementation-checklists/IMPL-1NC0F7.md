@@ -37,7 +37,8 @@ server in a browser; nobody looked at the page by hand)
 - Empty fields and direction: `emptyFields.test.ts`, `formFields.test.ts`.
 - What the page passes to the field, comment buttons and the reload after a full
 relation: `SectionEditForm.test.ts` and `EntityDetail.relationField.test.ts`.
-- Texts for a full relation: `errors.test.ts`.
+- Texts for a full relation: `errors.test.ts`, `formErrorMessage.test.ts` and
+`DynamicForm.refusal.test.ts`.
 - A user with and one without the right, against rela with TKT-ROK3IMR:
 `view-incoming-relation-field.spec.ts`.
 

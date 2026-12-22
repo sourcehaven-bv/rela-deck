@@ -241,6 +241,7 @@
     "originNotAllowed": "This page was opened at an address this server does not accept. Open it at its usual address.",
     "originMissing": "The browser did not say which page sent this request, so the server refused it. Reload the page and try again.",
     "cardinalityExceeded": "The maximum number of links has been reached. Someone else may have changed this in the meantime.",
+    "cardinalityExceededFor": "{relation}: the maximum number of links has been reached. Someone else may have changed this in the meantime.",
     "unexpectedResponse": "The server sent a page instead of data. Your session may have ended. Reload the page."
   },
   "dashboard": {

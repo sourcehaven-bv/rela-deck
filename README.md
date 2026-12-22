@@ -81,7 +81,7 @@ unknown entity type is logged as an error, and its entry is ignored.
 
 A `properties` section can show the entities whose edges end at the entry,
 such as the owner of a task. This needs a rela that knows `direction` on a
-relation field.
+relation field. An older rela refuses `direction: incoming` at startup.
 
 ```yaml
 fields:

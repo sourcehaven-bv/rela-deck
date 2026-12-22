@@ -246,6 +246,26 @@ describe('SectionEditForm', () => {
     expect(onError).not.toHaveBeenCalled()
   })
 
+  it('is silent when a relation field becomes read-only', async () => {
+    makeStoreMock()
+    const field = (writable: boolean) =>
+      ({
+        property: 'relation:owns:incoming',
+        label: 'Owner',
+        kind: 'relation',
+        relation: 'owns',
+        targets: [],
+        incoming: { creatable: false, removable: writable },
+        render: 'input',
+        verdict: { writable },
+      }) as unknown as SectionEditField
+    const { wrapper, onError, onVerdictFlip } = mountForm({ fields: [field(true)] })
+    await wrapper.setProps({ fields: [field(false)] })
+    await nextTick()
+    expect(onVerdictFlip).not.toHaveBeenCalled()
+    expect(onError).not.toHaveBeenCalled()
+  })
+
   it('verdict flip false → true is silent', async () => {
     const initial = makeFields([{ verdict: { writable: false } }])
     makeStoreMock()

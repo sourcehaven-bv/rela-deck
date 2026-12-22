@@ -35,8 +35,9 @@ export interface EmptyFieldHidingOptions {
  * A field the page has shown with a value or comments, or that the user
  * edited, is kept until the served entity changes, so clearing it in place,
  * deleting its last comment or a reload does not pull it from under the
- * user. Fields shown only by the toggle are not kept. `emptyKeys` are the
- * fields hidden while the toggle is off; `hiddenKeys` those hidden now.
+ * user. Not kept are fields shown only by the toggle, and an empty relation
+ * shown only because the reader can fill it. `emptyKeys` are the fields hidden
+ * while the toggle is off; `hiddenKeys` those hidden now.
  */
 export function useEmptyFieldHiding(opts: EmptyFieldHidingOptions) {
   const { showEmptyFields, setShowEmptyFields } = useShowEmptyFields()

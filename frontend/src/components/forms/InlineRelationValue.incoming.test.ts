@@ -357,6 +357,20 @@ describe('InlineRelationValue, incoming', () => {
     expect(document.activeElement).toBe(w.find('a').element)
   })
 
+  it('leaves focus that moved elsewhere during a save', async () => {
+    let refuse = () => {}
+    seed().mockReturnValue(new Promise((_, reject) => (refuse = () => reject(new Error('full')))))
+    const w = mountField([], { creatable: true, removable: false })
+    const other = document.body.appendChild(document.createElement('input'))
+    await pick(w, 'Anna')
+    other.focus()
+    refuse()
+    await flushPromises()
+    expect(trigger(w).exists()).toBe(true)
+    expect(document.activeElement).toBe(other)
+    other.remove()
+  })
+
   it('moves focus back to the button when that write is refused', async () => {
     let refuse = () => {}
     seed().mockReturnValue(new Promise((_, reject) => (refuse = () => reject(new Error('full')))))

@@ -150,6 +150,39 @@ describe('useEmptyFieldHiding', () => {
     expect(allEmpty(sec)).toBe(!stays)
   })
 
+  it('hides a fillable empty field once the right to fill it goes', async () => {
+    const sec = section()
+    const owner = {
+      relation: 'owns',
+      label: 'Owner',
+      direction: 'incoming',
+      render: 'input',
+    } as const
+    sec.fields = [{ ...owner, creatable: true }]
+    const { sections, visibleFields } = setup(sec, entity('T-1', {}))
+    expect(visibleFields(sec)).toHaveLength(1)
+    const reloaded = { ...sec, fields: [{ ...owner, creatable: false }] }
+    sections.value = [reloaded]
+    await nextTick()
+    expect(visibleFields(reloaded)).toEqual([])
+  })
+
+  it('keeps a relation field whose last target is removed', async () => {
+    const sec = section()
+    const owner = {
+      relation: 'owns',
+      label: 'Owner',
+      direction: 'incoming',
+      render: 'input',
+    } as const
+    sec.fields = [{ ...owner, removable: true, targets: [{ id: 'P-1', title: 'Anna' }] }]
+    const { sections, visibleFields } = setup(sec, entity('T-1', {}))
+    const reloaded = { ...sec, fields: [{ ...owner, targets: [] }] }
+    sections.value = [reloaded]
+    await nextTick()
+    expect(visibleFields(reloaded)).toHaveLength(1)
+  })
+
   it('keeps empty fields hidden where the toggle is not offered', () => {
     const sec = section()
     const { hiddenKeys, setShowEmptyFields, toggleOffered } = setup(

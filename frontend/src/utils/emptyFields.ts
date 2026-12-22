@@ -106,7 +106,10 @@ export function emptyFieldKeys(
   return out
 }
 
-/** The keys of a section's fields that have a value now. */
+/**
+ * The keys of a section's fields that have a value now. An empty relation the
+ * reader can fill is not one: it stays only as long as that right does.
+ */
 export function filledFieldKeys(
   fields: ViewSectionField[] | undefined,
   ctx: EmptyFieldContext
@@ -114,6 +117,7 @@ export function filledFieldKeys(
   const out: string[] = []
   for (const field of fields ?? []) {
     const key = fieldKey(field)
+    if (field.relation && !field.targets?.length) continue
     if (key && !isFieldEmpty(field, ctx)) out.push(key)
   }
   return out

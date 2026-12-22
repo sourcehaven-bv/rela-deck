@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { PiniaColada } from '@pinia/colada'
 import EntityDetail from './EntityDetail.vue'
 import SectionEditForm from '@/components/forms/SectionEditForm.vue'
+import { ApiError } from '@/api/errors'
 import { useSchemaStore } from '@/stores/schema'
 import type { Entity } from '@/types'
 import type { ViewResponse } from '@/api'
@@ -111,6 +112,41 @@ describe('EntityDetail relation fields', () => {
     w.getComponent(SectionEditForm).props('onError')('no', { status: 422, code })
     await flushPromises()
     expect(fetchViewMock).toHaveBeenCalledTimes(reads)
+    w.unmount()
+  })
+
+  it.each([
+    ['a full relation', { status: 422, code: 'cardinality_exceeded' }],
+    ['a refused property', { status: 403, property: 'note', channel: 'property' }],
+  ])('keeps the page when the reload after %s fails', async (_name, info) => {
+    const w = await mountDetail('input')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    fetchViewMock.mockRejectedValue(
+      new ApiError('unavailable', { kind: 'http', status: 503, original: null })
+    )
+    w.getComponent(SectionEditForm).props('onError')('no', info as never)
+    await flushPromises()
+    expect(fetchViewMock).toHaveBeenCalledTimes(2)
+    expect(w.find('#people').exists()).toBe(true)
+    expect(w.text()).not.toContain('unavailable')
+    w.unmount()
+  })
+
+  it('reloads after a refusal once the other write is done', async () => {
+    const w = await mountDetail('input')
+    const form = w.getComponent(SectionEditForm)
+    let finish = () => {}
+    const other = form.props('runWrite')!(() => new Promise<void>((resolve) => (finish = resolve)))
+    const reloaded = view('input')
+    reloaded.sections[0].fields![0].targets = [{ id: 'P-2', title: 'Bram' }]
+    fetchViewMock.mockResolvedValue(reloaded)
+    form.props('onError')('no', { status: 422, code: 'cardinality_exceeded' })
+    await flushPromises()
+    expect(w.get('#people').text()).not.toContain('Bram')
+    finish()
+    await other
+    await flushPromises()
+    expect(w.get('#people').text()).toContain('Bram')
     w.unmount()
   })
 })

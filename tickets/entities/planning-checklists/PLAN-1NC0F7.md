@@ -40,8 +40,8 @@ into what the menu offers. The links stay visible beside the menu button.
 **Alternatives rejected:** `RelationPicker` in the section (it saves with a
 form); a second component (it would copy the candidates, the menu and the save).
 
-**Dependencies:** rela with TKT-ROK3IMR. Without it the configuration is
-refused; the page itself works with an older rela.
+**Dependencies:** rela with TKT-ROK3IMR. An older rela refuses
+`direction: incoming` at startup. Configurations without it are unaffected.
 
 ## Security Considerations
 

@@ -2271,8 +2271,10 @@ function sectionRendersOwnHeading(section: ViewSection): boolean {
   )
 }
 
-// One-shot dedupe for the 401/403 → loadView path. Cleared on each
-// loadView call to allow the next 4xx to refetch again.
+// One reload at a time after a refusal that shows the page is out of date: a
+// 401, a 403 or a relation that is full (`cardinality_exceeded`). Cleared when
+// that reload ends, so the next refusal reloads again. It is a background
+// reload: a failure keeps the page, and it waits for writes on their way.
 let pendingRefetch = false
 
 function handlePropertyApplied(
@@ -2292,7 +2294,7 @@ function handleSectionEditError(msg: string, info?: AutoSaveErrorInfo) {
     info?.status === 401 || info?.status === 403 || info?.code === 'cardinality_exceeded'
   if (stale && !pendingRefetch) {
     pendingRefetch = true
-    void loadView().finally(() => {
+    void loadView({ background: true }).finally(() => {
       pendingRefetch = false
     })
   }
