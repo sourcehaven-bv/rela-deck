@@ -10,12 +10,17 @@ export function sectionHidesEmptyFields(section: Pick<ViewSection, 'hide'>): boo
   return section.hide?.includes(HIDE_EMPTY_FIELDS) ?? false
 }
 
+/** The key of a relation field. The two directions of a relation are two fields. */
+export function relationFieldKey(relation: string, direction?: 'incoming' | 'outgoing'): string {
+  return direction === 'incoming' ? `relation:${relation}:incoming` : `relation:${relation}`
+}
+
 /**
- * The key a field is shown and hidden by: `relation:<name>` for a relation
+ * The key a field is shown and hidden by: `relationFieldKey` for a relation
  * field, else the property name. The same key SectionEditForm rows carry.
  */
 export function fieldKey(field: ViewSectionField): string | undefined {
-  if (field.relation) return `relation:${field.relation}`
+  if (field.relation) return relationFieldKey(field.relation, field.direction)
   return field.property
 }
 

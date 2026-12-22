@@ -149,7 +149,7 @@ import { useNextAction } from '@/composables/useNextAction'
 import { entityKeys } from '@/queries/entities'
 import EmptyFieldsToggle from '@/components/entity/EmptyFieldsToggle.vue'
 import { useEmptyFieldHiding } from '@/composables/useEmptyFieldHiding'
-import { sectionHidesEmptyFields } from '@/utils/emptyFields'
+import { relationFieldKey, sectionHidesEmptyFields } from '@/utils/emptyFields'
 import { formShowsFields } from '@/utils/formFields'
 
 const {
@@ -2154,7 +2154,7 @@ function mapFieldsToProperties(fields: ViewSectionField[] | undefined): Property
     // property name when available and fall back to a slugged label so
     // older shapes still render.
     const name = field.relation
-      ? `relation:${field.relation}`
+      ? relationFieldKey(field.relation, field.direction)
       : (field.property ?? field.label.toLowerCase().replace(/\s+/g, '_'))
     const def = entryType && field.property ? getPropertyDef(entryType, field.property) : undefined
     return {
@@ -2169,7 +2169,13 @@ function mapFieldsToProperties(fields: ViewSectionField[] | undefined): Property
       attachments: field.property ? entry.value?._attachments?.[field.property] : undefined,
       max: def?.max,
       relation: field.relation
-        ? { name: field.relation, targets: field.targets ?? [], styleFrom: field.styleFrom }
+        ? {
+            name: field.relation,
+            targets: field.targets ?? [],
+            styleFrom: field.styleFrom,
+            incoming:
+              field.direction === 'incoming' ? { creatable: false, removable: false } : undefined,
+          }
         : undefined,
     }
   })
@@ -3125,6 +3131,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
                  a comment control would be noise. -->
               <template v-if="commentsEnabled" #label-affordance="{ property, index }">
                 <CommentIndicator
+                  v-if="!property.relation"
                   :entity-type="entityType"
                   :entity-id="entityRef(entry)"
                   :anchor="{ kind: 'property', ref: property.name }"

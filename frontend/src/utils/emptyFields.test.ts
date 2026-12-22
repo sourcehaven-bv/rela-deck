@@ -108,6 +108,11 @@ describe('emptyFieldKeys and filledFieldKeys', () => {
 
   it('leaves out the kept fields', () => {
     expect([...emptyFieldKeys(fields, c, new Set(['note']))]).toEqual(['relation:owner'])
+    const incoming: ViewSectionField = { ...owner, direction: 'incoming' }
+    const filled: ViewSectionField = { ...owner, targets: [{ id: 'P-1', title: 'A' }] }
+    expect([...emptyFieldKeys([filled, incoming], c, new Set())]).toEqual([
+      'relation:owner:incoming',
+    ])
   })
 })
 

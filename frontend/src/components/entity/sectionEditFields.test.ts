@@ -102,6 +102,29 @@ describe('buildSectionEditFields', () => {
     expect(sectionShouldRouteToInlineEdit(fields, entry, schemaResolver)).toBe(false)
   })
 
+  it.each([
+    [{ creatable: true, removable: true }, true],
+    [{ creatable: true, removable: false }, true],
+    [{ creatable: false, removable: true }, true],
+    [{ creatable: false, removable: false }, false],
+    [{}, false],
+  ])(
+    'takes the rights of an incoming field from the field: %o (TKT-1NC0F7)',
+    (rights, writable) => {
+      const fields: ViewSectionField[] = [
+        { relation: 'assigned', label: 'Owner', render: 'input', direction: 'incoming', ...rights },
+      ]
+      const entry = makeEntity({ _relations: { assigned: { creatable: !writable } } })
+      const [field] = buildSectionEditFields(fields, entry, schemaResolver)
+      expect(field).toMatchObject({
+        property: 'relation:assigned:incoming',
+        verdict: { writable },
+        incoming: { creatable: false, removable: false, ...rights },
+      })
+      expect(sectionShouldRouteToInlineEdit(fields, entry, schemaResolver)).toBe(writable)
+    }
+  )
+
   it('attaches per-field verdict from entry._fields', () => {
     const entry = makeEntity({ _fields: { status: { writable: false } } })
     const out = buildSectionEditFields(makeFields(), entry, schemaResolver)

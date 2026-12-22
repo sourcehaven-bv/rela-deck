@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { Component } from 'vue'
 import InaccessibleField from './InaccessibleField.vue'
+import type { IncomingRights } from '@/utils/incomingRelation'
 import InlineRelationValue, { type RelationTarget } from '@/components/forms/InlineRelationValue.vue'
 import { defaultRegistry } from '@/widgets/registry'
 import { fieldSpanStyle } from '@/utils/fieldSpan'
@@ -34,7 +35,12 @@ export interface PropertyItem {
   attachments?: AttachmentInfo[]
   max?: number
   // A relation field (TKT-CADCFX): rendered by InlineRelationValue, read-only.
-  relation?: { name: string; targets: RelationTarget[]; styleFrom?: string }
+  relation?: {
+    name: string
+    targets: RelationTarget[]
+    styleFrom?: string
+    incoming?: IncomingRights
+  }
 }
 
 const props = defineProps<{
@@ -126,6 +132,7 @@ function isLong(prop: PropertyItem): boolean {
           :label="row.prop.label"
           :targets="row.prop.relation.targets"
           :style-from="row.prop.relation.styleFrom"
+          :incoming="row.prop.relation.incoming"
           :writable="false"
         />
         <component

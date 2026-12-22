@@ -837,6 +837,8 @@
       "dragToReorder": "Drag to reorder",
       "history": "Relation history",
       "remove": "Remove relation",
+      "changeField": "Change {label}: {value}",
+      "removeNamed": "Remove {title}",
       "empty": "No {relation} relations yet.",
       "searching": "Searching",
       "createdNotice": "Created {id} — link it below.",

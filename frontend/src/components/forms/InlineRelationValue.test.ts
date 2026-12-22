@@ -125,7 +125,7 @@ describe('InlineRelationValue', () => {
     const wrapper = await mountField([{ id: 'ST-1', title: 'Backlog' }])
     await openAndPick(wrapper, 'Gereed')
     expect(wrapper.find('.inline-relation-trigger').text()).toBe('Backlog')
-    expect(wrapper.emitted('error')?.[0]).toEqual(['denied'])
+    expect(wrapper.emitted('error')?.[0]).toEqual(['denied', undefined])
   })
 
   it('shows each target as a badge coloured by style_from', async () => {

@@ -6,18 +6,27 @@
  * Shows the targets' titles. When writable, a menu lists the candidates: on a
  * single-valued relation (`max_outgoing: 1`) picking one re-points the edge in
  * one PATCH; on a multi-valued one each pick adds or removes that edge.
+ *
+ * With `incoming` the targets are the sources of edges that end at the entity,
+ * such as the owner of a task (TKT-1NC0F7). They stay links, and a button beside
+ * them opens the menu. A PATCH names such edges by the relation's inverse id.
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import RlIconButton from 'rela-components/components/common/RlIconButton.vue'
 import RlMenu from 'rela-components/components/overlay/RlMenu.vue'
 import RlMenuItem from 'rela-components/components/overlay/RlMenuItem.vue'
 import RlMenuSeparator from 'rela-components/components/overlay/RlMenuSeparator.vue'
 import Badge from '@/components/ui/Badge.vue'
 import { listAllEntities } from '@/api'
+import { ApiError, getErrorMessage } from '@/api/errors'
+import { workspaceReadOnly } from '@/api/workspaceReadOnly'
 import { useEntitiesStore, useSchemaStore } from '@/stores'
 import { useWorld } from '@/composables/useWorld'
 import { entityDisplayTitle } from '@/utils/entityDisplay'
-import type { Entity, ModernRelationsField } from '@/types'
+import { entityTypeForId } from '@/utils/entityIdType'
+import { incomingOffer, type IncomingRights } from '@/utils/incomingRelation'
+import type { Entity, EntityType, ModernRelationsField } from '@/types'
 
 export interface RelationTarget {
   id: string
@@ -35,6 +44,10 @@ const props = defineProps<{
   writable: boolean
   /** Enum property of the target whose styles colour each target. */
   styleFrom?: string
+  /** Set for an incoming field: what the server lets the reader do. */
+  incoming?: IncomingRights
+  /** Runs the save, so the host can order its reads against it. */
+  runWrite?: <T>(send: () => Promise<T>) => Promise<T>
 }>()
 
 const { t } = useI18n()
@@ -42,7 +55,7 @@ const { t } = useI18n()
 const emit = defineEmits<{
   /** The edge set changed on the server; the host reloads. */
   changed: []
-  error: [message: string]
+  error: [message: string, status?: number]
 }>()
 
 const schemaStore = useSchemaStore()
@@ -51,10 +64,16 @@ const { worldParam } = useWorld()
 
 const relationDef = computed(() => schemaStore.getRelationType(props.relation))
 const single = computed(() => relationDef.value?.max_outgoing === 1)
+/** The types at the other end of the relation. */
+const targetTypes = computed(
+  () => (props.incoming ? relationDef.value?.from : relationDef.value?.to) ?? []
+)
 /** The target type when the relation has exactly one; links need it. */
 const targetType = computed(() =>
-  relationDef.value?.to?.length === 1 ? relationDef.value.to[0] : undefined
+  targetTypes.value.length === 1 ? targetTypes.value[0] : undefined
 )
+/** The name a PATCH uses for the relation. Undefined when it has none. */
+const writeName = computed(() => (props.incoming ? relationDef.value?.inverse?.id : props.relation))
 
 // Shown at once after a pick, before the host's reload lands.
 const pending = ref<RelationTarget[] | null>(null)
@@ -68,6 +87,22 @@ watch(
   }
 )
 
+const offer = computed(() =>
+  incomingOffer(
+    props.incoming ?? { creatable: false, removable: false },
+    relationDef.value?.max_incoming,
+    shown.value.length
+  )
+)
+const picks = computed(() => offer.value.add || offer.value.replace)
+const incomingEditable = computed(
+  () =>
+    props.writable &&
+    !!writeName.value &&
+    !workspaceReadOnly.value &&
+    (picks.value || offer.value.remove)
+)
+
 const candidates = ref<Entity[] | null>(null)
 const loading = ref(false)
 const saving = ref(false)
@@ -76,17 +111,21 @@ async function loadCandidates() {
   if (candidates.value || loading.value) return
   loading.value = true
   try {
-    const types = relationDef.value?.to ?? []
+    const types = targetTypes.value
     const params = worldParam.value ? { world: worldParam.value } : undefined
     const lists = await Promise.all(types.map((t) => listAllEntities(t, params)))
     candidates.value = lists
       .flatMap((l) => l.data)
       .sort((a, b) => entityDisplayTitle(a).localeCompare(entityDisplayTitle(b)))
   } catch (e) {
-    emit('error', e instanceof Error ? e.message : String(e))
+    reportError(e)
   } finally {
     loading.value = false
   }
+}
+
+function reportError(e: unknown) {
+  emit('error', getErrorMessage(e), e instanceof ApiError ? e.status : undefined)
 }
 
 function styleOf(c: Entity): string | undefined {
@@ -98,18 +137,29 @@ function typeOf(id: string): string {
   return candidates.value?.find((c) => c.id === id)?.type ?? targetType.value ?? ''
 }
 
+/** The type in a target's link, by its id when the relation has several types. */
+function linkTypeOf(id: string): string | undefined {
+  if (!props.incoming || targetType.value) return targetType.value
+  const types = targetTypes.value
+    .map((name) => [name, schemaStore.getEntityType(name)] as const)
+    .filter((entry): entry is [string, EntityType] => !!entry[1])
+  return entityTypeForId(id, types)
+}
+
 async function save(next: RelationTarget[], body: ModernRelationsField[string]) {
+  const name = writeName.value
+  if (saving.value || !name) return
   const before = pending.value
   pending.value = next
   saving.value = true
   try {
-    await entitiesStore.update(props.entityType, props.entityId, {
-      relations: { [props.relation]: body },
-    })
+    const send = () =>
+      entitiesStore.update(props.entityType, props.entityId, { relations: { [name]: body } })
+    await (props.runWrite ? props.runWrite(send) : send())
     emit('changed')
   } catch (e) {
     pending.value = before
-    emit('error', e instanceof Error ? e.message : String(e))
+    reportError(e)
   } finally {
     saving.value = false
   }
@@ -143,25 +193,72 @@ function clear() {
   void save([], { remove: shown.value.map((t) => ({ type: typeOf(t.id), id: t.id })) })
 }
 
-/** The trigger's accessible name: the field label and the current targets. */
-const triggerLabel = computed(
-  () =>
-    `${props.label}: ${shown.value.map((target) => target.title).join(', ') || t('form.relation.noneLower')}`
+/** Candidates that are not linked yet; the linked ones have a remove row. */
+const unlinked = computed(() => candidates.value?.filter((c) => !selected.value.has(c.id)) ?? [])
+
+/** Adds `c`, or puts it in the place of the current source in the same write. */
+function pickIncoming(c: Entity) {
+  const target = { id: c.id, title: entityDisplayTitle(c), style: styleOf(c) }
+  const add = [{ type: c.type, id: c.id }]
+  if (offer.value.replace) {
+    void save([target], { remove: shown.value.map(({ id }) => ({ id })), add })
+  } else {
+    void save([...shown.value, target], { add })
+  }
+}
+
+function removeIncoming(target: RelationTarget) {
+  void save(
+    shown.value.filter(({ id }) => id !== target.id),
+    { remove: [{ id: target.id }] }
+  )
+}
+
+/**
+ * Opens the incoming menu once the candidates are there, so focus lands on the
+ * first of them and not on a remove row.
+ */
+async function openIncoming(toggle: () => void) {
+  if (saving.value || loading.value) return
+  if (picks.value) await loadCandidates()
+  if (candidates.value || offer.value.remove) toggle()
+}
+
+function onIncomingKeydown(
+  event: KeyboardEvent,
+  toggle: () => void,
+  openMenu: (event: KeyboardEvent) => void
+) {
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+  if (!saving.value && (!picks.value || candidates.value)) {
+    openMenu(event)
+    return
+  }
+  event.preventDefault()
+  void openIncoming(toggle)
+}
+
+const shownTitles = computed(
+  () => shown.value.map((target) => target.title).join(', ') || t('form.relation.noneLower')
 )
+/** The trigger's accessible name: the field label and the current targets. */
+const triggerLabel = computed(() => `${props.label}: ${shownTitles.value}`)
 </script>
 
 <template>
   <div class="inline-relation-value" :data-relation="relation">
-    <span v-if="shown.length === 0 && !writable" class="inline-relation-empty">—</span>
-    <template v-if="!writable">
+    <span v-if="shown.length === 0 && (!writable || incoming)" class="inline-relation-empty"
+      >—</span
+    >
+    <template v-if="!writable || incoming">
       <template v-for="(t, i) in shown" :key="t.id">
         <span v-if="i > 0" class="inline-relation-sep">, </span>
-        <router-link v-if="targetType" :to="`/entity/${targetType}/${t.id}`">
+        <router-link v-if="linkTypeOf(t.id)" :to="`/entity/${linkTypeOf(t.id)}/${t.id}`">
           <Badge
             v-if="styleFrom && t.style"
             :value="t.style"
             :property="styleFrom"
-            :entity-type="targetType"
+            :entity-type="linkTypeOf(t.id)"
             :text="t.title"
           />
           <template v-else>{{ t.title }}</template>
@@ -170,7 +267,45 @@ const triggerLabel = computed(
       </template>
     </template>
 
-    <RlMenu v-else align="start" class="inline-relation-menu">
+    <RlMenu v-if="incomingEditable && incoming" align="start" class="inline-relation-menu">
+      <template #trigger="{ toggle, attrs }">
+        <RlIconButton
+          class="inline-relation-change"
+          icon="edit"
+          :size="14"
+          :label="t('form.relation.changeField', { label, value: shownTitles })"
+          :aria-haspopup="attrs['aria-haspopup']"
+          :aria-expanded="attrs['aria-expanded']"
+          :aria-busy="saving || loading"
+          @keydown="(e: KeyboardEvent) => onIncomingKeydown(e, toggle, attrs.onKeydown)"
+          @click="openIncoming(toggle)"
+        />
+      </template>
+
+      <template v-if="picks">
+        <RlMenuItem v-for="c in unlinked" :key="`${c.type}/${c.id}`" @click="pickIncoming(c)">
+          <Badge
+            v-if="styleFrom"
+            :value="styleOf(c) ?? ''"
+            :property="styleFrom"
+            :entity-type="c.type"
+            :text="entityDisplayTitle(c)"
+          />
+          <template v-else>{{ entityDisplayTitle(c) }}</template>
+        </RlMenuItem>
+        <RlMenuItem v-if="candidates && unlinked.length === 0" disabled>
+          {{ t('form.relation.noMatches') }}
+        </RlMenuItem>
+      </template>
+      <template v-if="offer.remove">
+        <RlMenuSeparator v-if="picks" />
+        <RlMenuItem v-for="s in shown" :key="s.id" @click="removeIncoming(s)">
+          {{ t('form.relation.removeNamed', { title: s.title }) }}
+        </RlMenuItem>
+      </template>
+    </RlMenu>
+
+    <RlMenu v-else-if="writable && !incoming" align="start" class="inline-relation-menu">
       <template #trigger="{ toggle, attrs }">
         <button
           type="button"
@@ -252,6 +387,10 @@ const triggerLabel = computed(
 .inline-relation-trigger:hover,
 .inline-relation-trigger:focus-visible {
   border-color: var(--rl-color-border);
+}
+
+.inline-relation-change {
+  margin-left: var(--rl-space-1);
 }
 
 .inline-relation-empty {

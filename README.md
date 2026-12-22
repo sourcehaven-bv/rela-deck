@@ -76,3 +76,25 @@ The server refuses to start on an unknown key, board, form, dashboard
 or list, and on an invalid color. A checklist whose card, property, value or
 date does not fit is logged as an error, and its card stays a table. An
 unknown entity type is logged as an error, and its entry is ignored.
+
+## Incoming relation fields
+
+A `properties` section can show the entities whose edges end at the entry,
+such as the owner of a task. This needs a rela that knows `direction` on a
+relation field.
+
+```yaml
+fields:
+  - relation: assigned
+    direction: incoming
+    render: input
+```
+
+The field shows each entity as a link. The button beside it opens a menu that
+adds or removes one, as far as the server allows. The server reports those two
+rights per field. Without them, without `render: input` or without an inverse
+on the relation, the field is read-only.
+
+With `max_incoming: 1`, picking another entity replaces the current one in one
+write. That needs both rights. At a higher maximum, a full field offers no add
+until one is removed.

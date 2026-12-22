@@ -837,6 +837,8 @@
       "dragToReorder": "Sleep om de volgorde te wijzigen",
       "history": "Geschiedenis van de relatie",
       "remove": "Relatie weghalen",
+      "changeField": "{label} wijzigen: {value}",
+      "removeNamed": "{title} weghalen",
       "empty": "Nog geen relaties van het soort {relation}.",
       "searching": "Zoeken",
       "createdNotice": "{id} is aangemaakt. Koppel het hieronder.",

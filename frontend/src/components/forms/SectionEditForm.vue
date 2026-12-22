@@ -27,6 +27,7 @@ import type { AutoSaveErrorInfo } from '@/composables/useAutoSave'
 import { useSectionAutoSave } from '@/composables/useSectionAutoSave'
 import { isFieldWritable, optionVerdictsFor } from '@/utils/affordances'
 import { fieldSpanStyle } from '@/utils/fieldSpan'
+import type { IncomingRights } from '@/utils/incomingRelation'
 import RlDetailField from 'rela-components/components/task/RlDetailField.vue'
 import TextareaWidget from '@/widgets/TextareaWidget.vue'
 import AutoSaveIndicator from './AutoSaveIndicator.vue'
@@ -62,9 +63,16 @@ export type SectionEditField = {
 } & (
   | { kind: 'schema'; propertyDef: PropertyDef }
   | { kind: 'hint'; routingHint: WidgetRoutingHint }
-  // A relation field (TKT-CADCFX). `property` is then `relation:<name>`, a row
+  // A relation field (TKT-CADCFX). `property` is then `relationFieldKey`, a row
   // key only: InlineRelationValue saves the edges itself, outside autosave.
-  | { kind: 'relation'; relation: string; targets: RelationTarget[]; styleFrom?: string }
+  // `incoming` is set when the edges end at the entity (TKT-1NC0F7).
+  | {
+      kind: 'relation'
+      relation: string
+      targets: RelationTarget[]
+      styleFrom?: string
+      incoming?: IncomingRights
+    }
 )
 
 const props = defineProps<{
@@ -260,9 +268,11 @@ defineExpose({
             :label="row.field.label"
             :targets="row.field.targets"
             :style-from="row.field.styleFrom"
+            :incoming="row.field.incoming"
             :writable="row.writable"
+            :run-write="runWrite"
             @changed="onRelationChanged?.()"
-            @error="(msg: string) => onError(msg)"
+            @error="(msg: string, status?: number) => onError(msg, { status })"
           />
           <InlinePropertyValue
             v-else
