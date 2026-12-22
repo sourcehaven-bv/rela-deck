@@ -6,7 +6,8 @@ kind: enhancement
 priority: medium
 effort: l
 started: "2026-12-22"
-status: review
+completed: "2026-12-22"
+status: done
 ---
 
 ## Description
@@ -32,9 +33,8 @@ Out of scope: a form field for an incoming relation.
 
 - The server refuses an unknown key, board, form, dashboard or list, and a
 color that is not `#rrggbb`.
-- `rela-deck` refuses to start on an unknown entity type in `entity_pages`. In
-tenant mode, in the desktop app and after a reload it logs and ignores the
-entry, because a refusal there would stop projects that already run.
+- An unknown entity type in `entity_pages` is logged and ignored. A refusal at
+start would let an accepted reload block the next restart.
 - A checklist that does not fit its card or the schema is logged and the card
 stays a table.
 - A tick saves `done`, offers Undo, and reverts with an error message when the

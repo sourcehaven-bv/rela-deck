@@ -2806,7 +2806,10 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
           v-if="!hideActions"
           ref="headerActionsEl"
           class="header-actions desktop-actions"
-          :class="{ 'desktop-actions--compact': compactActions }"
+          :class="{
+            'desktop-actions--compact': compactActions,
+            'desktop-actions--icons': compactHeader,
+          }"
         >
           <RlButton
             v-for="cmd in compactHeader ? [] : commands"
@@ -3951,8 +3954,11 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
 .desktop-actions {
   flex: none;
   flex-wrap: nowrap;
-  align-items: center;
   white-space: nowrap;
+}
+
+.desktop-actions--icons {
+  align-items: center;
 }
 
 /* Mobile-responsive header. .desktop-actions and .mobile-actions are

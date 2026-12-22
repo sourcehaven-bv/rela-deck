@@ -3,7 +3,8 @@ id: REV-KO5VEI
 type: review-checklist
 title: 'Review: Display settings and dashboard checklists'
 started: "2026-12-22"
-status: in-progress
+completed: "2026-12-22"
+status: done
 ---
 
 <!-- @managed: agent-workflow v1 -->
@@ -45,7 +46,9 @@ instead)
 - [x] Self-reviewed the diff for unrelated changes
 
 **Review Responses:** the severities were set while recording the findings. The
-fixes were not reviewed again.
+same reviewer checked the fixes and found two more points: a refusal at start on
+an unknown entity type could block a restart, and a header style applied to every
+type. Both are fixed; those two fixes were not reviewed again.
 
 - RR-CK4RWA: a refused tick reset the other rows. Fixed.
 - RR-CK4FVB: the list read did not ask for field verdicts. Fixed.
@@ -92,7 +95,7 @@ the why is in the ticket)
 
 ## Pull Request
 
-- [ ] Run `/pr` command to create PR and monitor CI
+- [x] Run `/pr` command to create PR and monitor CI
 
 <!--
 Deliberately NOT tracked here: the PR URL and whether CI passed.

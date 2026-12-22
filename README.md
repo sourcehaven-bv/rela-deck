@@ -72,9 +72,7 @@ ui:
   `list` must exist, and `date` must be a column of the card. `list` may leave
   done rows out: a ticked row stays until the page loads again.
 
-The server refuses to start on an unknown key, board, entity type, form,
-dashboard or list, and on an invalid color. A checklist whose card, property,
-value or date does not fit is logged as an error, and its card stays a table.
-
-The desktop app, tenant mode and a reload of `app.yaml` do not stop on an
-unknown entity type. They log it as an error and ignore the entry.
+The server refuses to start on an unknown key, board, form, dashboard
+or list, and on an invalid color. A checklist whose card, property, value or
+date does not fit is logged as an error, and its card stays a table. An
+unknown entity type is logged as an error, and its entry is ignored.
