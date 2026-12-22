@@ -293,6 +293,43 @@ export class EntityPage extends BasePage {
     return this.sectionByHeading(heading).locator(`[data-property="${property}"]`);
   }
 
+  /** The links a relation field shows, in order. */
+  async expectRelationFieldLinks(heading: string, key: string, titles: string[]) {
+    await expect(this.sectionFieldRow(heading, key).getByRole('link')).toHaveText(titles);
+  }
+
+  /** The button that opens an incoming relation field's menu, the row's only button. */
+  private relationFieldButton(heading: string, key: string) {
+    return this.sectionFieldRow(heading, key).getByRole('button');
+  }
+
+  async expectRelationFieldButton(heading: string, key: string, name: string) {
+    await expect(this.relationFieldButton(heading, key)).toHaveAccessibleName(name);
+  }
+
+  async expectRelationFieldReadOnly(heading: string, key: string) {
+    await expect(this.sectionFieldRow(heading, key)).toBeVisible();
+    await expect(this.relationFieldButton(heading, key)).toHaveCount(0);
+  }
+
+  /** Open the menu with the keyboard and check its rows. */
+  async openRelationFieldMenu(heading: string, key: string, rows: string[]) {
+    await this.relationFieldButton(heading, key).focus();
+    await this.page.keyboard.press('ArrowDown');
+    const items = this.page.getByRole('menuitem');
+    await expect(items).toHaveText(rows);
+    await expect(items.first()).toBeFocused();
+  }
+
+  /** Choose a row of the open menu with Enter. Resolves with the PATCH body. */
+  async chooseRelationFieldRow(name: string): Promise<unknown> {
+    const patched = this.page.waitForResponse(
+      (r) => r.request().method() === 'PATCH' && r.status() < 400,
+    );
+    await this.page.getByRole('menuitem', { name, exact: true }).press('Enter');
+    return (await patched).request().postDataJSON();
+  }
+
   /** Clear a text field in place and wait for the save. */
   async clearSectionTextField(heading: string, property: string) {
     const row = this.sectionFieldRow(heading, property);
