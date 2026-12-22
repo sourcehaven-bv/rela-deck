@@ -1463,6 +1463,8 @@
     "noCards": "Geen dashboardkaarten om te tonen.",
     "noResults": "Geen resultaten",
     "validation": "Validatie",
+    "validationLoading": "Project controleren…",
+    "validationFailed": "De validatie kon niet worden geladen.",
     "viewAnalysis": "Volledige analyse bekijken",
     "allPassed": "Alle controles geslaagd",
     "errors": "{n} fout | {n} fouten",

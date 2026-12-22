@@ -1463,6 +1463,8 @@
     "noCards": "No dashboard cards to show.",
     "noResults": "No results",
     "validation": "Validation",
+    "validationLoading": "Checking the project…",
+    "validationFailed": "The validation check could not be loaded.",
     "viewAnalysis": "View full analysis",
     "allPassed": "All checks passed",
     "errors": "{n} error | {n} errors",

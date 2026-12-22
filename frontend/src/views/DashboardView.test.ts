@@ -148,6 +148,67 @@ describe('DashboardView', () => {
     expect(cards[1].find('input[type="checkbox"]').exists()).toBe(false)
   })
 
+  describe('validation card', () => {
+    const passed: AnalyzeResult = { errors: 0, warnings: 0, issues: [], byCheck: {} }
+    const validation = (w: Awaited<ReturnType<typeof mountView>>) =>
+      w.get('[data-testid="dashboard-validation"]')
+
+    it('shows the cards while the check is still running', async () => {
+      let finish: (r: AnalyzeResult) => void = () => {}
+      analyzeMock.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+      seedDashboard([card({ title: 'Open' })])
+      const wrapper = await mountView()
+
+      expect(wrapper.findAll('.dashboard-card h3').map((h) => h.text())).toEqual(['Open'])
+      expect(validation(wrapper).get('[role="status"]').attributes('aria-label')).toBe(
+        'Checking the project…'
+      )
+      expect(wrapper.find('[data-testid="page-state-pending"]').exists()).toBe(true)
+
+      finish(passed)
+      await flushPromises()
+      expect(validation(wrapper).find('[role="status"]').exists()).toBe(false)
+      expect(validation(wrapper).text()).toContain('All checks passed')
+      expect(wrapper.find('[data-testid="page-state-loaded"]').exists()).toBe(true)
+    })
+
+    it('fails on its own and leaves the cards alone', async () => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+      analyzeMock.mockRejectedValueOnce(new Error('down'))
+      seedDashboard([card({ title: 'Open' })])
+      const wrapper = await mountView()
+
+      expect(wrapper.findAll('.dashboard-card h3').map((h) => h.text())).toEqual(['Open'])
+      expect(validation(wrapper).get('[role="alert"]').text()).toBe(
+        'The validation check could not be loaded.'
+      )
+      expect(wrapper.find('[data-testid="page-state-loaded"]').exists()).toBe(true)
+      logged.mockRestore()
+    })
+
+    it.each(['resolves', 'rejects'])('ignores an earlier check that %s late', async (how) => {
+      let settleFirst: () => void = () => {}
+      analyzeMock.mockImplementationOnce(
+        () =>
+          new Promise((resolve, reject) => {
+            settleFirst = () =>
+              how === 'resolves' ? resolve({ ...passed, errors: 7 }) : reject(new Error('late'))
+          })
+      )
+      seedDashboard([card({ title: 'Open' })])
+      const wrapper = await mountView()
+      world.value = 'draft'
+      await flushPromises()
+      expect(analyzeMock).toHaveBeenCalledTimes(2)
+
+      settleFirst()
+      await flushPromises()
+      expect(validation(wrapper).text()).toContain('All checks passed')
+      expect(validation(wrapper).text()).not.toContain('7 errors')
+      expect(validation(wrapper).find('[role="alert"]').exists()).toBe(false)
+    })
+  })
+
   // The wiring assertion this file exists for (TKT-53KICM): the view must
   // render whatever the server returned, never a list it re-derived itself.
   it('renders the cards the server returned', async () => {
