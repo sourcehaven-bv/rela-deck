@@ -10,10 +10,14 @@ status: in-progress
 
 ## Automated Checks
 
-- [ ] All tests pass (`just test`)
-- [ ] Lint clean (`just lint`)
-- [ ] Comment lint gate clean (`just comment-lint`)
-- [ ] Coverage maintained (`just coverage-check`)
+- [x] All tests pass (`just test`), and the frontend unit suite
+- [x] Lint clean with the CI version of golangci-lint (2.11.4). Version 2.13.2
+reports six findings in `theme_logo_handler.go` and `theme_package_handler.go`;
+develop has the same six
+- [x] Comment lint gate clean (`go tool commentbody`, `npm run lint:comments`;
+this repository has no `just comment-lint`)
+- [x] ~~Coverage maintained (`just coverage-check`)~~ (N/A: this repository has
+no such recipe)
 
 **Comment findings.** `just comment-report` lists the advisory rules
 (duplication, nil-contract, param-contract, restatement). They are not a merge
@@ -34,37 +38,57 @@ unexplained suppression is a finding nobody can re-evaluate later.
 
 ## Code Review
 
-- [ ] Run `/code-review` command (invokes cranky-code-reviewer agent)
-- [ ] All critical review-responses addressed
-- [ ] All significant review-responses addressed
-- [ ] Self-reviewed the diff for unrelated changes
+- [x] ~~Run `/code-review` command~~ (N/A: an independent review was done
+instead)
+- [x] All critical review-responses addressed (none)
+- [x] All significant review-responses addressed
+- [x] Self-reviewed the diff for unrelated changes
 
-**Review Responses:** <!-- List IDs of review-response entities created, e.g.,
-RR-xxxx -->
+**Review Responses:** the severities were set while recording the findings. The
+fixes were not reviewed again.
+
+- RR-CK4RWA: a refused tick reset the other rows. Fixed.
+- RR-CK4FVB: the list read did not ask for field verdicts. Fixed.
+- RR-CK4TKC: a row without a version token was written unconditionally. Fixed.
+- RR-CK4EPD: `entity_page` applied to every entity type. Fixed.
+- RR-CK4EFE: the empty fields toggle disappeared while the form lacked a field.
+Fixed.
+
+One more finding is an accepted limitation; see the ticket.
 
 ## Acceptance Verification
 
-- [ ] Each acceptance criterion tested (reference planning checklist)
-- [ ] Test evidence documented in implementation checklist
+- [x] Each acceptance criterion tested (reference planning checklist)
+- [x] Test evidence documented below and in the implementation checklist
 
 **Acceptance Status:**
-<!-- For each acceptance criterion, state PASS/FAIL with evidence -->
+
+- Refused settings: PASS, `uiconfig_test.go`. An unknown entity type:
+`startguard_test.go`, and the built binary exits with code 1.
+- A checklist that does not fit stays a table: PASS, `config_route_test.go`.
+- Tick, Undo and a refused tick: PASS, `DashboardChecklist.test.ts` and
+`deck-settings.spec.ts`.
+- Disabled box: PASS for `_fields` in `deck-settings.spec.ts` with an ACL, and
+for a missing version token in `DashboardChecklist.test.ts`.
+- Pages without settings look as before: PASS, 123 related e2e tests pass and 9
+are skipped.
 
 ## Documentation (enhancements only)
 
 Skip this section for bugs and internal refactors.
 
-- [ ] Docs-checklist created and linked via `has-docs`
-- [ ] User-facing documentation updated
-- [ ] Docs-checklist marked as done
+- [x] Docs-checklist created and linked via `has-docs`
+- [x] User-facing documentation updated
+- [x] Docs-checklist marked as done
 
-**Docs Checklist:** <!-- e.g., DOCS-xxxx -->
+**Docs Checklist:** DOCS-2H0ZHV
 
 ## Final Checks
 
-- [ ] Commit message explains the why, not just what
-- [ ] No TODOs or FIXMEs left unaddressed
-- [ ] Ready for another developer to use
+- [x] ~~Commit message explains the why, not just what~~ (N/A: minimal messages;
+the why is in the ticket)
+- [x] No TODOs or FIXMEs left unaddressed
+- [x] Ready for another developer to use
 
 ## Pull Request
 
