@@ -246,6 +246,7 @@ type ServerContentCause = 'stored' | 'merged' | 'reverted'
 
 export interface AutoSaveErrorInfo {
   status?: number
+  code?: string
   property?: string
   channel?: 'property' | 'content' | 'relations'
 }

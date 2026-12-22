@@ -2288,7 +2288,9 @@ function handlePropertyApplied(
 
 function handleSectionEditError(msg: string, info?: AutoSaveErrorInfo) {
   uiStore.error(msg)
-  if ((info?.status === 401 || info?.status === 403) && !pendingRefetch) {
+  const stale =
+    info?.status === 401 || info?.status === 403 || info?.code === 'cardinality_exceeded'
+  if (stale && !pendingRefetch) {
     pendingRefetch = true
     void loadView().finally(() => {
       pendingRefetch = false
@@ -3132,7 +3134,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
                  a comment control would be noise. -->
               <template v-if="commentsEnabled" #label-affordance="{ property, index }">
                 <CommentIndicator
-                  v-if="!property.relation"
+                  v-if="!property.relation?.incoming"
                   :entity-type="entityType"
                   :entity-id="entityRef(entry)"
                   :anchor="{ kind: 'property', ref: property.name }"

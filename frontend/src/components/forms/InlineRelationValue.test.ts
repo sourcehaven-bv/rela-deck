@@ -125,7 +125,21 @@ describe('InlineRelationValue', () => {
     const wrapper = await mountField([{ id: 'ST-1', title: 'Backlog' }])
     await openAndPick(wrapper, 'Gereed')
     expect(wrapper.find('.inline-relation-trigger').text()).toBe('Backlog')
-    expect(wrapper.emitted('error')?.[0]).toEqual(['denied', undefined])
+    expect(wrapper.emitted('error')?.[0]).toEqual(['denied', { channel: 'relations' }])
+  })
+
+  it('shows the reloaded target when a later write is refused', async () => {
+    seed(1)
+    const update = vi.spyOn(useEntitiesStore(), 'update').mockResolvedValue({} as Entity)
+    const wrapper = await mountField([{ id: 'ST-1', title: 'Backlog' }])
+    await openAndPick(wrapper, 'Gereed')
+    let refuse = () => {}
+    update.mockReturnValue(new Promise((_, reject) => (refuse = () => reject(new Error('full')))))
+    await openAndPick(wrapper, 'Backlog')
+    await wrapper.setProps({ targets: [{ id: 'ST-3', title: 'Bezig' }] })
+    refuse()
+    await flushPromises()
+    expect(wrapper.find('.inline-relation-trigger').text()).toBe('Bezig')
   })
 
   it('shows each target as a badge coloured by style_from', async () => {

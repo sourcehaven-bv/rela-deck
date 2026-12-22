@@ -17,7 +17,7 @@ import type { ScriptError } from '@/types/scriptError'
 import type { FieldConflicts, FieldVersions } from '@/types/entity'
 import { isScriptError } from '@/types/scriptError'
 import { t, resolvedLanguage } from '@/i18n'
-import { apiErrorKey, problemCode } from '@/i18n/apiErrors'
+import { apiErrorKey, problemCode, replacedInEnglish } from '@/i18n/apiErrors'
 
 /** The language the server writes its error messages in. */
 const SERVER_MESSAGE_LANGUAGE = 'en'
@@ -232,7 +232,8 @@ export function toApiError(error: unknown): unknown {
  * is never replaced.
  */
 function localizedApiMessage(err: ApiError): string {
-  if (resolvedLanguage.value.language === SERVER_MESSAGE_LANGUAGE) return err.message
+  const english = resolvedLanguage.value.language === SERVER_MESSAGE_LANGUAGE
+  if (english && !replacedInEnglish(err.code)) return err.message
   if (err.kind === 'network') return t('errors.network')
   if (err.kind === 'cancelled') return t('errors.cancelled')
   if (err.kind === 'http') {

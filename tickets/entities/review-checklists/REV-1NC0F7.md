@@ -13,7 +13,8 @@ TKT-ROK3IMR. The new e2e spec fails before that
 
 ## Code Review
 
-- [ ] Independent code review
+- [x] Independent code review. Findings: RR-1NCSLW, RR-1NCOLD, RR-1NCTST,
+RR-1NCTXT, RR-1NCFOC, RR-1NCARW and RR-1NCCMT, all addressed
 - [x] Self-reviewed the diff for unrelated changes
 
 ## Documentation

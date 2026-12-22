@@ -272,7 +272,7 @@ defineExpose({
             :writable="row.writable"
             :run-write="runWrite"
             @changed="onRelationChanged?.()"
-            @error="(msg: string, status?: number) => onError(msg, { status })"
+            @error="(msg: string, info: AutoSaveErrorInfo) => onError(msg, info)"
           />
           <InlinePropertyValue
             v-else

@@ -303,6 +303,10 @@ export class EntityPage extends BasePage {
     await expect(this.sectionFieldRow(heading, key).getByRole('link')).toHaveText(titles);
   }
 
+  async expectRelationFieldHref(heading: string, key: string, href: RegExp) {
+    await expect(this.sectionFieldRow(heading, key).getByRole('link')).toHaveAttribute('href', href);
+  }
+
   /** The button that opens an incoming relation field's menu, the row's only button. */
   private relationFieldButton(heading: string, key: string) {
     return this.sectionFieldRow(heading, key).getByRole('button');

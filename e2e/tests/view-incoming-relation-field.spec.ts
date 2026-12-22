@@ -126,5 +126,6 @@ withPermissions('')('a user without the right sees the owner and cannot change i
   const entity = new EntityPage(appPage);
   await entity.navigateToEntity('task', SEED.tasks.writeUnitTests);
   await entity.expectRelationFieldLinks('People', KEY, ['Anna']);
+  await entity.expectRelationFieldHref('People', KEY, /\/entity\/person\/PERS-001$/);
   await entity.expectRelationFieldReadOnly('People', KEY);
 });

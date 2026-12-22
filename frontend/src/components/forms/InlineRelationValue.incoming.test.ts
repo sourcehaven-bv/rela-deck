@@ -4,6 +4,7 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import InlineRelationValue from './InlineRelationValue.vue'
 import { ApiError } from '@/api/errors'
+import { resetLanguageState } from '@/i18n/locale'
 import { workspaceReadOnly } from '@/api/workspaceReadOnly'
 import { useSchemaStore } from '@/stores/schema'
 import { useEntitiesStore } from '@/stores'
@@ -30,6 +31,7 @@ const people: Record<string, Entity[]> = {
 }
 const anna = { id: 'P-1', title: 'Anna' }
 const bram = { id: 'P-2', title: 'Bram' }
+const dirk = { id: 'P-4', title: 'Dirk' }
 
 let wrapper: VueWrapper | undefined
 
@@ -103,6 +105,7 @@ describe('InlineRelationValue, incoming', () => {
   afterEach(() => {
     wrapper?.unmount()
     workspaceReadOnly.value = false
+    resetLanguageState()
   })
 
   it.each([
@@ -173,7 +176,11 @@ describe('InlineRelationValue, incoming', () => {
     await pick(w, 'Bram')
     expect(w.findAll('a').map((a) => a.text())).toEqual(['Anna'])
     expect(w.emitted('error')).toHaveLength(1)
-    expect(w.emitted('error')![0][1]).toBe(403)
+    expect(w.emitted('error')![0][1]).toEqual({
+      status: 403,
+      code: undefined,
+      channel: 'relations',
+    })
     expect(w.emitted('changed')).toBeUndefined()
   })
 
@@ -237,5 +244,127 @@ describe('InlineRelationValue, incoming', () => {
     expect(w.text()).toContain('Other')
     await open(w)
     expect(rowTexts()).toEqual(['Bram', 'Remove Anna', 'Remove Crew', 'Remove Other'])
+  })
+
+  /** Holds the candidate load until the returned function is called. */
+  function slowCandidates() {
+    let finish = () => {}
+    vi.mocked(listAllEntities).mockReturnValue(
+      new Promise((resolve) => (finish = () => resolve({ data: people.person } as never)))
+    )
+    return () => finish()
+  }
+
+  it('shows that the choices load, and opens after that', async () => {
+    seed()
+    const finish = slowCandidates()
+    const w = mountField([anna], both)
+    expect(trigger(w).attributes()).toMatchObject({
+      'aria-busy': 'false',
+      'aria-expanded': 'false',
+    })
+    expect(w.find('[role=status]').exists()).toBe(false)
+    await trigger(w).trigger('click')
+    expect(trigger(w).attributes('aria-busy')).toBe('true')
+    expect(w.find('[role=status]').exists()).toBe(true)
+    expect(document.activeElement).toBe(trigger(w).element)
+    finish()
+    await flushPromises()
+    expect(w.find('[role=status]').exists()).toBe(false)
+    expect(trigger(w).attributes()).toMatchObject({ 'aria-busy': 'false', 'aria-expanded': 'true' })
+    expect(rowTexts()).toEqual(['Bram', 'Remove Anna'])
+  })
+
+  it('stays closed when the user moved on while the choices loaded', async () => {
+    seed()
+    const finish = slowCandidates()
+    const w = mountField([anna], both)
+    const other = document.body.appendChild(document.createElement('input'))
+    await trigger(w).trigger('click')
+    other.focus()
+    finish()
+    await flushPromises()
+    expect(rows()).toEqual([])
+    expect(document.activeElement).toBe(other)
+    other.remove()
+  })
+
+  it('focuses the last row on the first ArrowUp', async () => {
+    seed()
+    const w = mountField([anna], both)
+    ;(trigger(w).element as HTMLElement).focus()
+    await trigger(w).trigger('keydown', { key: 'ArrowUp' })
+    await flushPromises()
+    expect(document.activeElement?.textContent?.trim()).toBe('Remove Anna')
+  })
+
+  it('is busy while a save is on its way', async () => {
+    let finish = () => {}
+    seed().mockReturnValue(new Promise((resolve) => (finish = () => resolve({} as Entity))))
+    const w = mountField([anna], both)
+    await pick(w, 'Bram')
+    expect(trigger(w).attributes('aria-busy')).toBe('true')
+    finish()
+    await flushPromises()
+    expect(trigger(w).attributes('aria-busy')).toBe('false')
+  })
+
+  it('drops the picked value once the reload lands', async () => {
+    seed()
+    const w = mountField([anna], both)
+    await pick(w, 'Bram')
+    await w.setProps({ targets: [dirk] })
+    expect(w.findAll('a').map((a) => a.text())).toEqual(['Dirk'])
+  })
+
+  it('shows the reloaded source when a later save is refused', async () => {
+    const update = seed()
+    const w = mountField([anna], both)
+    await pick(w, 'Bram')
+    let refuse = () => {}
+    update.mockReturnValue(new Promise((_, reject) => (refuse = () => reject(new Error('full')))))
+    await pick(w, 'Anna')
+    await w.setProps({ targets: [dirk] })
+    refuse()
+    await flushPromises()
+    expect(w.findAll('a').map((a) => a.text())).toEqual(['Dirk'])
+  })
+
+  it('reports a full relation in the language of the user', async () => {
+    resetLanguageState({ user: 'nl' })
+    const problem = {
+      type: 'https://rela.dev/errors/cardinality_exceeded',
+      title: 'P-9',
+      status: 422,
+    }
+    seed().mockRejectedValue(
+      new ApiError('P-9', { kind: 'http', status: 422, problem, original: null })
+    )
+    const w = mountField([anna], both)
+    await pick(w, 'Bram')
+    expect(w.emitted('error')![0]).toEqual([
+      'Het maximale aantal koppelingen is bereikt. Misschien heeft iemand anders dit intussen gewijzigd.',
+      { status: 422, code: 'cardinality_exceeded', channel: 'relations' },
+    ])
+  })
+
+  it('moves focus to the new link when the button goes', async () => {
+    seed()
+    const w = mountField([], { creatable: true, removable: false })
+    ;(trigger(w).element as HTMLElement).focus()
+    await pick(w, 'Anna')
+    expect(trigger(w).exists()).toBe(false)
+    expect(document.activeElement).toBe(w.find('a').element)
+  })
+
+  it('moves focus back to the button when that write is refused', async () => {
+    let refuse = () => {}
+    seed().mockReturnValue(new Promise((_, reject) => (refuse = () => reject(new Error('full')))))
+    const w = mountField([], { creatable: true, removable: false })
+    await pick(w, 'Anna')
+    expect(document.activeElement).toBe(w.find('a').element)
+    refuse()
+    await flushPromises()
+    expect(document.activeElement).toBe(trigger(w).element)
   })
 })

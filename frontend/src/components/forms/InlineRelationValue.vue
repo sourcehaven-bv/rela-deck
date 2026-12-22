@@ -11,9 +11,10 @@
  * such as the owner of a task (TKT-1NC0F7). They stay links, and a button beside
  * them opens the menu. A PATCH names such edges by the relation's inverse id.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import RlIconButton from 'rela-components/components/common/RlIconButton.vue'
+import RlSpinner from 'rela-components/components/common/RlSpinner.vue'
 import RlMenu from 'rela-components/components/overlay/RlMenu.vue'
 import RlMenuItem from 'rela-components/components/overlay/RlMenuItem.vue'
 import RlMenuSeparator from 'rela-components/components/overlay/RlMenuSeparator.vue'
@@ -22,6 +23,7 @@ import { listAllEntities } from '@/api'
 import { ApiError, getErrorMessage } from '@/api/errors'
 import { workspaceReadOnly } from '@/api/workspaceReadOnly'
 import { useEntitiesStore, useSchemaStore } from '@/stores'
+import type { AutoSaveErrorInfo } from '@/composables/useAutoSave'
 import { useWorld } from '@/composables/useWorld'
 import { entityDisplayTitle } from '@/utils/entityDisplay'
 import { entityTypeForId } from '@/utils/entityIdType'
@@ -55,7 +57,7 @@ const { t } = useI18n()
 const emit = defineEmits<{
   /** The edge set changed on the server; the host reloads. */
   changed: []
-  error: [message: string, status?: number]
+  error: [message: string, info: AutoSaveErrorInfo]
 }>()
 
 const schemaStore = useSchemaStore()
@@ -125,7 +127,8 @@ async function loadCandidates() {
 }
 
 function reportError(e: unknown) {
-  emit('error', getErrorMessage(e), e instanceof ApiError ? e.status : undefined)
+  const info = e instanceof ApiError ? { status: e.status, code: e.code } : {}
+  emit('error', getErrorMessage(e), { ...info, channel: 'relations' })
 }
 
 function styleOf(c: Entity): string | undefined {
@@ -149,7 +152,7 @@ function linkTypeOf(id: string): string | undefined {
 async function save(next: RelationTarget[], body: ModernRelationsField[string]) {
   const name = writeName.value
   if (saving.value || !name) return
-  const before = pending.value
+  const before = { pending: pending.value, targets: props.targets }
   pending.value = next
   saving.value = true
   try {
@@ -158,7 +161,8 @@ async function save(next: RelationTarget[], body: ModernRelationsField[string]) 
     await (props.runWrite ? props.runWrite(send) : send())
     emit('changed')
   } catch (e) {
-    pending.value = before
+    // why: targets that arrived during the save are newer than what was shown.
+    pending.value = props.targets === before.targets ? before.pending : null
     reportError(e)
   } finally {
     saving.value = false
@@ -215,28 +219,38 @@ function removeIncoming(target: RelationTarget) {
 }
 
 /**
- * Opens the incoming menu once the candidates are there, so focus lands on the
- * first of them and not on a remove row.
+ * Opens the incoming menu once the candidates are there, so focus lands on one
+ * of them and not on a remove row. A menu takes focus, so it stays closed when
+ * the user has left the button meanwhile. Safari does not focus a button on
+ * click, hence the explicit focus.
  */
-async function openIncoming(toggle: () => void) {
+async function openIncoming(event: Event, openMenu: () => void) {
   if (saving.value || loading.value) return
+  const button = event.currentTarget as HTMLElement
+  button.focus()
   if (picks.value) await loadCandidates()
-  if (candidates.value || offer.value.remove) toggle()
+  if (document.activeElement !== button) return
+  if (candidates.value || offer.value.remove) openMenu()
 }
 
-function onIncomingKeydown(
-  event: KeyboardEvent,
-  toggle: () => void,
-  openMenu: (event: KeyboardEvent) => void
-) {
+function onIncomingKeydown(event: KeyboardEvent, openMenu: (event: KeyboardEvent) => void) {
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-  if (!saving.value && (!picks.value || candidates.value)) {
-    openMenu(event)
-    return
-  }
   event.preventDefault()
-  void openIncoming(toggle)
+  void openIncoming(event, () => openMenu(event))
 }
+
+// The button goes when nothing is left to do, such as after filling a field the
+// reader may not empty, and comes back when that write is refused. Focus that
+// was on the field moves on to what is there now.
+const root = ref<HTMLElement | null>(null)
+watch(incomingEditable, async (editable) => {
+  if (!props.incoming || !root.value?.contains(document.activeElement)) return
+  await nextTick()
+  if (root.value?.contains(document.activeElement)) return
+  const links = root.value?.querySelectorAll<HTMLElement>('a') ?? []
+  const next = editable ? root.value?.querySelector<HTMLElement>('button') : links[links.length - 1]
+  ;(next ?? root.value)?.focus()
+})
 
 const shownTitles = computed(
   () => shown.value.map((target) => target.title).join(', ') || t('form.relation.noneLower')
@@ -246,7 +260,12 @@ const triggerLabel = computed(() => `${props.label}: ${shownTitles.value}`)
 </script>
 
 <template>
-  <div class="inline-relation-value" :data-relation="relation">
+  <div
+    ref="root"
+    class="inline-relation-value"
+    :data-relation="relation"
+    :tabindex="incoming ? -1 : undefined"
+  >
     <span v-if="shown.length === 0 && (!writable || incoming)" class="inline-relation-empty"
       >—</span
     >
@@ -277,9 +296,10 @@ const triggerLabel = computed(() => `${props.label}: ${shownTitles.value}`)
           :aria-haspopup="attrs['aria-haspopup']"
           :aria-expanded="attrs['aria-expanded']"
           :aria-busy="saving || loading"
-          @keydown="(e: KeyboardEvent) => onIncomingKeydown(e, toggle, attrs.onKeydown)"
-          @click="openIncoming(toggle)"
+          @keydown="(e: KeyboardEvent) => onIncomingKeydown(e, attrs.onKeydown)"
+          @click="(e: MouseEvent) => openIncoming(e, toggle)"
         />
+        <RlSpinner v-if="loading" :size="14" />
       </template>
 
       <template v-if="picks">

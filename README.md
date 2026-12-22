@@ -106,4 +106,4 @@ has an inverse. For other readers it hides like any empty field.
 A change is a PATCH that names only the relations it adds and removes. It
 sends no `If-Match` and no `preconditions`. If someone else has given a
 `max_incoming: 1` field another entity in the meantime, the server refuses a
-replacement and the page shows the error.
+replacement. The page shows an error and reads the entity again.

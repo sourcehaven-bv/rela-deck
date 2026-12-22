@@ -262,7 +262,7 @@ describe('getErrorMessage in the interface language (TKT-ZL1QAO)', () => {
     normalizeApiError(
       axiosErrorWith(
         {
-          type: 'https://rela.dev/errors/cardinality_exceeded',
+          type: 'https://rela.dev/errors/relation_type_unknown',
           title: 'Too many targets',
           status: 422,
         },
@@ -309,6 +309,23 @@ describe('getErrorMessage in the interface language (TKT-ZL1QAO)', () => {
     )
     expect(getErrorMessage(null)).toBe('Er ging iets mis')
     expect(getErrorMessage(null, 'Eigen tekst')).toBe('Eigen tekst')
+  })
+
+  it.each([
+    [
+      'en',
+      'The maximum number of links has been reached. Someone else may have changed this in the meantime.',
+    ],
+    [
+      'nl',
+      'Het maximale aantal koppelingen is bereikt. Misschien heeft iemand anders dit intussen gewijzigd.',
+    ],
+  ] as const)('replaces the technical text of a full relation under %s', (user, text) => {
+    resetLanguageState({ user })
+    const type = 'https://rela.dev/errors/cardinality_exceeded'
+    const title = 'relation "owns" exceeds max_incoming on TASK-1'
+    const err = normalizeApiError(axiosErrorWith({ type, title, status: 422 }, 422))
+    expect(getErrorMessage(err)).toBe(text)
   })
 
   it("never replaces a script author's message", () => {
