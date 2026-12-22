@@ -128,6 +128,26 @@ describe('DashboardView', () => {
     expect(searchEntitiesMock.mock.calls.map((c) => c[0])).toContain('q-count')
   })
 
+  it('shows a table card as a checklist only where ui.deck.checklists names it', async () => {
+    const list = (title: string, name: string, index: number) =>
+      card({ title, query: undefined, list: name, display: 'table', index })
+    const store = seedDashboard([list('Mine', 'mine', 0), list('Isms', 'isms', 1)])
+    store.deck = { checklists: [{ list: 'mine', property: 'status', done: 'done' }] }
+    getDashboardCardMock.mockImplementation(async (_name, index) => ({
+      title: index ? 'Isms' : 'Mine',
+      display: 'table',
+      list: index ? 'isms' : 'mine',
+      total: 1,
+      rows: [{ id: 'T-1', type: 'ticket', _title: 'One', properties: {} }],
+    }))
+    const wrapper = await mountView()
+    const cards = wrapper.findAll('.dashboard-card')
+    expect(cards[0].find('ul').text()).toContain('One')
+    expect(cards[0].find('table').exists()).toBe(false)
+    expect(cards[1].find('table').exists()).toBe(true)
+    expect(cards[1].find('input[type="checkbox"]').exists()).toBe(false)
+  })
+
   // The wiring assertion this file exists for (TKT-53KICM): the view must
   // render whatever the server returned, never a list it re-derived itself.
   it('renders the cards the server returned', async () => {

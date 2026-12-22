@@ -15,6 +15,7 @@ import {
 } from '@/api'
 import { useWorld } from '@/composables/useWorld'
 import type { RouteLocationRaw } from 'vue-router'
+import DashboardChecklist from '@/components/dashboard/DashboardChecklist.vue'
 import DashboardMatrix from '@/components/dashboard/DashboardMatrix.vue'
 import DashboardRatio from '@/components/dashboard/DashboardRatio.vue'
 import DashboardRecordsChart from '@/components/dashboard/DashboardRecordsChart.vue'
@@ -27,8 +28,10 @@ import {
   type BreakdownItem,
   type TableRow,
 } from '@/utils/dashboardCards'
+import { checklistFor } from '@/utils/checklist'
 
 import type {
+  ChecklistConfig,
   Entity,
   AnalyzeResult,
   DashboardCardEntry,
@@ -236,6 +239,8 @@ interface CardView {
   count: number
   breakdown: BreakdownItem[]
   rows: TableRow[]
+  /** Set when `ui.deck.checklists:` shows this table card as a checklist. */
+  checklist?: ChecklistConfig
   /** A table card's column headers, one per column, resolved once. */
   columnLabels: string[]
   /** Some rows hide the grouped value from this reader and are not counted. */
@@ -335,6 +340,7 @@ function buildCardView(card: DashboardCardEntry): Omit<CardView, 'columnLabels'>
       key,
       link,
       value,
+      checklist: checklistFor(schemaStore.deck.checklists, props.name, card),
       count: value?.total ?? 0,
       partial: value?.partial ?? false,
       breakdown:
@@ -541,6 +547,16 @@ watch([() => props.name, () => props.anchor, worldParam], () => void loadData())
               {{ t('dashboard.noData') }}
             </div>
           </div>
+
+          <DashboardChecklist
+            v-else-if="view.checklist && view.rows.length > 0"
+            :config="view.checklist"
+            :card="view.card"
+            :rows="view.rows.map((row) => row.entity)"
+            :world="worldParam"
+            :labelled-by="`dashboard-card-${view.key}-title`"
+            @open="openDetail"
+          />
 
           <!-- Table display -->
           <!--

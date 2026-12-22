@@ -111,6 +111,61 @@ export class DashboardPage extends BasePage {
     return card.locator('a[href*="/entity/"]').first().isVisible();
   }
 
+  // ── Checklist cards (`ui.deck.checklists`) ─────────────────────────
+
+  /** A checklist row, by its entity title. */
+  checklistRow(title: string): Locator {
+    return this.page.locator('.checklist-row').filter({ hasText: title });
+  }
+
+  /** A row's checkbox, by its accessible name "<done label>: <title>". */
+  checklistBox(doneLabel: string, title: string): Locator {
+    return this.page.getByRole('checkbox', { name: `${doneLabel}: ${title}`, exact: true });
+  }
+
+  /** Clicks the visible box and waits for its PATCH. */
+  async tickChecklistRow(title: string): Promise<number> {
+    return this.patchAfter(() => this.checklistRow(title).locator('.rl-checkbox').click());
+  }
+
+  /** Ticks the row with the keyboard alone. */
+  async tickChecklistRowByKeyboard(doneLabel: string, title: string): Promise<number> {
+    const box = this.checklistBox(doneLabel, title);
+    await box.focus();
+    await expect(box).toBeFocused();
+    return this.patchAfter(() => this.page.keyboard.press('Space'));
+  }
+
+  async undoFromToast(): Promise<number> {
+    return this.patchAfter(() => this.toastContainer.getByRole('button', { name: 'Undo' }).click());
+  }
+
+  private async patchAfter(act: () => Promise<void>): Promise<number> {
+    const [response] = await Promise.all([
+      this.page.waitForResponse((r) => r.request().method() === 'PATCH'),
+      act(),
+    ]);
+    return response.status();
+  }
+
+  /** The row's parts from left to right, and whether anything sticks out. */
+  async checklistRowLayout(title: string) {
+    return this.checklistRow(title).evaluate((row) => {
+      const box = (selector: string) => row.querySelector(selector)!.getBoundingClientRect();
+      const check = box('.checklist-box');
+      const link = box('.checklist-title');
+      const date = box('.checklist-date');
+      const outer = row.getBoundingClientRect();
+      const root = document.documentElement;
+      return {
+        inOrder: check.right <= link.left && link.right <= date.left,
+        dateInside: date.right <= outer.right + 1,
+        titleLines: Math.round(link.height / parseFloat(getComputedStyle(row).lineHeight)),
+        pageOverflow: root.scrollWidth - root.clientWidth,
+      };
+    });
+  }
+
   /** An entity dashboard shows no project-wide validation card. */
   async expectNoValidationCard() {
     await expect(this.page.locator('.validation-card')).toHaveCount(0);

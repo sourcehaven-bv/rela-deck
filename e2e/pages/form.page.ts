@@ -1012,6 +1012,10 @@ export class FormPage extends BasePage {
     return this.templateSelector.getByLabel("Template");
   }
 
+  async expectTemplateLabel(label: string) {
+    await expect(this.templateSelector.getByLabel(label)).toBeVisible();
+  }
+
   async templateSelectorVisible(): Promise<boolean> {
     return this.templateSelector.isVisible().catch(() => false);
   }

@@ -60,6 +60,14 @@ export class CommentsPage extends BasePage {
     return this.page.locator(".ci-pop .ci-body");
   }
 
+  /** Asserts whether the comments panel under the entity is open. */
+  async expectPanelOpen(open: boolean) {
+    await expect(this.page.locator(".comments-panel .panel-header")).toHaveAttribute(
+      "aria-expanded",
+      String(open),
+    );
+  }
+
   /** The count shown on a field's indicator, or null when it has none. */
   async fieldCommentCount(property: string): Promise<string | null> {
     const badge = this.fieldIndicator(property).locator(".ci-count");

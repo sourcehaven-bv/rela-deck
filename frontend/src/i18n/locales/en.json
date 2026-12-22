@@ -243,6 +243,10 @@
     "unexpectedResponse": "The server sent a page instead of data. Your session may have ended. Reload the page."
   },
   "dashboard": {
+    "checklist": {
+      "done": "\"{title}\" is done.",
+      "unavailable": "You cannot tick items right now. Reload the page to try again."
+    },
     "openList": "Open the list",
     "viewInSearch": "View in search",
     "cardFailed": "This card could not be loaded.",

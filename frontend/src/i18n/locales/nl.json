@@ -243,6 +243,10 @@
     "unexpectedResponse": "De server stuurde een pagina in plaats van gegevens. Misschien is je sessie verlopen. Laad de pagina opnieuw."
   },
   "dashboard": {
+    "checklist": {
+      "done": "\"{title}\" is afgerond.",
+      "unavailable": "Afvinken lukt nu niet. Laad de pagina opnieuw om het nog eens te proberen."
+    },
     "openList": "Open de lijst",
     "viewInSearch": "Bekijk in zoeken",
     "cardFailed": "Deze kaart kon niet worden geladen.",

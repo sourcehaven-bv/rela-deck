@@ -1,0 +1,236 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { useToasts } from 'rela-components/components/feedback/useToasts'
+import { api } from '@/api/client'
+import { _setEntityPluralForTest } from '@/api/entities'
+import { ApiError } from '@/api/errors'
+import { useSchemaStore } from '@/stores/schema'
+import { formatDate } from '@/utils/format'
+import type { Entity } from '@/types'
+import DashboardChecklist from './DashboardChecklist.vue'
+
+vi.mock('@/api/client', () => ({ api: { get: vi.fn(), patch: vi.fn() } }))
+const get = vi.mocked(api.get)
+const patch = vi.mocked(api.patch)
+
+enableAutoUnmount(afterEach)
+
+function task(id: string, over: Partial<Entity> = {}): Entity {
+  return {
+    id,
+    type: 'task',
+    _title: `Task ${id}`,
+    properties: { title: `Task ${id}`, status: 'doing', due: '2026-12-01' },
+    _self: `/api/v1/tasks/${id}`,
+    _actions: { update: true, delete: true },
+    _versions: { properties: { status: `v1-${id}` } },
+    ...over,
+  }
+}
+
+function listed(...data: Entity[]) {
+  get.mockImplementation(async (path: string) =>
+    path === '/tasks'
+      ? { data, meta: { total: data.length, page: 1, per_page: 100, has_more: false } }
+      : {}
+  )
+}
+
+/** Answers a PATCH with the entity it leaves behind. */
+function saves(entity: Entity, version: string) {
+  patch.mockImplementationOnce(async (_path, body) => ({
+    ...entity,
+    properties: { ...entity.properties, ...(body as Entity).properties },
+    _versions: { properties: { status: version } },
+  }))
+}
+
+async function render(rows: Entity[], world?: string) {
+  const wrapper = mount(DashboardChecklist, {
+    attachTo: document.body,
+    props: {
+      config: { list: 'mine', property: 'status', done: 'done', date: 'due' },
+      card: {
+        title: 'Mine',
+        list: 'mine',
+        display: 'table',
+        index: 0,
+        sort: [{ property: 'due', direction: 'asc' }],
+      },
+      rows,
+      world,
+      labelledBy: 'heading',
+    },
+    global: { stubs: { 'router-link': { props: ['to'], template: '<a :href="to"><slot/></a>' } } },
+  })
+  await flushPromises()
+  const boxes = () => wrapper.findAll<HTMLInputElement>('input[type="checkbox"]')
+  return {
+    wrapper,
+    boxes,
+    state: () => boxes().map((b) => [b.element.checked, b.element.disabled]),
+  }
+}
+
+const toasts = () => useToasts().toasts.value
+
+describe('DashboardChecklist', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    get.mockReset()
+    patch.mockReset()
+    for (const t of [...toasts()]) useToasts().dismiss(t.id)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    _setEntityPluralForTest('task', 'tasks')
+    const store = useSchemaStore()
+    store.lists.set('mine', {
+      entity: 'task',
+      title: 'Mine',
+      columns: [],
+      query_scope: 'open',
+    } as never)
+    store.entityTypes.set('task', {
+      label: 'Task',
+      properties: {
+        title: { type: 'string' },
+        due: { type: 'date' },
+        status: { type: 'state', values: ['todo', 'doing', 'done'], labels: { done: 'Done' } },
+      },
+    } as never)
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('shows a named box, a title link and the date', async () => {
+    listed(task('T-1'))
+    const { wrapper, state } = await render([task('T-1')])
+    expect(wrapper.get('label').text()).toBe('Done: Task T-1')
+    expect(wrapper.get('a').attributes('href')).toBe('/entity/task/T-1')
+    expect(wrapper.get('.checklist-date').text()).toBe(formatDate('2026-12-01'))
+    expect(wrapper.get('ul').attributes('aria-labelledby')).toBe('heading')
+    expect(state()).toEqual([[false, false]])
+  })
+
+  it('reads the permissions once, as the card reads its rows', async () => {
+    listed(task('T-1'), task('T-2'))
+    await render([task('T-1'), task('T-2')], 'live')
+    const reads = get.mock.calls.filter(([path]) => path === '/tasks')
+    expect(reads).toHaveLength(1)
+    expect(reads[0][1]).toMatchObject({
+      list_id: 'mine',
+      query_scope: 'open',
+      sort: 'due',
+      world: 'live',
+      per_page: 100,
+    })
+  })
+
+  it.each<[string, Partial<Entity>]>([
+    ['the row may not be updated', { _actions: { update: false, delete: false } }],
+    ['the property is read-only', { _fields: { status: { writable: false } } }],
+    ['the value is refused', { _fields: { status: { writable: true, options: { done: false } } } }],
+    ['the property is hidden', { _redacted: ['status'], properties: {} }],
+    ['the row was done from the start', { properties: { status: 'done' } }],
+  ])('locks the box when %s', async (_name, over) => {
+    listed(task('T-1', over))
+    const { boxes } = await render([task('T-1')])
+    expect(boxes()[0].element.disabled).toBe(true)
+  })
+
+  it('locks a row the list does not return, and says so when the read fails', async () => {
+    listed(task('T-1'))
+    const partial = await render([task('T-1'), task('T-2')])
+    expect(partial.state()).toEqual([
+      [false, false],
+      [false, true],
+    ])
+    get.mockRejectedValue(new Error('down'))
+    const failed = await render([task('T-1')])
+    expect(failed.state()).toEqual([[false, true]])
+    expect(failed.wrapper.get('[role="status"]').text()).toContain('cannot tick')
+  })
+
+  it('ticks with a guarded PATCH and undoes it against the new version', async () => {
+    listed(task('T-1'))
+    const { boxes, state } = await render([task('T-1')])
+    saves(task('T-1'), 'v2')
+    await boxes()[0].setValue(true)
+    expect(state()).toEqual([[true, false]])
+    await flushPromises()
+    expect(patch.mock.calls[0].slice(0, 2)).toEqual([
+      '/tasks/T-1',
+      { properties: { status: 'done' }, preconditions: { properties: { status: 'v1-T-1' } } },
+    ])
+    expect(state()).toEqual([[true, false]])
+    expect(toasts()).toHaveLength(1)
+    expect(toasts()[0].title).toBe('"Task T-1" is done.')
+
+    saves(task('T-1'), 'v3')
+    toasts()[0].action?.onAction()
+    await flushPromises()
+    expect(patch.mock.calls[1][1]).toEqual({
+      properties: { status: 'doing' },
+      preconditions: { properties: { status: 'v2' } },
+    })
+    expect(state()).toEqual([[false, false]])
+  })
+
+  it('writes to the face on screen', async () => {
+    const draft = task('T-1', { _self: '/api/v1/tasks/T-1@draft' })
+    listed(draft)
+    const { boxes } = await render([task('T-1')])
+    saves(draft, 'v2')
+    await boxes()[0].setValue(true)
+    await flushPromises()
+    expect(patch.mock.calls[0][0]).toBe('/tasks/T-1@draft')
+  })
+
+  it('reverts a refused tick, shows the error and reads the row again', async () => {
+    listed(task('T-1'))
+    const { boxes, state } = await render([task('T-1')])
+    patch.mockRejectedValueOnce(
+      new ApiError('Changed by someone else', { kind: 'http', status: 412, original: null })
+    )
+    listed(task('T-1', { _versions: { properties: { status: 'v9' } } }))
+    await boxes()[0].setValue(true)
+    await flushPromises()
+    expect(state()).toEqual([[false, false]])
+    expect(toasts().map((t) => t.tone)).toEqual(['danger'])
+
+    saves(task('T-1'), 'v10')
+    await boxes()[0].setValue(true)
+    await flushPromises()
+    expect(patch.mock.calls[1][1]).toMatchObject({
+      preconditions: { properties: { status: 'v9' } },
+    })
+  })
+
+  it('ignores a second click while the first is saving', async () => {
+    listed(task('T-1'))
+    const { boxes, state } = await render([task('T-1')])
+    let finish: (e: Entity) => void = () => {}
+    patch.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve as never)))
+    boxes()[0].element.click()
+    await flushPromises()
+    expect(state()).toEqual([[true, false]])
+    boxes()[0].element.click()
+    await flushPromises()
+    expect(state()).toEqual([[true, false]])
+    expect(patch).toHaveBeenCalledTimes(1)
+    finish(task('T-1', { properties: { status: 'done' } }))
+    await flushPromises()
+    expect(state()).toEqual([[true, false]])
+  })
+
+  it('offers no undo where the state machine has no way back', async () => {
+    const store = useSchemaStore()
+    vi.spyOn(store, 'movesForProperty').mockReturnValue({ doing: ['done'], done: [] })
+    listed(task('T-1'))
+    const { boxes, state } = await render([task('T-1')])
+    saves(task('T-1'), 'v2')
+    await boxes()[0].setValue(true)
+    await flushPromises()
+    expect(state()).toEqual([[true, true]])
+    expect(toasts()[0].action).toBeUndefined()
+  })
+})

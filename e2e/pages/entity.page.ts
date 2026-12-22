@@ -21,6 +21,29 @@ export class EntityPage extends BasePage {
     this.documentSelector = page.locator('.documents-panel .doc-select');
   }
 
+  /** The header with `ui.deck.entity_page.compact_header`: an Edit icon and
+   *  the "⋯" menu, with no other visible button. */
+  async expectCompactHeader() {
+    const actions = this.page.locator('.desktop-actions');
+    await expect(actions.getByRole('link', { name: 'Edit', exact: true })).toBeVisible();
+    await expect(actions.locator('a:visible, button:visible')).toHaveCount(2);
+    await expect(actions.getByText('Delete')).toBeHidden();
+  }
+
+  async openCompactMenu() {
+    await this.page.locator('.desktop-actions').getByTestId('entity-actions-menu').click();
+    await expect(this.page.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
+  }
+
+  async closeCompactMenu() {
+    await this.page.keyboard.press('Escape');
+    await expect(this.page.getByRole('menuitem', { name: 'Delete' })).toBeHidden();
+  }
+
+  async clickEditIcon() {
+    await this.page.getByTestId('edit-icon').click();
+  }
+
   /** Wait for the documents panel to render (the body becomes visible
    *  once the server responds with HTML). If the entity has no
    *  applicable docs, this waits in vain — callers should only invoke
