@@ -49,7 +49,8 @@ ui:
   deck:
     boards:
       task_board: { hide_card_ids: true }
-    entity_page: { compact_header: true, comments_open: true }
+    entity_pages:
+      task: { compact_header: true, comments_open: true }
     dot_colors: { green: "#24C067", red: "#F64644" }
     forms:
       create_task: { template_label: Kind }
@@ -58,8 +59,9 @@ ui:
 ```
 
 - `boards`: per kanban, `hide_card_ids` leaves the ID off the cards.
-- `entity_page`: `compact_header` shows Edit as an icon and moves the other
-  actions into the "⋯" menu. `comments_open` opens the comments panel.
+- `entity_pages`: per entity type, `compact_header` shows Edit as an icon and
+  moves the other actions, command buttons included, into the "⋯" menu.
+  `comments_open` opens the comments panel.
 - `dot_colors`: the color of the status dots, as a quoted `#rrggbb`. The
   names are `grey`, `red`, `orange`, `green`, `blue` and `purple`. Badges
   keep their color. Dark mode keeps the standard dots.
@@ -67,8 +69,12 @@ ui:
 - `checklists`: shows a dashboard's `display: table` card for `list` as rows
   with a checkbox, the title and `date`. Ticking a row sets `property` to
   `done`. Leave `dashboard` out for the default dashboard. `property` and
-  `list` must exist, and `date` must be a column of the card.
+  `list` must exist, and `date` must be a column of the card. `list` may leave
+  done rows out: a ticked row stays until the page loads again.
 
-The server refuses to start on an unknown key, board, form, dashboard or
-list, and on an invalid color. A checklist whose card, property, value or
-date does not fit is logged as an error, and its card stays a table.
+The server refuses to start on an unknown key, board, entity type, form,
+dashboard or list, and on an invalid color. A checklist whose card, property,
+value or date does not fit is logged as an error, and its card stays a table.
+
+The desktop app, tenant mode and a reload of `app.yaml` do not stop on an
+unknown entity type. They log it as an error and ignore the entry.

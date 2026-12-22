@@ -23,7 +23,7 @@ func main() {
 	if code != 0 {
 		os.Exit(code)
 	}
-	os.Exit(relaserver.Main(context.Background(), os.Args, opts...))
+	os.Exit(serverui.Run(func() int { return relaserver.Main(context.Background(), os.Args, opts...) }))
 }
 
 // uiOptions serves the embedded web UI, or exits 1 when the binary embeds

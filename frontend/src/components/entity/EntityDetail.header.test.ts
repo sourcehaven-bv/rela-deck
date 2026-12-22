@@ -18,10 +18,11 @@ import { REFUSAL, accessRefusal, resetAccessForTest } from '@/api/workspaceAcces
 // fit beside the title moves its secondary actions into the "⋯" menu.
 
 const fetchViewMock = vi.fn()
+const commands = { value: [] as Array<{ id: string; label: string }> }
 vi.mock('@/api', async (orig) => ({
   ...(await orig<typeof import('@/api')>()),
   fetchView: (...a: unknown[]) => fetchViewMock(...a),
-  getCommands: async () => [],
+  getCommands: async () => commands.value,
 }))
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -87,6 +88,7 @@ describe('EntityDetail header actions', () => {
 
   afterEach(() => {
     workspaceReadOnly.value = false
+    commands.value = []
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
     document.body.innerHTML = ''
@@ -165,7 +167,7 @@ describe('EntityDetail header actions', () => {
   it('keeps only the edit icon and the menu with compact_header, at any width', async () => {
     const store = useSchemaStore()
     store.forms.set('edit_topic', { entity: 'topic' } as never)
-    store.deck = { entity_page: { compact_header: true } }
+    store.deck = { entity_pages: { topic: { compact_header: true } } }
     const w = await mountDetail()
     const edit = w.get('.desktop-actions [data-testid="edit-icon"]')
     expect(edit.attributes('aria-label')).toBe('Edit')
@@ -175,6 +177,23 @@ describe('EntityDetail header actions', () => {
     expect(ids).toEqual(expect.arrayContaining(['delete', 'convert:topic-naar-opdracht']))
     expect(ids).not.toContain('edit')
     expect(desktopLabels(w).filter(Boolean)).toEqual([])
+  })
+
+  it('leaves the command buttons in the header of a type that is not listed', async () => {
+    commands.value = [{ id: 'adopt', label: 'Adopt' }]
+    const store = useSchemaStore()
+    store.forms.set('edit_topic', { entity: 'topic' } as never)
+    store.deck = { entity_pages: { task: { compact_header: true } } }
+    const other = await mountDetail()
+    expect(desktopLabels(other)).toEqual(expect.arrayContaining(['Adopt', 'Edit E']))
+    expect(other.find('[data-testid="edit-icon"]').exists()).toBe(false)
+    other.unmount()
+
+    store.deck = { entity_pages: { topic: { compact_header: true } } }
+    const listed = await mountDetail()
+    expect(desktopLabels(listed)).not.toContain('Adopt')
+    const menu = listed.find('.desktop-actions').findComponent(EntityActionsMenu)
+    expect((menu.props('actions') as EntityAction[]).map((a) => a.label)).toContain('Adopt')
   })
 
   it('offers no edit, duplicate, delete or conversion in a read-only workspace', async () => {

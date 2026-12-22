@@ -27,9 +27,10 @@ type Config struct {
 	// QuickEntry is nil when `ui.deck.quick_entry:` is not set.
 	QuickEntry *QuickEntry
 	About      AboutConfig
-	// Boards and Forms are keyed by kanban id and form id.
-	Boards     map[string]Board
-	EntityPage EntityPage
+	// Boards, EntityPages and Forms are keyed by kanban id, entity type and
+	// form id.
+	Boards      map[string]Board
+	EntityPages map[string]EntityPage
 	// DotColors maps a name of [DotColorNames] to a #rrggbb color.
 	DotColors  map[string]string
 	Forms      map[string]Form
@@ -38,18 +39,18 @@ type Config struct {
 
 // deckKeys are the keys `ui.deck:` accepts.
 var deckKeys = []string{
-	"quick_entry", "about", "boards", "entity_page", "dot_colors", "forms", "checklists",
+	"quick_entry", "about", "boards", "entity_pages", "dot_colors", "forms", "checklists",
 }
 
 // block is `ui.deck:` with each key still raw.
 type block struct {
-	QuickEntry uiconf.UISection `yaml:"quick_entry"`
-	About      uiconf.UISection `yaml:"about"`
-	Boards     uiconf.UISection `yaml:"boards"`
-	EntityPage uiconf.UISection `yaml:"entity_page"`
-	DotColors  uiconf.UISection `yaml:"dot_colors"`
-	Forms      uiconf.UISection `yaml:"forms"`
-	Checklists uiconf.UISection `yaml:"checklists"`
+	QuickEntry  uiconf.UISection `yaml:"quick_entry"`
+	About       uiconf.UISection `yaml:"about"`
+	Boards      uiconf.UISection `yaml:"boards"`
+	EntityPages uiconf.UISection `yaml:"entity_pages"`
+	DotColors   uiconf.UISection `yaml:"dot_colors"`
+	Forms       uiconf.UISection `yaml:"forms"`
+	Checklists  uiconf.UISection `yaml:"checklists"`
 }
 
 // Of decodes `ui.deck:` of cfg. The block passed validation when cfg
@@ -99,7 +100,7 @@ func decode(sec uiconf.UISection) (Config, error) {
 	}{
 		{"about", b.About, &out.About},
 		{"boards", b.Boards, &out.Boards},
-		{"entity_page", b.EntityPage, &out.EntityPage},
+		{"entity_pages", b.EntityPages, &out.EntityPages},
 		{"dot_colors", b.DotColors, &out.DotColors},
 		{"forms", b.Forms, &out.Forms},
 		{"checklists", b.Checklists, &out.Checklists},
@@ -159,9 +160,8 @@ func unknownKeys(sec uiconf.UISection) []string {
 	about, _ := raw["about"].(map[string]any)
 	errs = append(errs, uiconf.UnknownKeysIn("about", about, aboutKeys)...)
 	errs = append(errs, uiconf.UnknownKeysInList("about.links", about["links"], aboutLinkKeys)...)
-	page, _ := raw["entity_page"].(map[string]any)
-	errs = append(errs, uiconf.UnknownKeysIn("entity_page", page, entityPageKeys)...)
 	errs = append(errs, unknownEntryKeys("boards", raw["boards"], boardKeys)...)
+	errs = append(errs, unknownEntryKeys("entity_pages", raw["entity_pages"], entityPageKeys)...)
 	errs = append(errs, unknownEntryKeys("forms", raw["forms"], formKeys)...)
 	return append(errs, uiconf.UnknownKeysInList("checklists", raw["checklists"], checklistKeys)...)
 }

@@ -32,7 +32,8 @@ ui:
   deck:
     boards:
       feature-board: { hide_card_ids: true }
-    entity_page: { compact_header: true, comments_open: true }
+    entity_pages:
+      feature: { compact_header: true, comments_open: true }
     dot_colors: { purple: "#112233", green: "#24C067" }
     forms:
       feature: { template_label: "Kind of feature" }
@@ -44,6 +45,10 @@ const TODO_LIST = `lists:
   todo:
     entity_type: task
     title: "To do"
+    filters:
+      - property: status
+        operator: "!="
+        value: done
     columns:
       - property: title
       - property: status
@@ -78,7 +83,61 @@ const test = base.extend({
   },
 });
 
+/** The user may update a task, but not its status. */
+const NO_STATUS_ACL = `roles:
+  worker:
+    read: ["*"]
+    update: [task]
+    fields:
+      task:
+        - field: title
+assignments:
+  e2e@example.com: worker
+`;
+
+const lockedTest = test.extend({
+  testProject: async ({ testProject }, use) => {
+    fs.writeFileSync(path.join(testProject, "acl.yaml"), NO_STATUS_ACL);
+    await use(testProject);
+  },
+});
+
 test.describe("Dashboard checklist", () => {
+  lockedTest("a reader who may not change the status gets a locked box", async ({ appPage }) => {
+    const dashboard = new DashboardPage(appPage);
+    const verdicts = dashboard.waitForChecklistPermissions();
+    await dashboard.navigateNamed("mine");
+    await verdicts;
+    await expect(dashboard.checklistBox("done", LONG)).toBeVisible();
+    await expect(dashboard.checklistBox("done", LONG)).toBeDisabled();
+    await expect(dashboard.checklistNote).toHaveCount(0);
+  });
+
+  test("a refused tick leaves an earlier tick in place, which can still be undone", async ({
+    appPage,
+    api,
+  }) => {
+    const other = "Write unit tests";
+    const dashboard = new DashboardPage(appPage);
+    await dashboard.navigateNamed("mine");
+    expect(await dashboard.tickChecklistRow(LONG)).toBe(200);
+    await expect(dashboard.checklistBox("done", LONG)).toBeEnabled();
+
+    await api.updateEntity("tasks", "TASK-001", { status: "approved" });
+    expect(await dashboard.tickChecklistRow(other)).toBeGreaterThanOrEqual(400);
+    await expect(dashboard.errorToast).toBeVisible();
+    await expect(dashboard.checklistBox("done", other)).not.toBeChecked();
+    await expect(dashboard.checklistBox("done", other)).toBeEnabled();
+    await expect(dashboard.checklistBox("done", LONG)).toBeChecked();
+
+    expect(await dashboard.undoFromToast()).toBe(200);
+    await expect(dashboard.checklistBox("done", LONG)).not.toBeChecked();
+    expect((await api.getEntity("tasks", "TASK-002")).properties.status).toBe("in_progress");
+
+    expect(await dashboard.tickChecklistRow(other)).toBe(200);
+    expect((await api.getEntity("tasks", "TASK-001")).properties.status).toBe("done");
+  });
+
   test("a tick is saved, stays in view and can be undone", async ({ appPage, api }) => {
     const dashboard = new DashboardPage(appPage);
     await dashboard.navigateNamed("mine");
@@ -161,6 +220,14 @@ test.describe("ui.deck display settings", () => {
     await entity.closeCompactMenu();
     await entity.clickEditIcon();
     await expect(appPage).toHaveURL(/\/form\/feature\/FEAT-001/);
+  });
+
+  test("the page of a type that is not listed keeps its full header", async ({ appPage }) => {
+    const entity = new EntityPage(appPage);
+    const comments = new CommentsPage(appPage);
+    await entity.navigateToEntity("bug", "BUG-001");
+    await entity.expectFullHeader();
+    await comments.expectPanelOpen(false);
   });
 
   test("the form names its template field", async ({ appPage }) => {

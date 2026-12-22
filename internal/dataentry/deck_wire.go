@@ -2,6 +2,7 @@ package dataentry
 
 import (
 	"log/slog"
+	"slices"
 
 	"github.com/Sourcehaven-BV/rela-deck/internal/dataentry/uiconfig"
 	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
@@ -18,11 +19,11 @@ type configWire struct {
 }
 
 type deckWire struct {
-	Boards     map[string]boardWire `json:"boards,omitempty"`
-	EntityPage *entityPageWire      `json:"entity_page,omitempty"`
-	DotColors  map[string]string    `json:"dot_colors,omitempty"`
-	Forms      map[string]formWire  `json:"forms,omitempty"`
-	Checklists []checklistWire      `json:"checklists,omitempty"`
+	Boards      map[string]boardWire      `json:"boards,omitempty"`
+	EntityPages map[string]entityPageWire `json:"entity_pages,omitempty"`
+	DotColors   map[string]string         `json:"dot_colors,omitempty"`
+	Forms       map[string]formWire       `json:"forms,omitempty"`
+	Checklists  []checklistWire           `json:"checklists,omitempty"`
 }
 
 type boardWire struct {
@@ -48,9 +49,10 @@ type checklistWire struct {
 
 // newDeckWire projects the display settings of ui. A checklist that does not
 // fit its dashboard in api or the schema is logged and left out, so its card
-// stays an ordinary table: the load-time validator cannot see either.
+// stays an ordinary table, and so is an entity page of an unknown type: the
+// load-time validator cannot see either.
 //
-// Nil: a nil schema is not called without checklists; the result is nil when
+// Nil: a nil schema is not called without checklists or entity pages; the result is nil when
 // ui has no display settings.
 func newDeckWire(ui uiconfig.Config, api v1.Config, schema func() uihost.SchemaSummary) *deckWire {
 	var out deckWire
@@ -61,9 +63,9 @@ func newDeckWire(ui uiconfig.Config, api v1.Config, schema func() uihost.SchemaS
 		}
 		out.Boards[id], set = boardWire(b), true
 	}
-	if ui.EntityPage != (uiconfig.EntityPage{}) {
-		page := entityPageWire(ui.EntityPage)
-		out.EntityPage, set = &page, true
+	if len(ui.EntityPages) > 0 {
+		out.EntityPages = entityPagesWire(ui, schema().EntityTypes)
+		set = set || len(out.EntityPages) > 0
 	}
 	if len(ui.DotColors) > 0 {
 		out.DotColors, set = ui.DotColors, true
@@ -82,6 +84,19 @@ func newDeckWire(ui uiconfig.Config, api v1.Config, schema func() uihost.SchemaS
 		return nil
 	}
 	return &out
+}
+
+func entityPagesWire(ui uiconfig.Config, types []string) map[string]entityPageWire {
+	if err := ui.CheckEntityTypes(types); err != nil {
+		slog.Error("dataentry: ui.deck.entity_pages entries not used", "err", err)
+	}
+	out := map[string]entityPageWire{}
+	for id, p := range ui.EntityPages {
+		if slices.Contains(types, id) {
+			out[id] = entityPageWire(p)
+		}
+	}
+	return out
 }
 
 func checklistsWire(lists []uiconfig.Checklist, api v1.Config, schema uihost.SchemaSummary) []checklistWire {

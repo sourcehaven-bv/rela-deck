@@ -86,11 +86,12 @@ beforeEach(() => {
 
 describe('CommentsPanel', () => {
   it.each([
-    [undefined, 'false'],
-    [true, 'true'],
-  ])('starts open only with comments_open (%s)', async (comments_open, want) => {
+    ['no setting', {}, 'false'],
+    ['the setting on this type', { ticket: { comments_open: true } }, 'true'],
+    ['the setting on another type', { other: { comments_open: true } }, 'false'],
+  ])('starts open only for a type with comments_open: %s', async (_name, entity_pages, want) => {
     seedType()
-    useSchemaStore().deck = { entity_page: { comments_open } }
+    useSchemaStore().deck = { entity_pages }
     const w = await mountPanel([], false)
     expect(w.get('.panel-header').attributes('aria-expanded')).toBe(want)
   })

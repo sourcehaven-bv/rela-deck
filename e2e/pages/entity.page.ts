@@ -21,13 +21,20 @@ export class EntityPage extends BasePage {
     this.documentSelector = page.locator('.documents-panel .doc-select');
   }
 
-  /** The header with `ui.deck.entity_page.compact_header`: an Edit icon and
+  /** The header with `ui.deck.entity_pages.<type>.compact_header`: an Edit icon and
    *  the "⋯" menu, with no other visible button. */
   async expectCompactHeader() {
     const actions = this.page.locator('.desktop-actions');
     await expect(actions.getByRole('link', { name: 'Edit', exact: true })).toBeVisible();
     await expect(actions.locator('a:visible, button:visible')).toHaveCount(2);
     await expect(actions.getByText('Delete')).toBeHidden();
+  }
+
+  /** The header without the compact setting: Edit is a text button. */
+  async expectFullHeader() {
+    const actions = this.page.locator('.desktop-actions');
+    await expect(actions.getByText('Edit', { exact: true })).toBeVisible();
+    await expect(actions.getByTestId('edit-icon')).toHaveCount(0);
   }
 
   async openCompactMenu() {

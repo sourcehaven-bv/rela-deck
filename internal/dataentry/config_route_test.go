@@ -100,10 +100,11 @@ func TestConfigRoute_Errors(t *testing.T) {
 
 // TestConfigRoute_Deck pins the JSON of the display settings, which the SPA
 // reads (frontend/src/types/deck.ts), and that a checklist the dashboard or
-// the schema does not support is left out while the rest is served.
+// the schema does not support, and an entity page of an unknown type, are left
+// out while the rest is served.
 func TestConfigRoute_Deck(t *testing.T) {
 	cfg := configFrom(t, "ui:\n  deck:\n    boards: {work: {hide_card_ids: true}}\n"+
-		"    entity_page: {compact_header: true}\n    dot_colors: {red: \"#F64644\"}\n"+
+		"    entity_pages: {crm.todo: {compact_header: true}, gone: {compact_header: true}}\n    dot_colors: {red: \"#F64644\"}\n"+
 		"    forms: {new_todo: {template_label: Soort}}\n    checklists:\n"+
 		"      - {dashboard: mine, list: todos, property: status, done: done, date: due}\n"+
 		"      - {list: todos, property: status, done: done}\n"+
@@ -119,7 +120,7 @@ func TestConfigRoute_Deck(t *testing.T) {
 			Config:    cfg,
 			APIConfig: func(*http.Request) v1.Config { return api },
 			Schema: func() uihost.SchemaSummary {
-				return uihost.SchemaSummary{Properties: []uihost.PropertySummary{
+				return uihost.SchemaSummary{EntityTypes: []string{"crm.todo", "todo"}, Properties: []uihost.PropertySummary{
 					{Name: "status", Values: []string{"open", "done"}},
 				}}
 			},
@@ -133,7 +134,7 @@ func TestConfigRoute_Deck(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	want := `{"boards":{"work":{"hide_card_ids":true}},"entity_page":{"compact_header":true},` +
+	want := `{"boards":{"work":{"hide_card_ids":true}},"entity_pages":{"crm.todo":{"compact_header":true}},` +
 		`"dot_colors":{"red":"#F64644"},"forms":{"new_todo":{"template_label":"Soort"}},` +
 		`"checklists":[{"dashboard":"mine","list":"todos","property":"status","done":"done","date":"due"}]}`
 	if string(got.Deck) != want {

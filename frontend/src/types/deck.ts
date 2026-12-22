@@ -1,13 +1,14 @@
 /**
  * The display settings of app.yaml `ui.deck:`, served as `deck` on
  * `/_config` (Go: deckWire). The server checked them, so an id here names a
- * configured board, form, dashboard or list. All of it is presentation; no
+ * configured board, entity type, form, dashboard or list. All of it is presentation; no
  * setting grants or withholds access.
  */
 export interface DeckSettings {
   /** By kanban id. */
   boards?: Record<string, { hide_card_ids?: boolean }>
-  entity_page?: { compact_header?: boolean; comments_open?: boolean }
+  /** By entity type. */
+  entity_pages?: Record<string, { compact_header?: boolean; comments_open?: boolean }>
   /** `#rrggbb` per status dot color; read by RlStatusDot, in light mode only. */
   dot_colors?: Partial<Record<DotColorName, string>>
   /** By form id. */

@@ -60,7 +60,7 @@ func TestValidate_UIDeck(t *testing.T) {
 		{"about link unknown key", "ui: {deck: {about: {links: [{label: x, url: /x, href: /y}]}}}",
 			`ui.deck.about.links[0]: unknown key "href"`},
 		{"settings", "ui:\n  deck:\n    boards: {work: {hide_card_ids: true}}\n" +
-			"    entity_page: {compact_header: true, comments_open: true}\n" +
+			"    entity_pages: {crm.todo: {compact_header: true, comments_open: true}}\n" +
 			"    dot_colors: {grey: \"#848791\", green: \"#24c067\"}\n    forms: {new_todo: {template_label: Soort}}\n" +
 			"    checklists: [{dashboard: mine, list: my_todos, property: status, done: done, date: due}]\n", ""},
 		{"checklist on the default dashboard", "ui: {deck: {checklists: [{list: my_todos, property: status, done: done}]}}", ""},
@@ -69,8 +69,11 @@ func TestValidate_UIDeck(t *testing.T) {
 		{"board unknown key", "ui: {deck: {boards: {work: {hide_ids: true}}}}",
 			`ui.deck.boards.work: unknown key "hide_ids"`},
 		{"board wrong type", "ui: {deck: {boards: {work: {hide_card_ids: maybe}}}}", "ui.deck.boards:"},
-		{"entity page unknown key", "ui: {deck: {entity_page: {compact: true}}}",
-			`ui.deck.entity_page: unknown key "compact"`},
+		{"entity page unknown key", "ui: {deck: {entity_pages: {crm.todo: {compact: true}}}}",
+			`ui.deck.entity_pages.crm.todo: unknown key "compact"`},
+		{"entity page without a type", "ui: {deck: {entity_pages: {compact_header: true}}}", "ui.deck.entity_pages:"},
+		{"entity page for every type", "ui: {deck: {entity_page: {compact_header: true}}}",
+			`ui.deck: unknown key "entity_page"`},
 		{"unknown dot name", "ui: {deck: {dot_colors: {amber: '#ff8d00'}}}", `ui.deck.dot_colors: unknown color "amber"`},
 		{"named color", "ui: {deck: {dot_colors: {red: crimson}}}", `ui.deck.dot_colors.red: "crimson"`},
 		{"short color", "ui: {deck: {dot_colors: {red: '#f00'}}}", `ui.deck.dot_colors.red: "#f00"`},
@@ -110,6 +113,19 @@ func TestValidate_UIDeck(t *testing.T) {
 				t.Fatalf("error = %v, want it to contain %q", err, tc.wantErr)
 			}
 		})
+	}
+}
+
+func TestConfig_CheckEntityTypes(t *testing.T) {
+	cfg := Config{EntityPages: map[string]EntityPage{"todo": {}, "nope": {}, "gone": {}}}
+	err := cfg.CheckEntityTypes([]string{"todo"})
+	want := "ui.deck.entity_pages: references unknown entity type \"gone\"\n" +
+		"ui.deck.entity_pages: references unknown entity type \"nope\""
+	if err == nil || err.Error() != want {
+		t.Errorf("CheckEntityTypes = %v, want %s", err, want)
+	}
+	if err := cfg.CheckEntityTypes([]string{"gone", "nope", "todo"}); err != nil {
+		t.Errorf("known types refused: %v", err)
 	}
 }
 

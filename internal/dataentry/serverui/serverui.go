@@ -12,7 +12,7 @@ import (
 // Options returns the relaserver options that serve the embedded web UI
 // for the command line args. The tenant admin command serves nothing, so
 // it gets no options. Otherwise it fails when the binary embeds no SPA, so
-// a broken build stops at start.
+// a broken build stops at start. Run the server inside [Run].
 func Options(args []string) ([]relaserver.Option, error) {
 	if len(args) > 1 && args[1] == "tenant" {
 		return nil, nil
@@ -20,9 +20,10 @@ func Options(args []string) ([]relaserver.Option, error) {
 	if err := dataentry.CheckEmbeddedSPA(); err != nil {
 		return nil, fmt.Errorf("embedded SPA check failed: %w", err)
 	}
+	var guard startGuard
 	return []relaserver.Option{
-		relaserver.WithUI(dataentry.Builder()),
+		relaserver.WithUI(guard.builder(dataentry.Builder())),
 		relaserver.WithCollab(dataentry.EmbeddedBuildID()),
-		relaserver.WithTenantShell(dataentry.TenantShell),
+		relaserver.WithTenantShell(guard.tenantShell),
 	}, nil
 }

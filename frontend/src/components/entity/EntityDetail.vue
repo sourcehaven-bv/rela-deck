@@ -2035,9 +2035,11 @@ const headerActionsEl = ref<HTMLElement | null>(null)
 const { compact: actionsOverflow } = useActionsFit(headerEl, headerInfoEl, headerActionsEl, () =>
   actions.value.map((a) => a.id).join('|')
 )
-// `ui.deck.entity_page.compact_header`: Edit is an icon and everything else,
+// `ui.deck.entity_pages.<type>.compact_header`: Edit is an icon and everything else,
 // the commands included, is in the menu, at any width.
-const compactHeader = computed(() => schemaStore.deck.entity_page?.compact_header === true)
+const compactHeader = computed(
+  () => schemaStore.deck.entity_pages?.[entityType]?.compact_header === true
+)
 const compactActions = computed(() => compactHeader.value || actionsOverflow.value)
 const compactOverflowActions = computed(() =>
   actions.value.filter(

@@ -1,6 +1,7 @@
 package uiconfig
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"regexp"
@@ -17,7 +18,7 @@ type Board struct {
 	HideCardIDs bool `yaml:"hide_card_ids"`
 }
 
-// EntityPage is `ui.deck.entity_page:`, which applies to every entity page.
+// EntityPage is `ui.deck.entity_pages.<entity type>:`.
 type EntityPage struct {
 	// CompactHeader draws Edit as an icon and puts the other actions in the
 	// "more actions" menu, also where the full row fits.
@@ -88,6 +89,21 @@ func validateSettings(ui Config, cfg *uiconf.Config) []string {
 		}
 	}
 	return append(errs, validateChecklists(ui.Checklists, cfg)...)
+}
+
+// CheckEntityTypes reports the keys of `ui.deck.entity_pages:` that types,
+// the entity types of the schema, lacks. The load-time validator cannot read
+// the schema, so the server start calls this.
+//
+// Nil: types accepted, and every key is unknown.
+func (c Config) CheckEntityTypes(types []string) error {
+	var errs []error
+	for _, id := range slices.Sorted(maps.Keys(c.EntityPages)) {
+		if !slices.Contains(types, id) {
+			errs = append(errs, fmt.Errorf("ui.deck.entity_pages: references unknown entity type %q", id))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // validateChecklists checks what cfg alone can tell. The card, its columns
