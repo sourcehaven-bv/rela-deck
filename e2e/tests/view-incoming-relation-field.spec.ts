@@ -29,6 +29,7 @@ const SECTION = `      - heading: "People"
         source: entry
         display: properties
         render: input
+        hide_empty_fields: true
         fields:
           - relation: owns
             direction: incoming
@@ -100,6 +101,25 @@ withPermissions('assign')('a user with the right replaces, removes and adds the 
   await entity.chooseRelationFieldRow('Anna');
   await entity.navigateToEntity('task', SEED.tasks.writeUnitTests);
   await entity.expectRelationFieldLinks('People', KEY, ['Anna']);
+});
+
+// TASK-002 has no owner, and the section has only this field.
+withPermissions('assign')('an empty field stays for a user who can fill it', async ({ appPage }) => {
+  const entity = new EntityPage(appPage);
+  await entity.navigateToEntity('task', 'TASK-002');
+  await entity.expectRelationFieldButton('People', KEY, 'Change Owner: none');
+  await entity.expectNoEmptyFieldsToggle('People');
+  await entity.expectNoValuesLine('People', false);
+  await entity.openRelationFieldMenu('People', KEY, ['Anna', 'Bram']);
+  await entity.chooseRelationFieldRow('Anna');
+  await entity.expectRelationFieldLinks('People', KEY, ['Anna']);
+});
+
+withPermissions('')('an empty field hides for a user who cannot fill it', async ({ appPage }) => {
+  const entity = new EntityPage(appPage);
+  await entity.navigateToEntity('task', 'TASK-002');
+  await entity.expectSectionLacksProperty('People', KEY);
+  await entity.expectNoValuesLine('People', true);
 });
 
 withPermissions('')('a user without the right sees the owner and cannot change it', async ({ appPage }) => {

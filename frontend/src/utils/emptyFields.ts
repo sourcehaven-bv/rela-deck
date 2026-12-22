@@ -42,7 +42,22 @@ export interface EmptyFieldContext {
   attachments?: Record<string, unknown[]>
   fieldVerdicts?: Record<string, FieldAffordance>
   hasComments: (property: string) => boolean
+  /** Whether a write can name this relation from its target's side. */
+  canWriteIncoming: (relation: string) => boolean
   getPropertyDef: (entityType: string, property: string) => PropertyDef | undefined
+}
+
+function isFillableIncoming(
+  field: ViewSectionField,
+  relation: string,
+  ctx: EmptyFieldContext
+): boolean {
+  return (
+    field.direction === 'incoming' &&
+    field.render === 'input' &&
+    field.creatable === true &&
+    ctx.canWriteIncoming(relation)
+  )
 }
 
 /**
@@ -51,10 +66,12 @@ export interface EmptyFieldContext {
  * A field `visible:` redacts counts as empty: the page shows it as "Empty"
  * anyway, and the decision reads only `_redacted`, never the hidden value.
  * A field stays when it is locked by git-crypt, has comments, or is required
- * and editable in place.
+ * and editable in place. So does an incoming relation the reader can fill.
  */
 export function isFieldEmpty(field: ViewSectionField, ctx: EmptyFieldContext): boolean {
-  if (field.relation) return (field.targets ?? []).length === 0
+  if (field.relation) {
+    return (field.targets ?? []).length === 0 && !isFillableIncoming(field, field.relation, ctx)
+  }
   const property = field.property
   if (!property || field.inaccessible) return false
   if (ctx.hasComments(property)) return false

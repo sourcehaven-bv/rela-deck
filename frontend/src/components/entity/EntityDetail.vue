@@ -556,6 +556,7 @@ const {
   hasComments: (property) => commentsByProperty.value.has(property),
   comments: () => commentsByProperty.value,
   getPropertyDef,
+  getInverseName: (relation) => schemaStore.getInverseName(relation),
   toggleOffered: emptyFieldsOffered,
 })
 

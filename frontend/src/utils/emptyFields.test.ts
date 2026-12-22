@@ -16,6 +16,7 @@ function ctx(over: Partial<EmptyFieldContext> = {}): EmptyFieldContext {
     properties: {},
     hasComments: () => false,
     getPropertyDef: () => undefined,
+    canWriteIncoming: () => true,
     ...over,
   }
 }
@@ -93,6 +94,31 @@ describe('isFieldEmpty', () => {
         ctx()
       )
     ).toBe(false)
+  })
+})
+
+describe('isFieldEmpty, an incoming relation without targets', () => {
+  const fillable: ViewSectionField = {
+    relation: 'owner',
+    label: 'Owner',
+    direction: 'incoming',
+    render: 'input',
+    creatable: true,
+    removable: false,
+  }
+
+  it('stays when the reader can fill it', () => {
+    expect(isFieldEmpty(fillable, ctx())).toBe(false)
+  })
+
+  it.each<[string, Partial<ViewSectionField>, Partial<EmptyFieldContext>]>([
+    ['only removable', { creatable: false, removable: true }, {}],
+    ['without rights from an older server', { creatable: undefined, removable: undefined }, {}],
+    ['a display field', { render: 'display' }, {}],
+    ['outgoing', { direction: undefined }, {}],
+    ['without an inverse', {}, { canWriteIncoming: () => false }],
+  ])('counts as empty when it is %s', (_name, over, context) => {
+    expect(isFieldEmpty({ ...fillable, ...over }, ctx(context))).toBe(true)
   })
 })
 

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { nextTick, ref, shallowRef } from 'vue'
 import type { ViewSection } from '@/api/views'
 import type { Entity } from '@/types'
+import { workspaceReadOnly } from '@/api/workspaceReadOnly'
 import { useEmptyFieldHiding } from './useEmptyFieldHiding'
 import { reloadShowEmptyFields } from './useShowEmptyFields'
 
@@ -37,6 +38,7 @@ function setup(sec: ViewSection, initial: Entity) {
     hasComments: (property) => commented.value.includes(property),
     comments: () => commented.value,
     getPropertyDef: () => undefined,
+    getInverseName: (relation) => (relation === 'owns' ? 'has_owner' : undefined),
     toggleOffered: () => toggleOffered.value,
   })
   return { toggleOffered, entry, sections, commented, ...hiding }
@@ -46,6 +48,7 @@ describe('useEmptyFieldHiding', () => {
   beforeEach(() => {
     localStorage.clear()
     reloadShowEmptyFields()
+    workspaceReadOnly.value = false
   })
 
   it('hides empty fields only on a section that asks for it', () => {
@@ -129,6 +132,22 @@ describe('useEmptyFieldHiding', () => {
     const { allEmpty, emptyKeys } = setup(sec, entity('T-1', {}))
     expect(allEmpty(sec)).toBe(true)
     expect(emptyKeys(sec).size).toBe(1)
+  })
+
+  it.each([
+    ['owns', false, true],
+    ['no_inverse', false, false],
+    ['owns', true, false],
+  ])('incoming %s, workspace read-only %s: stays %s', (relation, readOnly, stays) => {
+    workspaceReadOnly.value = readOnly
+    const sec = section()
+    sec.fields = [
+      { relation, label: 'Owner', direction: 'incoming', render: 'input', creatable: true },
+    ]
+    const { allEmpty, emptyKeys, visibleFields } = setup(sec, entity('T-1', {}))
+    expect(visibleFields(sec)).toHaveLength(stays ? 1 : 0)
+    expect(emptyKeys(sec).size).toBe(stays ? 0 : 1)
+    expect(allEmpty(sec)).toBe(!stays)
   })
 
   it('keeps empty fields hidden where the toggle is not offered', () => {

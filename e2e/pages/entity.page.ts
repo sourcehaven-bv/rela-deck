@@ -283,6 +283,11 @@ export class EntityPage extends BasePage {
     await expect(this.emptyFieldsToggle(heading)).toHaveCount(0);
   }
 
+  /** The "No values" line of a section whose every field is hidden. */
+  async expectNoValuesLine(heading: string, shown: boolean) {
+    await expect(this.sectionByHeading(heading).locator('.empty-fields-none')).toHaveCount(shown ? 1 : 0);
+  }
+
   async clickEmptyFieldsToggle(heading: string) {
     await this.emptyFieldsToggle(heading).click();
   }

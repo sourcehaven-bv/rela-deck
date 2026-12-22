@@ -32,7 +32,10 @@ add.
 5. A refused write restores the old value and shows the error. A second pick
 during a save sends nothing.
 6. The field can be changed with the keyboard, and the button has a name.
-7. `hide_empty_fields` treats an empty field like an empty outgoing one. The
+7. Under `hide_empty_fields` an empty field stays when the reader can fill it:
+`render: input`, `creatable` and a known inverse id. It then does not count as
+hidden, so it adds nothing to the button and its section shows no "No values".
+Without that right it hides like an empty outgoing one. The
 button that shows the empty fields is absent when the reader may update the
 entity and its edit form has all of them. A form field counts only for the same
 direction of the relation.
