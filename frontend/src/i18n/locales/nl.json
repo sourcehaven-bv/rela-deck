@@ -243,6 +243,10 @@
     "unexpectedResponse": "De server stuurde een pagina in plaats van gegevens. Misschien is je sessie verlopen. Laad de pagina opnieuw."
   },
   "dashboard": {
+    "checklist": {
+      "done": "\"{title}\" is afgerond.",
+      "unavailable": "Afvinken lukt nu niet. Laad de pagina opnieuw om het nog eens te proberen."
+    },
     "openList": "Open de lijst",
     "viewInSearch": "Bekijk in zoeken",
     "cardFailed": "Deze kaart kon niet worden geladen.",
@@ -1459,6 +1463,8 @@
     "noCards": "Geen dashboardkaarten om te tonen.",
     "noResults": "Geen resultaten",
     "validation": "Validatie",
+    "validationLoading": "Project controleren…",
+    "validationFailed": "De validatie kon niet worden geladen.",
     "viewAnalysis": "Volledige analyse bekijken",
     "allPassed": "Alle controles geslaagd",
     "errors": "{n} fout | {n} fouten",
@@ -1749,6 +1755,8 @@
       "op": {
         "created": "Aangemaakt",
         "changed": "Gewijzigd",
+        "saved": "Opgeslagen",
+        "textChanged": "Tekst gewijzigd",
         "deleted": "Verwijderd",
         "renamed": "Hernoemd",
         "converted": "Omgezet",

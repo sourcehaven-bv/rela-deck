@@ -294,6 +294,25 @@ export class KanbanPage extends BasePage {
     );
   }
 
+  private columnDot(columnName: string): Locator {
+    return this.getColumn(columnName).locator('.rl-section-heading .rl-status-dot');
+  }
+
+  /** The computed color of a column heading's status dot. */
+  async expectColumnDot(columnName: string, rgb: string) {
+    await expect(this.columnDot(columnName)).toHaveCSS('background-color', rgb);
+  }
+
+  async expectColumnDotNot(columnName: string, rgb: string) {
+    await expect(this.columnDot(columnName)).not.toHaveCSS('background-color', rgb);
+  }
+
+  async expectCardIds(shown: boolean) {
+    await expect(this.cards.first()).toBeVisible();
+    if (shown) await expect(this.cards.first().locator('.card-id')).toBeVisible();
+    else await expect(this.cards.locator('.card-id')).toHaveCount(0);
+  }
+
   /** The text of a card's field lines. */
   async expectCardFieldText(cardTitle: string, text: RegExp) {
     await expect(this.cards.filter({ hasText: cardTitle }).locator('.card-field')).toHaveText(text);

@@ -242,6 +242,7 @@ const isPlainWall = computed(
 )
 const isGrouping = computed(() => isWall.value && !!columnsFrom.value)
 const isNotes = computed(() => kanbanConfig.value?.card.style === 'note')
+const hideCardIds = computed(() => schemaStore.deck.boards?.[props.id]?.hide_card_ids === true)
 
 // A tab of an entity page narrows the board to the anchor's cards.
 const tabScope = usePageTabScope(() => props.pageScope)
@@ -1533,7 +1534,7 @@ async function quickAdd(
           :aria-label="item.title"
           @click.capture="onCardClick(item.entity, $event)"
         >
-          <div class="card-id">{{ item.id }}</div>
+          <div v-if="!hideCardIds" class="card-id">{{ item.id }}</div>
           <!--
                 Per-CARD face provenance (TKT-ILT1WD), beside the title, the same
                 place and the same component the list uses. WorldBadge renders
@@ -1619,7 +1620,7 @@ async function quickAdd(
           :aria-label="item.title"
           @click.capture="onCardClick(item.entity, $event)"
         >
-          <div v-if="!isNotes" class="card-id">{{ item.id }}</div>
+          <div v-if="!isNotes && !hideCardIds" class="card-id">{{ item.id }}</div>
           <!--
                 Per-CARD face provenance (TKT-ILT1WD), beside the title, the same
                 place and the same component the list uses. WorldBadge renders

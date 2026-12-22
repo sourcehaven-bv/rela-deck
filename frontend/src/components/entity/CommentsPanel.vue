@@ -58,7 +58,7 @@ const { confirm } = useConfirm()
 // Collapsed by default (TKT-FIO205). Since property comments now render at
 // their own field, this panel is the CATCH-ALL: it is where section-anchored
 // and detached comments live, because neither has a field row to sit on.
-const expanded = ref(false)
+const expanded = ref(schemaStore.deck.entity_pages?.[props.entityType]?.comments_open === true)
 
 const newBody = ref('')
 const newAnchorKey = ref('')

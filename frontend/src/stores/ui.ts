@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 import { browserTimeZone } from '@/utils/format'
+import type { DotColorName } from '@/types'
 import { accessRefusal } from '@/api/workspaceAccess'
 import { useToasts } from 'rela-components/components/feedback/useToasts'
 import type { MessageTone, ToastAction } from 'rela-components/components/feedback/types'
@@ -238,6 +239,18 @@ export const useUIStore = defineStore('ui', () => {
     const root = document.documentElement
     // Remove any inline style properties we may have set
     root.removeAttribute('style')
+    applyDotColors(dotColors)
+  }
+
+  let dotColors: Partial<Record<DotColorName, string>> = {}
+
+  function applyDotColors(colors: Partial<Record<DotColorName, string>>) {
+    const root = document.documentElement
+    for (const name of Object.keys(dotColors)) root.style.removeProperty(`--rl-dot-${name}`)
+    dotColors = colors
+    for (const [name, value] of Object.entries(colors)) {
+      root.style.setProperty(`--rl-dot-${name}`, value)
+    }
   }
 
   // Apply dark mode class and persist.
@@ -312,5 +325,6 @@ export const useUIStore = defineStore('ui', () => {
     setDatetimeTimezone,
     applyPalette,
     clearPalette,
+    applyDotColors,
   }
 })

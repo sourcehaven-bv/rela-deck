@@ -1240,6 +1240,9 @@ function getTemplateLabel(name: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
+const templateLabel = computed(
+  () => schemaStore.deck.forms?.[props.formId]?.template_label || t('form.template.label')
+)
 const templateOptions = computed(() =>
   templates.value.map((t) => ({ value: t.name, label: getTemplateLabel(t.name) }))
 )
@@ -2861,7 +2864,7 @@ defineExpose({
       <div v-if="!isEdit && templates.length > 1" class="template-selector">
         <RlSelect
           :key="templateSelectKey"
-          :label="t('form.template.label')"
+          :label="templateLabel"
           :model-value="selectedTemplate"
           :options="templateOptions"
           @update:model-value="onTemplateChange"

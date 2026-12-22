@@ -3,4 +3,5 @@ export * from './entity'
 export * from './schema'
 export * from './config'
 export * from './filters'
+export * from './deck'
 /* v8 ignore stop */

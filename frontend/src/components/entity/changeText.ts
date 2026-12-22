@@ -29,9 +29,31 @@ const opKeys: Record<string, () => string> = {
   'delete-relation': () => t('audit.changes.op.unlinked'),
 }
 
-/** What happened, in words. An op this list does not know shows as sent. */
-export function opText(op: string): string {
-  return opKeys[op]?.() ?? op
+/**
+ * What happened, in words. An op this list does not know shows as sent. An
+ * update that names no field says only that the text changed, where the
+ * server recorded that, or that the page was saved.
+ */
+export function opText(
+  c: Pick<ChangeRecord, 'op' | 'summary' | 'fields' | 'content_changed'>
+): string {
+  if (c.op === 'update-entity' && !c.fields?.length) {
+    if (c.content_changed && !c.summary?.startsWith('updated: '))
+      return t('audit.changes.op.textChanged')
+    if (c.summary === 'updated') return t('audit.changes.op.saved')
+  }
+  return opKeys[c.op]?.() ?? c.op
+}
+
+/**
+ * The note that an update which names its fields also changed the text, or
+ * empty. An update that changed only the text says so in its operation.
+ */
+export function textChangeNote(c: ChangeRecord): string {
+  const named = !!c.fields?.length || !!c.summary?.startsWith('updated: ')
+  return c.op === 'update-entity' && c.content_changed && named
+    ? t('audit.changes.op.textChanged')
+    : ''
 }
 
 /**

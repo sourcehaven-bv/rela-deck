@@ -15,6 +15,7 @@ import {
 } from '@/api'
 import { useWorld } from '@/composables/useWorld'
 import type { RouteLocationRaw } from 'vue-router'
+import DashboardChecklist from '@/components/dashboard/DashboardChecklist.vue'
 import DashboardMatrix from '@/components/dashboard/DashboardMatrix.vue'
 import DashboardRatio from '@/components/dashboard/DashboardRatio.vue'
 import DashboardRecordsChart from '@/components/dashboard/DashboardRecordsChart.vue'
@@ -27,8 +28,10 @@ import {
   type BreakdownItem,
   type TableRow,
 } from '@/utils/dashboardCards'
+import { checklistFor } from '@/utils/checklist'
 
 import type {
+  ChecklistConfig,
   Entity,
   AnalyzeResult,
   DashboardCardEntry,
@@ -68,11 +71,12 @@ const loading = ref(true)
 
 // pageState mirrors DynamicForm's `form-state-*` contract: a stable signal
 // that this screen has finished resolving, so a screenshot{} capture can wait
-// for it rather than hanging until its timeout.
+// for it rather than hanging until its timeout. The cards show before the
+// validation card has its result; the screen has resolved only after both.
 const loadError = ref(false)
 const pageState = computed<'pending' | 'loaded' | 'error'>(() => {
   if (loadError.value) return 'error'
-  return loading.value ? 'pending' : 'loaded'
+  return loading.value || analysisState.value === 'pending' ? 'pending' : 'loaded'
 })
 // Keyed by cardKey(), not by array index: the card list is per-principal
 // (TKT-53KICM), so its length and contents can differ between loads. An
@@ -86,6 +90,9 @@ const cardValues = ref<Map<string, DashboardCardValue>>(new Map())
 // filter on a property this reader cannot see) fails only its own tile.
 const cardErrors = ref<Set<string>>(new Set())
 const analysisResult = ref<AnalyzeResult | null>(null)
+// The validation card's own state: the check covers the whole project and can
+// take many seconds, so the cards never wait for it or fail with it.
+const analysisState = ref<'idle' | 'pending' | 'error'>('idle')
 
 /**
  * A stable identity for a card, derived from its content.
@@ -150,6 +157,20 @@ const showValidation = computed(
 // left cannot overwrite the one on screen.
 let generation = 0
 
+async function loadAnalysis(stale: () => boolean) {
+  analysisState.value = 'pending'
+  try {
+    const result = await analyze()
+    if (stale()) return
+    analysisResult.value = result
+    analysisState.value = 'idle'
+  } catch (err) {
+    if (stale()) return
+    console.error('Dashboard validation load error:', err)
+    analysisState.value = 'error'
+  }
+}
+
 async function loadData() {
   const gen = ++generation
   const stale = () => gen !== generation
@@ -159,6 +180,8 @@ async function loadData() {
   cardData.value = new Map()
   cardValues.value = new Map()
   cardErrors.value = new Set()
+  analysisResult.value = null
+  analysisState.value = 'idle'
 
   try {
     if (props.name) {
@@ -215,11 +238,9 @@ async function loadData() {
     })
 
     // A hidden validation card has nothing to load.
-    const analysisPromise = showValidation.value
-      ? analyze().then((r) => (analysisResult.value = r))
-      : Promise.resolve()
+    if (showValidation.value) void loadAnalysis(stale)
 
-    await Promise.all([...cardPromises, analysisPromise])
+    await Promise.all(cardPromises)
   } catch (err) {
     if (stale()) return
     console.error('Dashboard load error:', err)
@@ -236,6 +257,8 @@ interface CardView {
   count: number
   breakdown: BreakdownItem[]
   rows: TableRow[]
+  /** Set when `ui.deck.checklists:` shows this table card as a checklist. */
+  checklist?: ChecklistConfig
   /** A table card's column headers, one per column, resolved once. */
   columnLabels: string[]
   /** Some rows hide the grouped value from this reader and are not counted. */
@@ -335,6 +358,7 @@ function buildCardView(card: DashboardCardEntry): Omit<CardView, 'columnLabels'>
       key,
       link,
       value,
+      checklist: checklistFor(schemaStore.deck.checklists, props.name, card),
       count: value?.total ?? 0,
       partial: value?.partial ?? false,
       breakdown:
@@ -542,6 +566,17 @@ watch([() => props.name, () => props.anchor, worldParam], () => void loadData())
             </div>
           </div>
 
+          <DashboardChecklist
+            v-else-if="view.checklist && view.rows.length > 0"
+            :key="`${view.checklist.list}|${worldParam ?? ''}`"
+            :config="view.checklist"
+            :card="view.card"
+            :rows="view.rows.map((row) => row.entity)"
+            :world="worldParam"
+            :labelled-by="`dashboard-card-${view.key}-title`"
+            @open="openDetail"
+          />
+
           <!-- Table display -->
           <!--
             The explicit roles keep the table a table for assistive technology
@@ -652,7 +687,19 @@ watch([() => props.name, () => props.anchor, worldParam], () => void loadData())
           </router-link>
         </div>
         <div class="validation-content">
-          <template v-if="analysisResult">
+          <RlStatusRegion
+            v-if="analysisState !== 'idle'"
+            :tone="analysisState"
+            size="sm"
+            :pending-label="t('dashboardView.validationLoading')"
+          >
+            {{
+              analysisState === 'error'
+                ? t('dashboardView.validationFailed')
+                : t('dashboardView.validationLoading')
+            }}
+          </RlStatusRegion>
+          <template v-else-if="analysisResult">
             <span
               v-if="analysisResult.errors === 0 && analysisResult.warnings === 0"
               class="validation-success"

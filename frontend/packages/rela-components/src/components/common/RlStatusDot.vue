@@ -24,11 +24,15 @@ const custom = computed(() => color.startsWith('--rl-'))
   border-radius: var(--rl-radius-pill);
 }
 
-.rl-status-dot--green { background: var(--rl-color-status-green); }
-.rl-status-dot--amber { background: var(--rl-color-status-amber); }
-.rl-status-dot--red   { background: var(--rl-color-status-red); }
-.rl-status-dot--grey  { background: var(--rl-color-status-grey); }
-.rl-status-dot--blue  { background: var(--rl-color-status-blue); }
+/*
+ * An app may set `--rl-dot-<name>` to recolor the dots alone; the status
+ * tokens also color text and borders.
+ */
+.rl-status-dot--green { background: var(--rl-dot-green, var(--rl-color-status-green)); }
+.rl-status-dot--amber { background: var(--rl-dot-orange, var(--rl-color-status-amber)); }
+.rl-status-dot--red   { background: var(--rl-dot-red, var(--rl-color-status-red)); }
+.rl-status-dot--grey  { background: var(--rl-dot-grey, var(--rl-color-status-grey)); }
+.rl-status-dot--blue  { background: var(--rl-dot-blue, var(--rl-color-status-blue)); }
 /* The accent, as the app's purple badge uses. */
-.rl-status-dot--purple { background: var(--rl-color-accent); }
+.rl-status-dot--purple { background: var(--rl-dot-purple, var(--rl-color-accent)); }
 </style>

@@ -18,7 +18,8 @@ import (
 func load(t *testing.T, doc string) (*uiconf.Config, error) {
 	t.Helper()
 	data := []byte("version: \"1.0\"\nforms:\n  new_todo:\n    entity_type: todo\n    fields:\n" +
-		"      - property: title\n" + doc)
+		"      - property: title\nkanbans:\n  work: {entity: todo}\ndashboards:\n  mine: {title: Mine}\n" +
+		"lists:\n  my_todos: {entity: todo}\n" + doc)
 	var cfg uiconf.Config
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		t.Fatalf("unmarshal: %v", err)
@@ -58,6 +59,51 @@ func TestValidate_UIDeck(t *testing.T) {
 		{"about unknown key", "ui: {deck: {about: {vers: '1'}}}", `ui.deck.about: unknown key "vers"`},
 		{"about link unknown key", "ui: {deck: {about: {links: [{label: x, url: /x, href: /y}]}}}",
 			`ui.deck.about.links[0]: unknown key "href"`},
+		{"settings", "ui:\n  deck:\n    boards: {work: {hide_card_ids: true}}\n" +
+			"    entity_pages: {crm.todo: {compact_header: true, comments_open: true}}\n" +
+			"    dot_colors: {grey: \"#848791\", green: \"#24c067\"}\n    forms: {new_todo: {template_label: Soort}}\n" +
+			"    checklists: [{dashboard: mine, list: my_todos, property: status, done: done, date: due}]\n", ""},
+		{"checklist on the default dashboard", "ui: {deck: {checklists: [{list: my_todos, property: status, done: done}]}}", ""},
+		{"unknown board", "ui: {deck: {boards: {nope: {hide_card_ids: true}}}}",
+			`ui.deck.boards: references unknown kanban "nope"`},
+		{"board unknown key", "ui: {deck: {boards: {work: {hide_ids: true}}}}",
+			`ui.deck.boards.work: unknown key "hide_ids"`},
+		{"board wrong type", "ui: {deck: {boards: {work: {hide_card_ids: maybe}}}}", "ui.deck.boards:"},
+		{"entity page unknown key", "ui: {deck: {entity_pages: {crm.todo: {compact: true}}}}",
+			`ui.deck.entity_pages.crm.todo: unknown key "compact"`},
+		{"entity page without a type", "ui: {deck: {entity_pages: {compact_header: true}}}", "ui.deck.entity_pages:"},
+		{"number as entity type", "ui: {deck: {entity_pages: {1: {compact: true}}}}", "ui.deck.entity_pages: key 1 must be text"},
+		{"number as setting", "ui: {deck: {boards: {work: {1: true}}}}", "ui.deck.boards.work: key 1 must be text"},
+		{"number as block", "ui: {deck: {1: {}}}", "ui.deck: key 1 must be text"},
+		{"number in a list entry", "ui: {deck: {checklists: [{list: my_todos, property: s, done: d, 1: x}]}}",
+			"ui.deck.checklists[0]: key 1 must be text"},
+		{"entity page for every type", "ui: {deck: {entity_page: {compact_header: true}}}",
+			`ui.deck: unknown key "entity_page"`},
+		{"unknown dot name", "ui: {deck: {dot_colors: {amber: '#ff8d00'}}}", `ui.deck.dot_colors: unknown color "amber"`},
+		{"named color", "ui: {deck: {dot_colors: {red: crimson}}}", `ui.deck.dot_colors.red: "crimson"`},
+		{"short color", "ui: {deck: {dot_colors: {red: '#f00'}}}", `ui.deck.dot_colors.red: "#f00"`},
+		{"color with a style behind it", "ui: {deck: {dot_colors: {red: '#ff0000;x:y'}}}", "ui.deck.dot_colors.red:"},
+		{"color with a newline", `ui: {deck: {dot_colors: {red: "#ff0000\n"}}}`, "ui.deck.dot_colors.red:"},
+		{"unquoted color", "ui:\n  deck:\n    dot_colors:\n      red: #ff0000\n", "ui.deck.dot_colors.red:"},
+		{"unknown form", "ui: {deck: {forms: {nope: {template_label: Soort}}}}",
+			`ui.deck.forms: references unknown form "nope"`},
+		{"form without label", "ui: {deck: {forms: {new_todo: {}}}}", "ui.deck.forms.new_todo: template_label is required"},
+		{"form unknown key", "ui: {deck: {forms: {new_todo: {template_label: x, label: y}}}}",
+			`ui.deck.forms.new_todo: unknown key "label"`},
+		{"checklist unknown dashboard", "ui: {deck: {checklists: [{dashboard: nope, list: my_todos, property: s, done: d}]}}",
+			`ui.deck.checklists[0]: references unknown dashboard "nope"`},
+		{"checklist unknown list", "ui: {deck: {checklists: [{list: nope, property: s, done: d}]}}",
+			`ui.deck.checklists[0]: references unknown list "nope"`},
+		{"checklist without list", "ui: {deck: {checklists: [{property: s, done: d}]}}",
+			"ui.deck.checklists[0]: list is required"},
+		{"checklist without property", "ui: {deck: {checklists: [{list: my_todos, done: d}]}}",
+			"ui.deck.checklists[0]: property is required"},
+		{"checklist without done", "ui: {deck: {checklists: [{list: my_todos, property: s}]}}",
+			"ui.deck.checklists[0]: done is required"},
+		{"checklist twice", "ui: {deck: {checklists: [{list: my_todos, property: s, done: d}, {list: my_todos, property: s, done: e}]}}",
+			`ui.deck.checklists[1]: list "my_todos" is already a checklist`},
+		{"checklist unknown key", "ui: {deck: {checklists: [{list: my_todos, property: s, done: d, due: x}]}}",
+			`ui.deck.checklists[0]: unknown key "due"`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -72,6 +118,19 @@ func TestValidate_UIDeck(t *testing.T) {
 				t.Fatalf("error = %v, want it to contain %q", err, tc.wantErr)
 			}
 		})
+	}
+}
+
+func TestConfig_CheckEntityTypes(t *testing.T) {
+	cfg := Config{EntityPages: map[string]EntityPage{"todo": {}, "nope": {}, "gone": {}}}
+	err := cfg.CheckEntityTypes([]string{"todo"})
+	want := "ui.deck.entity_pages: references unknown entity type \"gone\"\n" +
+		"ui.deck.entity_pages: references unknown entity type \"nope\""
+	if err == nil || err.Error() != want {
+		t.Errorf("CheckEntityTypes = %v, want %s", err, want)
+	}
+	if err := cfg.CheckEntityTypes([]string{"gone", "nope", "todo"}); err != nil {
+		t.Errorf("known types refused: %v", err)
 	}
 }
 
@@ -152,5 +211,44 @@ func TestServedLinks(t *testing.T) {
 	got := a.ServedLinks()
 	if len(got) != 1 || got[0].Label != "Help" {
 		t.Fatalf("ServedLinks = %+v", got)
+	}
+}
+
+func TestChecklistCheck(t *testing.T) {
+	cards := []uiconf.DashboardCard{
+		{List: "my_todos", Display: "count"},
+		{List: "my_todos", Display: "table", Columns: []uiconf.ListColumn{{Property: "title"}, {Property: "due"}}},
+		{List: "counted", Display: "count"},
+	}
+	values := map[string][]string{"status": {"open", "done"}, "title": nil}
+	good := Checklist{List: "my_todos", Property: "status", Done: "done", Date: "due"}
+	cases := []struct {
+		name    string
+		edit    func(*Checklist)
+		wantErr string
+	}{
+		{"fits", func(*Checklist) {}, ""},
+		{"no date", func(c *Checklist) { c.Date = "" }, ""},
+		{"no table card", func(c *Checklist) { c.List = "counted" }, `no table card with list "counted"`},
+		{"date not a column", func(c *Checklist) { c.Date = "start" }, `date "start" is not a column`},
+		{"unknown property", func(c *Checklist) { c.Property = "state" }, `unknown property "state"`},
+		{"unknown value", func(c *Checklist) { c.Done = "gereed" }, `"gereed" is not a value of property "status"`},
+		{"property without values", func(c *Checklist) { c.Property = "title" }, `"done" is not a value`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := good
+			tc.edit(&c)
+			err := c.Check(cards, values)
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("error = %v, want it to contain %q", err, tc.wantErr)
+			}
+		})
 	}
 }

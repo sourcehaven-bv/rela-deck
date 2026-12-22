@@ -264,6 +264,14 @@ watch(
   },
   { immediate: true }
 )
+
+// The configured dot colors are chosen against the light page, so the dark
+// theme keeps its own.
+watch(
+  [() => schemaStore.deck, () => uiStore.darkMode && !schemaStore.darkDisabled],
+  ([deck, dark]) => uiStore.applyDotColors(dark ? {} : (deck.dot_colors ?? {})),
+  { immediate: true }
+)
 </script>
 
 <template>

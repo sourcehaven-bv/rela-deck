@@ -46,6 +46,8 @@ export interface ChangeRecord {
    * did not keep them.
    */
   fields?: ChangedField[]
+  /** The update changed the text (the entity's body). Absent on an older server or record. */
+  content_changed?: boolean
 }
 
 /** One property an update changed, with its old and new value as JSON. */

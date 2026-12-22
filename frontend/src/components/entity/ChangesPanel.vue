@@ -14,6 +14,7 @@ import {
   opText,
   subjectText,
   summaryText,
+  textChangeNote,
   triggerText,
   type ChangeSchema,
   type FieldChangeText,
@@ -63,10 +64,11 @@ const rows = computed(() =>
     seq: c.seq,
     time: c.time,
     actor: actorText(c, titles.value),
-    op: opText(c.op),
+    op: opText(c),
     subject: subjectText(c, selfId.value, titles.value, schema),
     fields: summaryText(c, schema),
     ...splitFields(fieldChanges(c, schema)),
+    textNote: textChangeNote(c),
     combined:
       c.count && c.first_time
         ? t('audit.changes.combined', { n: c.count, time: formatInstant(c.first_time) })
@@ -181,6 +183,7 @@ onBeforeUnmount(() => controller?.abort())
           <li v-for="(line, i) in r.valued" :key="i">{{ line }}</li>
         </ul>
         <p v-if="r.named" class="change-summary">{{ r.named }}</p>
+        <p v-if="r.textNote" class="change-summary">{{ r.textNote }}</p>
         <p v-if="r.trigger" class="change-trigger">{{ r.trigger }}</p>
       </li>
     </ol>

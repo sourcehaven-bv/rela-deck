@@ -1,13 +1,17 @@
 // Package uiconfig reads Deck's block of app.yaml, `ui.deck:`, which
-// holds `quick_entry:` and `about:`. The API config package keeps the block
-// as a raw [uiconf.UISection]; this package gives it its shape and its
-// checks, and registers those checks with [uiconf.RegisterUI] under the
-// name "deck" so the one validation entry point still covers every key.
+// holds `quick_entry:`, `about:` and the display settings in settings.go.
+// The API config package keeps the block as a raw [uiconf.UISection]; this
+// package gives it its shape and its checks, and registers those checks
+// with [uiconf.RegisterUI] under the name "deck" so the one validation
+// entry point still covers every key.
 package uiconfig
 
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 
 	"github.com/Sourcehaven-BV/rela/pkg/uihost/uiconf"
 )
@@ -24,15 +28,30 @@ type Config struct {
 	// QuickEntry is nil when `ui.deck.quick_entry:` is not set.
 	QuickEntry *QuickEntry
 	About      AboutConfig
+	// Boards, EntityPages and Forms are keyed by kanban id, entity type and
+	// form id.
+	Boards      map[string]Board
+	EntityPages map[string]EntityPage
+	// DotColors maps a name of [DotColorNames] to a #rrggbb color.
+	DotColors  map[string]string
+	Forms      map[string]Form
+	Checklists []Checklist
 }
 
 // deckKeys are the keys `ui.deck:` accepts.
-var deckKeys = []string{"quick_entry", "about"}
+var deckKeys = []string{
+	"quick_entry", "about", "boards", "entity_pages", "dot_colors", "forms", "checklists",
+}
 
 // block is `ui.deck:` with each key still raw.
 type block struct {
-	QuickEntry uiconf.UISection `yaml:"quick_entry"`
-	About      uiconf.UISection `yaml:"about"`
+	QuickEntry  uiconf.UISection `yaml:"quick_entry"`
+	About       uiconf.UISection `yaml:"about"`
+	Boards      uiconf.UISection `yaml:"boards"`
+	EntityPages uiconf.UISection `yaml:"entity_pages"`
+	DotColors   uiconf.UISection `yaml:"dot_colors"`
+	Forms       uiconf.UISection `yaml:"forms"`
+	Checklists  uiconf.UISection `yaml:"checklists"`
 }
 
 // Of decodes `ui.deck:` of cfg. The block passed validation when cfg
@@ -75,8 +94,21 @@ func decode(sec uiconf.UISection) (Config, error) {
 	if out.QuickEntry, err = decodeQuickEntry(b); err != nil {
 		return Config{}, err
 	}
-	if err := b.About.Decode(&out.About); err != nil {
-		return Config{}, fmt.Errorf("about: %w", err)
+	for _, part := range []struct {
+		key string
+		sec uiconf.UISection
+		out any
+	}{
+		{"about", b.About, &out.About},
+		{"boards", b.Boards, &out.Boards},
+		{"entity_pages", b.EntityPages, &out.EntityPages},
+		{"dot_colors", b.DotColors, &out.DotColors},
+		{"forms", b.Forms, &out.Forms},
+		{"checklists", b.Checklists, &out.Checklists},
+	} {
+		if err := part.sec.Decode(part.out); err != nil {
+			return Config{}, fmt.Errorf("%s: %w", part.key, err)
+		}
 	}
 	return out, nil
 }
@@ -109,23 +141,69 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 	}
 	errs := unknownKeys(sec)
 	errs = append(errs, validateQuickEntry(ui.QuickEntry, cfg)...)
-	return append(errs, validateAbout(ui.About)...)
+	errs = append(errs, validateAbout(ui.About)...)
+	return append(errs, validateSettings(ui, cfg)...)
 }
 
-// unknownKeys reports keys under `ui.deck:`, its `quick_entry:`, its
-// `about:` and each about link that this package does not define. The
+// unknownKeys reports keys under `ui.deck:` and the blocks in it that this
+// package does not define. The
 // decoder ignores unknown keys, so a typo such as `vers:` would silently
 // show nothing.
 func unknownKeys(sec uiconf.UISection) []string {
-	var raw map[string]any
-	if err := sec.Decode(&raw); err != nil {
+	var root any
+	if err := sec.Decode(&root); err != nil {
 		return nil
 	}
+	if errs := nonTextKeys("", root); len(errs) > 0 {
+		return errs
+	}
+	raw, _ := root.(map[string]any)
 	errs := uiconf.UnknownKeysIn("", raw, deckKeys)
 	if q, ok := raw["quick_entry"].(map[string]any); ok {
 		errs = append(errs, uiconf.UnknownKeysIn("quick_entry", q, quickEntryKeys)...)
 	}
 	about, _ := raw["about"].(map[string]any)
 	errs = append(errs, uiconf.UnknownKeysIn("about", about, aboutKeys)...)
-	return append(errs, uiconf.UnknownKeysInList("about.links", about["links"], aboutLinkKeys)...)
+	errs = append(errs, uiconf.UnknownKeysInList("about.links", about["links"], aboutLinkKeys)...)
+	errs = append(errs, unknownEntryKeys("boards", raw["boards"], boardKeys)...)
+	errs = append(errs, unknownEntryKeys("entity_pages", raw["entity_pages"], entityPageKeys)...)
+	errs = append(errs, unknownEntryKeys("forms", raw["forms"], formKeys)...)
+	return append(errs, uiconf.UnknownKeysInList("checklists", raw["checklists"], checklistKeys)...)
+}
+
+// nonTextKeys reports the keys in v, at path, that are not text, such as an
+// unquoted number. YAML decodes a map with such a key to another Go type,
+// which would hide the unknown keys in it.
+func nonTextKeys(path string, v any) []string {
+	var errs []string
+	switch v := v.(type) {
+	case map[any]any:
+		for k := range v {
+			if _, ok := k.(string); !ok {
+				errs = append(errs, fmt.Sprintf("%s: key %v must be text, put it in quotes", path, k))
+			}
+		}
+		slices.Sort(errs)
+	case map[string]any:
+		for _, k := range slices.Sorted(maps.Keys(v)) {
+			errs = append(errs, nonTextKeys(strings.TrimPrefix(path+"."+k, "."), v[k])...)
+		}
+	case []any:
+		for i, item := range v {
+			errs = append(errs, nonTextKeys(fmt.Sprintf("%s[%d]", path, i), item)...)
+		}
+	}
+	return errs
+}
+
+// unknownEntryKeys reports, for each entry of the map v under prefix, the
+// keys valid lacks.
+func unknownEntryKeys(prefix string, v any, valid []string) []string {
+	entries, _ := v.(map[string]any)
+	errs := make([]string, 0, len(entries))
+	for _, id := range slices.Sorted(maps.Keys(entries)) {
+		entry, _ := entries[id].(map[string]any)
+		errs = append(errs, uiconf.UnknownKeysIn(prefix+"."+id, entry, valid)...)
+	}
+	return errs
 }

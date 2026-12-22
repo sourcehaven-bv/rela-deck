@@ -4,6 +4,7 @@ import { usePageTitle } from '@/composables/useDocumentTitle'
 import { I18nT, useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import RlButton from 'rela-components/components/common/RlButton.vue'
+import RlIcon from 'rela-components/components/common/RlIcon.vue'
 import RlIconButton from 'rela-components/components/common/RlIconButton.vue'
 import RlKbd from 'rela-components/components/data/RlKbd.vue'
 import { useSchemaStore, useUIStore } from '@/stores'
@@ -149,6 +150,7 @@ import { entityKeys } from '@/queries/entities'
 import EmptyFieldsToggle from '@/components/entity/EmptyFieldsToggle.vue'
 import { useEmptyFieldHiding } from '@/composables/useEmptyFieldHiding'
 import { sectionHidesEmptyFields } from '@/utils/emptyFields'
+import { formShowsFields } from '@/utils/formFields'
 
 const {
   entityType,
@@ -554,7 +556,14 @@ const {
   hasComments: (property) => commentsByProperty.value.has(property),
   comments: () => commentsByProperty.value,
   getPropertyDef,
+  toggleOffered: emptyFieldsOffered,
 })
+
+/** Whether the edit form lacks a field this section hides, or there is no form. */
+function emptyFieldsOffered(section: ViewSection): boolean {
+  const form = editTarget.value ? schemaStore.getForm(editFormId.value ?? '') : undefined
+  return !form || !formShowsFields(form, emptyKeys(section))
+}
 
 // Comments go to the face on screen, not the bare id a world would re-resolve:
 // a remark on the draft is not a remark on the published version (FEAT-9CD2MX).
@@ -2023,11 +2032,19 @@ const overflowActions = computed(() =>
 const headerEl = ref<HTMLElement | null>(null)
 const headerInfoEl = ref<HTMLElement | null>(null)
 const headerActionsEl = ref<HTMLElement | null>(null)
-const { compact: compactActions } = useActionsFit(headerEl, headerInfoEl, headerActionsEl, () =>
+const { compact: actionsOverflow } = useActionsFit(headerEl, headerInfoEl, headerActionsEl, () =>
   actions.value.map((a) => a.id).join('|')
 )
+// `ui.deck.entity_pages.<type>.compact_header`: Edit is an icon and everything else,
+// the commands included, is in the menu, at any width.
+const compactHeader = computed(
+  () => schemaStore.deck.entity_pages?.[entityType]?.compact_header === true
+)
+const compactActions = computed(() => compactHeader.value || actionsOverflow.value)
 const compactOverflowActions = computed(() =>
-  actions.value.filter((a) => a.id !== 'edit' && !a.id.startsWith('command:'))
+  actions.value.filter(
+    (a) => a.id !== 'edit' && (compactHeader.value || !a.id.startsWith('command:'))
+  )
 )
 
 watch(actions, (list) => emit('actions', list), { immediate: true })
@@ -2789,10 +2806,13 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
           v-if="!hideActions"
           ref="headerActionsEl"
           class="header-actions desktop-actions"
-          :class="{ 'desktop-actions--compact': compactActions }"
+          :class="{
+            'desktop-actions--compact': compactActions,
+            'desktop-actions--icons': compactHeader,
+          }"
         >
           <RlButton
-            v-for="cmd in commands"
+            v-for="cmd in compactHeader ? [] : commands"
             :key="cmd.id"
             variant="primary"
             @click="runCommand(cmd)"
@@ -2840,7 +2860,18 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
             :menu-label="hc.heading || t('common.new')"
             @select="startCreate"
           />
-          <RlButton v-if="editTarget" :as="RouterLink" :to="editTarget" variant="secondary">
+          <RlButton
+            v-if="editTarget && compactHeader"
+            :as="RouterLink"
+            :to="editTarget"
+            variant="subtle"
+            :aria-label="t('common.edit')"
+            :title="t('common.edit')"
+            data-testid="edit-icon"
+          >
+            <RlIcon name="edit" :size="18" />
+          </RlButton>
+          <RlButton v-else-if="editTarget" :as="RouterLink" :to="editTarget" variant="secondary">
             {{ t('common.edit') }}
             <template #trailing><RlKbd keys="E" /></template>
           </RlButton>
@@ -3651,6 +3682,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
               :count="emptyKeys(section).size"
               :showing="showEmptyFields"
               :all-empty="allEmpty(section)"
+              :offered="emptyFieldsOffered(section)"
               @toggle="setShowEmptyFields"
             />
           </section>
@@ -3923,6 +3955,10 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
   flex: none;
   flex-wrap: nowrap;
   white-space: nowrap;
+}
+
+.desktop-actions--icons {
+  align-items: center;
 }
 
 /* Mobile-responsive header. .desktop-actions and .mobile-actions are

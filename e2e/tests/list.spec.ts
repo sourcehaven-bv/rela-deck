@@ -166,6 +166,15 @@ test.describe('List View', () => {
       await listPage.openAndCloseSortMenuWithKeyboard();
     });
 
+    test('the filter panel fits its controls', async ({ appPage }) => {
+      const listPage = new ListPage(appPage);
+      await listPage.navigateToList('features');
+
+      await listPage.openFilterMenu();
+
+      expect(await listPage.filterPanelOverflow()).toBe(0);
+    });
+
     test('the filter trigger counts the active filters', async ({ appPage }) => {
       const listPage = new ListPage(appPage);
 

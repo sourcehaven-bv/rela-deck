@@ -98,6 +98,59 @@ func TestConfigRoute_Errors(t *testing.T) {
 	}
 }
 
+// TestConfigRoute_Deck pins the JSON of the display settings, which the SPA
+// reads (frontend/src/types/deck.ts), and that a checklist the dashboard or
+// the schema does not support, and an entity page of an unknown type, are left
+// out while the rest is served.
+func TestConfigRoute_Deck(t *testing.T) {
+	cfg := configFrom(t, "ui:\n  deck:\n    boards: {work: {hide_card_ids: true}}\n"+
+		"    entity_pages: {crm.todo: {compact_header: true}, gone: {compact_header: true}}\n    dot_colors: {red: \"#F64644\"}\n"+
+		"    forms: {new_todo: {template_label: Soort}}\n    checklists:\n"+
+		"      - {dashboard: mine, list: todos, property: status, done: done, date: due}\n"+
+		"      - {list: todos, property: status, done: done}\n"+
+		"      - {dashboard: mine, list: todos, property: status, done: nope}\n"+
+		"      - {dashboard: gone, list: todos, property: status, done: done}\n")
+	var api v1.Config
+	if err := json.Unmarshal([]byte(`{"dashboards":{"mine":{"cards":[`+
+		`{"list":"todos","display":"table","columns":[{"property":"due"}]}]}}}`), &api); err != nil {
+		t.Fatal(err)
+	}
+	c := configRoute{state: func() uihost.Snapshot {
+		return uihost.Snapshot{
+			Config:    cfg,
+			APIConfig: func(*http.Request) v1.Config { return api },
+			Schema: func() uihost.SchemaSummary {
+				return uihost.SchemaSummary{EntityTypes: []string{"crm.todo", "todo"}, Properties: []uihost.PropertySummary{
+					{Name: "status", Values: []string{"open", "done"}},
+				}}
+			},
+		}
+	}}
+	w := httptest.NewRecorder()
+	c.serve(w, httptest.NewRequest(http.MethodGet, "/api/v1/_config", http.NoBody))
+	var got struct {
+		Deck json.RawMessage `json:"deck"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	want := `{"boards":{"work":{"hide_card_ids":true}},"entity_pages":{"crm.todo":{"compact_header":true}},` +
+		`"dot_colors":{"red":"#F64644"},"forms":{"new_todo":{"template_label":"Soort"}},` +
+		`"checklists":[{"dashboard":"mine","list":"todos","property":"status","done":"done","date":"due"}]}`
+	if string(got.Deck) != want {
+		t.Errorf("deck = %s, want %s", got.Deck, want)
+	}
+}
+
+// TestConfigRoute_NoDeck pins that a project without display settings gets
+// no `deck` key, so its response is the one it had before the key existed.
+func TestConfigRoute_NoDeck(t *testing.T) {
+	w := serveConfig(t, configFrom(t, "ui: {deck: {about: {version: v1}}}\n"), http.MethodGet)
+	if strings.Contains(w.Body.String(), `"deck"`) {
+		t.Errorf("unset settings served: %s", w.Body.String())
+	}
+}
+
 func TestAboutWire(t *testing.T) {
 	if got := aboutWire(uiconfig.AboutConfig{}); got != nil {
 		t.Errorf("empty about = %+v, want nil", got)

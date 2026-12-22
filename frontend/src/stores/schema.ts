@@ -24,6 +24,7 @@ import type {
   SankeyConfig,
   KanbanConfig,
   DashboardResponse,
+  DeckSettings,
   NextActionBand,
   NavigationEntry,
   AppConfig,
@@ -83,6 +84,7 @@ export const useSchemaStore = defineStore('schema', () => {
   const calendars = ref<Map<string, CalendarConfig>>(new Map())
   const gantts = ref<Map<string, GanttConfig>>(new Map())
   const quickEntry = ref<QuickEntryConfig>()
+  const deck = ref<DeckSettings>({})
   const sankeys = ref<Map<string, SankeyConfig>>(new Map())
   const grids = ref<Map<string, GridConfig>>(new Map())
   const documents = ref<Map<string, DocumentConfig>>(new Map())
@@ -550,6 +552,7 @@ export const useSchemaStore = defineStore('schema', () => {
       calendars.value = new Map(Object.entries(configData.calendars || {}))
       gantts.value = new Map(Object.entries(configData.gantts || {}))
       quickEntry.value = configData.app?.quick_entry
+      deck.value = configData.deck ?? {}
       sankeys.value = new Map(Object.entries(configData.sankeys || {}))
       grids.value = new Map(Object.entries(configData.grids || {}))
       documents.value = new Map(Object.entries(configData.documents || {}))
@@ -667,6 +670,7 @@ export const useSchemaStore = defineStore('schema', () => {
     calendars,
     gantts,
     quickEntry,
+    deck,
     sankeys,
     grids,
     documents,

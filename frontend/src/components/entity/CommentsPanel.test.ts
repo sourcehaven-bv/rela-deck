@@ -85,6 +85,17 @@ beforeEach(() => {
 })
 
 describe('CommentsPanel', () => {
+  it.each([
+    ['no setting', {}, 'false'],
+    ['the setting on this type', { ticket: { comments_open: true } }, 'true'],
+    ['the setting on another type', { other: { comments_open: true } }, 'false'],
+  ])('starts open only for a type with comments_open: %s', async (_name, entity_pages, want) => {
+    seedType()
+    useSchemaStore().deck = { entity_pages }
+    const w = await mountPanel([], false)
+    expect(w.get('.panel-header').attributes('aria-expanded')).toBe(want)
+  })
+
   it('renders nothing for a type the schema does not mark commentable', async () => {
     seedType({ commentable: false })
     const w = await mountPanel()
