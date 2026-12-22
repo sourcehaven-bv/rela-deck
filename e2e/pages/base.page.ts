@@ -45,6 +45,11 @@ export class BasePage {
     await expect(this.filterPanel).toBeVisible();
   }
 
+  /** How many pixels the Filters panel's content is wider than the panel. */
+  async filterPanelOverflow(): Promise<number> {
+    return this.filterPanel.evaluate((el) => el.scrollWidth - el.clientWidth);
+  }
+
   /** The free-text search box in the page header. */
   get headerSearchInput(): Locator {
     return this.page.locator('.rl-app-shell__header .search-box input[type="search"]');

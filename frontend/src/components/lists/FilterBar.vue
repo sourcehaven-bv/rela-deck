@@ -449,8 +449,8 @@ onBeforeUnmount(() => {
   align-items: stretch;
   gap: var(--space-md);
   box-sizing: border-box;
-  width: min(320px, calc(100vw - 32px));
-  padding: var(--space-sm);
+  /* The popover sets the width and the padding; a width here overflows it. */
+  width: 100%;
 }
 
 .filters {
