@@ -6,6 +6,7 @@ import {
   opText,
   subjectText,
   summaryText,
+  textChangeNote,
   triggerText,
   valueText,
   type ChangeSchema,
@@ -52,7 +53,29 @@ describe('changeText', () => {
     ['delete-relation', 'Unlinked'],
     ['some-new-op', 'some-new-op'],
   ])('names op %s as %s', (op, want) => {
-    expect(opText(op)).toBe(want)
+    expect(opText({ op })).toBe(want)
+  })
+
+  it.each<[string, Partial<ChangeRecord>, string, string]>([
+    ['a bare update', { summary: 'updated' }, 'Saved', ''],
+    ['a text update', { summary: 'updated', content_changed: true }, 'Text changed', ''],
+    ['an update without a summary', {}, 'Changed', ''],
+    ['named fields', { summary: 'updated: status' }, 'Changed', ''],
+    [
+      'fields and text',
+      { summary: 'updated: status', content_changed: true },
+      'Changed',
+      'Text changed',
+    ],
+    [
+      'recorded fields and text',
+      { summary: 'updated', fields: [{ name: 'status' }], content_changed: true },
+      'Changed',
+      'Text changed',
+    ],
+  ])('describes %s', (_name, over, op, note) => {
+    expect(opText(rec(over))).toBe(op)
+    expect(textChangeNote(rec(over))).toBe(note)
   })
 
   it.each([

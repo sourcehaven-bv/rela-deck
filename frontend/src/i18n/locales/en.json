@@ -1749,6 +1749,8 @@
       "op": {
         "created": "Created",
         "changed": "Changed",
+        "saved": "Saved",
+        "textChanged": "Text changed",
         "deleted": "Deleted",
         "renamed": "Renamed",
         "converted": "Converted",

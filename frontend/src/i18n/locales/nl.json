@@ -1749,6 +1749,8 @@
       "op": {
         "created": "Aangemaakt",
         "changed": "Gewijzigd",
+        "saved": "Opgeslagen",
+        "textChanged": "Tekst gewijzigd",
         "deleted": "Verwijderd",
         "renamed": "Hernoemd",
         "converted": "Omgezet",
