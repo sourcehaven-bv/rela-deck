@@ -95,6 +95,20 @@ async function mountBoard() {
   return wrapper
 }
 
+describe('KanbanView card ids', () => {
+  it.each([
+    [KANBAN_ID, 0],
+    ['other', 1],
+  ])('hides them on the board the setting names (%s)', async (board, count) => {
+    useSchemaStore().deck = { boards: { [board]: { hide_card_ids: true } } }
+    getMock.mockResolvedValueOnce(page([makeTicket('T-1')], {}))
+    const wrapper = await mountBoard()
+    expect(wrapper.findAll('.kanban-card')).toHaveLength(1)
+    expect(wrapper.findAll('.kanban-card .card-id')).toHaveLength(count)
+    wrapper.unmount()
+  })
+})
+
 describe('KanbanView pagination (BUG-5OAQUG)', () => {
   it('renders cards from every page, including one only present on page 2', async () => {
     // The reporter's shape: a 'waiting' entity sorted onto page 2 vanished

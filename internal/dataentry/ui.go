@@ -258,7 +258,7 @@ func (c configRoute) serve(w http.ResponseWriter, r *http.Request) {
 		out.App.QuickEntry = &v1.QuickEntry{Form: q.Form, List: q.List, Shortcut: q.Shortcut}
 	}
 	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
-	uihost.WriteJSON(w, out)
+	uihost.WriteJSON(w, configWire{Config: out, Deck: newDeckWire(ui, out, s.Schema)})
 }
 
 // aboutWire projects `ui.deck.about:` and leaves out a link that fails the

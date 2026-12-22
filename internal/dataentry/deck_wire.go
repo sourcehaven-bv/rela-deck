@@ -1,0 +1,113 @@
+package dataentry
+
+import (
+	"log/slog"
+
+	"github.com/Sourcehaven-BV/rela-deck/internal/dataentry/uiconfig"
+	v1 "github.com/Sourcehaven-BV/rela/pkg/apiwire/v1"
+	"github.com/Sourcehaven-BV/rela/pkg/uihost"
+	"github.com/Sourcehaven-BV/rela/pkg/uihost/uiconf"
+)
+
+// configWire is `/api/v1/_config`: the API part plus the `ui.deck:` display
+// settings under `deck`, which only this UI's SPA reads
+// (frontend/src/types/deck.ts).
+type configWire struct {
+	v1.Config
+	Deck *deckWire `json:"deck,omitempty"`
+}
+
+type deckWire struct {
+	Boards     map[string]boardWire `json:"boards,omitempty"`
+	EntityPage *entityPageWire      `json:"entity_page,omitempty"`
+	DotColors  map[string]string    `json:"dot_colors,omitempty"`
+	Forms      map[string]formWire  `json:"forms,omitempty"`
+	Checklists []checklistWire      `json:"checklists,omitempty"`
+}
+
+type boardWire struct {
+	HideCardIDs bool `json:"hide_card_ids,omitempty"`
+}
+
+type entityPageWire struct {
+	CompactHeader bool `json:"compact_header,omitempty"`
+	CommentsOpen  bool `json:"comments_open,omitempty"`
+}
+
+type formWire struct {
+	TemplateLabel string `json:"template_label"`
+}
+
+type checklistWire struct {
+	Dashboard string `json:"dashboard,omitempty"`
+	List      string `json:"list"`
+	Property  string `json:"property"`
+	Done      string `json:"done"`
+	Date      string `json:"date,omitempty"`
+}
+
+// newDeckWire projects the display settings of ui. A checklist that does not
+// fit its dashboard in api or the schema is logged and left out, so its card
+// stays an ordinary table: the load-time validator cannot see either.
+//
+// Nil: a nil schema is not called without checklists; the result is nil when
+// ui has no display settings.
+func newDeckWire(ui uiconfig.Config, api v1.Config, schema func() uihost.SchemaSummary) *deckWire {
+	var out deckWire
+	set := false
+	for id, b := range ui.Boards {
+		if out.Boards == nil {
+			out.Boards = map[string]boardWire{}
+		}
+		out.Boards[id], set = boardWire(b), true
+	}
+	if ui.EntityPage != (uiconfig.EntityPage{}) {
+		page := entityPageWire(ui.EntityPage)
+		out.EntityPage, set = &page, true
+	}
+	if len(ui.DotColors) > 0 {
+		out.DotColors, set = ui.DotColors, true
+	}
+	for id, f := range ui.Forms {
+		if out.Forms == nil {
+			out.Forms = map[string]formWire{}
+		}
+		out.Forms[id], set = formWire(f), true
+	}
+	if len(ui.Checklists) > 0 {
+		out.Checklists = checklistsWire(ui.Checklists, api, schema())
+		set = set || len(out.Checklists) > 0
+	}
+	if !set {
+		return nil
+	}
+	return &out
+}
+
+func checklistsWire(lists []uiconfig.Checklist, api v1.Config, schema uihost.SchemaSummary) []checklistWire {
+	values := map[string][]string{}
+	for _, p := range schema.Properties {
+		values[p.Name] = append(values[p.Name], p.Values...)
+	}
+	var out []checklistWire
+	for i, c := range lists {
+		if err := c.Check(dashboardCards(api, c.Dashboard), values); err != nil {
+			slog.Error("dataentry: ui.deck.checklists entry not used", "index", i, "dashboard", c.Dashboard, "err", err)
+			continue
+		}
+		out = append(out, checklistWire(c))
+	}
+	return out
+}
+
+// dashboardCards are the configured cards of dashboard name, or of the
+// default dashboard for "". Nil: for an unknown name.
+func dashboardCards(api v1.Config, name string) []uiconf.DashboardCard {
+	if name != "" {
+		return api.Dashboards[name].Cards
+	}
+	if api.Dashboard == nil {
+		return nil
+	}
+	return api.Dashboard.Cards
+}

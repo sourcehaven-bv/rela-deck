@@ -38,3 +38,37 @@ click still opens the full dashboard.
 Under a space’s `builtins`, set `piles`, `nav_filter` or `theme` to
 `{hidden: true}` to remove those controls from the sidebar. Settings
 still offers theme selection when dark mode is enabled.
+
+## Display settings
+
+`ui.deck` in `app.yaml` holds display settings. Every key is optional.
+They change what the pages show, never what a user may read or write.
+
+```yaml
+ui:
+  deck:
+    boards:
+      task_board: { hide_card_ids: true }
+    entity_page: { compact_header: true, comments_open: true }
+    dot_colors: { green: "#24C067", red: "#F64644" }
+    forms:
+      create_task: { template_label: Kind }
+    checklists:
+      - { dashboard: my_work, list: my_tasks, property: status, done: done, date: due }
+```
+
+- `boards`: per kanban, `hide_card_ids` leaves the ID off the cards.
+- `entity_page`: `compact_header` shows Edit as an icon and moves the other
+  actions into the "⋯" menu. `comments_open` opens the comments panel.
+- `dot_colors`: the color of the status dots, as a quoted `#rrggbb`. The
+  names are `grey`, `red`, `orange`, `green`, `blue` and `purple`. Badges
+  keep their color. Dark mode keeps the standard dots.
+- `forms`: per form, `template_label` names the template field.
+- `checklists`: shows a dashboard's `display: table` card for `list` as rows
+  with a checkbox, the title and `date`. Ticking a row sets `property` to
+  `done`. Leave `dashboard` out for the default dashboard. `property` and
+  `list` must exist, and `date` must be a column of the card.
+
+The server refuses to start on an unknown key, board, form, dashboard or
+list, and on an invalid color. A checklist whose card, property, value or
+date does not fit is logged as an error, and its card stays a table.

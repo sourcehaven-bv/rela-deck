@@ -121,7 +121,8 @@ export function styleFill(cls: string | undefined): Record<string, string> | und
 /**
  * A solid CSS colour for a style class, for a mark that is not text: a
  * dashboard breakdown bar. It is the colour the value's status dot shows, so
- * a bar and a board column for one value agree. Undefined for a class the
+ * a bar and a board column for one value agree, unless `ui.deck.dot_colors`
+ * recolors the dot: that setting is for the dots alone. Undefined for a class the
  * server cannot emit, so the caller keeps its default colour.
  */
 export function styleBarColor(cls: string | undefined): string | undefined {

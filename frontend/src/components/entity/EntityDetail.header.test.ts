@@ -162,6 +162,21 @@ describe('EntityDetail header actions', () => {
     expect(ids).not.toContain('edit')
   })
 
+  it('keeps only the edit icon and the menu with compact_header, at any width', async () => {
+    const store = useSchemaStore()
+    store.forms.set('edit_topic', { entity: 'topic' } as never)
+    store.deck = { entity_page: { compact_header: true } }
+    const w = await mountDetail()
+    const edit = w.get('.desktop-actions [data-testid="edit-icon"]')
+    expect(edit.attributes('aria-label')).toBe('Edit')
+    expect(edit.text()).toBe('')
+    const menu = w.find('.desktop-actions').findComponent(EntityActionsMenu)
+    const ids = (menu.props('actions') as EntityAction[]).map((a) => a.id)
+    expect(ids).toEqual(expect.arrayContaining(['delete', 'convert:topic-naar-opdracht']))
+    expect(ids).not.toContain('edit')
+    expect(desktopLabels(w).filter(Boolean)).toEqual([])
+  })
+
   it('offers no edit, duplicate, delete or conversion in a read-only workspace', async () => {
     useSchemaStore().setInlineCreate({ topic: 'create_topic' })
     const ids = async () => {

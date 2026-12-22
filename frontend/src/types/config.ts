@@ -4,6 +4,7 @@ import type {
   ChannelMessageDisplay,
 } from 'rela-components/components/channel/types'
 import type { SortSpec } from './schema'
+import type { DeckSettings } from './deck'
 import type { ScriptError } from './scriptError'
 
 interface ResolvedPalette {
@@ -20,6 +21,8 @@ export interface QuickEntryConfig {
 
 export interface Config {
   app: AppConfig
+  /** The `ui.deck:` display settings; absent when none is set. */
+  deck?: DeckSettings
   /** Deployment description for the global "About" help (TKT-DUQBD0). */
   about_description?: string
   styles?: Record<string, Record<string, string>>

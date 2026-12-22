@@ -132,6 +132,12 @@ describe('DynamicForm — template dropdown', () => {
     expect(wrapper.find('.template-selector').exists()).toBe(false)
   })
 
+  it('takes its label from ui.deck.forms', async () => {
+    useSchemaStore().deck = { forms: { [FORM.id]: { template_label: 'Soort' } } }
+    const { wrapper } = await mountCreate(TEMPLATES)
+    expect(wrapper.find('.template-selector label').text()).toContain('Soort')
+  })
+
   it('is labelled "Template" and shows - and _ as spaces', async () => {
     const { wrapper } = await mountCreate(TEMPLATES)
 

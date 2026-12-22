@@ -17,6 +17,27 @@ describe('UI Store', () => {
     vi.useRealTimers()
   })
 
+  describe('dot colors', () => {
+    const dot = (name: string) =>
+      document.documentElement.style.getPropertyValue(`--rl-dot-${name}`)
+
+    it('sets only the named dots, survives a palette reset and clears', () => {
+      store.applyDotColors({ red: '#F64644' })
+      expect(dot('red')).toBe('#F64644')
+      expect(dot('green')).toBe('')
+
+      store.clearPalette()
+      expect(dot('red')).toBe('#F64644')
+
+      store.applyDotColors({ green: '#24C067' })
+      expect(dot('red')).toBe('')
+      expect(dot('green')).toBe('#24C067')
+
+      store.applyDotColors({})
+      expect(dot('green')).toBe('')
+    })
+  })
+
   describe('dark mode', () => {
     it('toggles dark mode and sets explicit theme mode', () => {
       const initialDark = store.darkMode
