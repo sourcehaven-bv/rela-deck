@@ -2,7 +2,7 @@
 
 build_dir := "bin"
 # Keep in sync with .github/workflows/ci.yml.
-golangci_lint_version := "v2.11.4"
+golangci_lint_version := "v2.13.2"
 golangci_lint := "GOMEMLIMIT=${GOMEMLIMIT:-1500MiB} golangci-lint run --allow-serial-runners"
 go_packages := "$(go list ./... | grep -v /node_modules/)"
 # The rela module this repository builds against: the pinned version from the
