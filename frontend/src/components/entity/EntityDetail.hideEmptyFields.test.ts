@@ -5,7 +5,7 @@ import { PiniaColada } from '@pinia/colada'
 import EntityDetail from './EntityDetail.vue'
 import SectionEditForm from '@/components/forms/SectionEditForm.vue'
 import { useSchemaStore } from '@/stores/schema'
-import { reloadShowEmptyFields } from '@/composables/useShowEmptyFields'
+import { reloadShowEmptyFields, SHOW_EMPTY_FIELDS_KEY } from '@/composables/useShowEmptyFields'
 import type { Entity } from '@/types'
 import type { ViewResponse, ViewSection } from '@/api'
 
@@ -124,13 +124,31 @@ describe('EntityDetail hide_empty_fields', () => {
     w.unmount()
   })
 
-  it('offers no toggle to a reader with an edit form', async () => {
-    useSchemaStore().forms.set('edit_task', { entity: 'task' } as never)
-    const resp = view(section('display'), { status: 'open' })
-    if (resp.entry) resp.entry._actions = { update: true, delete: false }
-    const w = await mountDetail(resp)
+  function editable(...fields: string[]) {
+    const form = { entity: 'task', fields: fields.map((property) => ({ property })) }
+    useSchemaStore().forms.set('edit_task', form as never)
+    return view(section('display'), { status: 'open' })
+  }
+
+  it('offers no toggle when the edit form has every hidden field', async () => {
+    const w = await mountDetail(editable('status', 'note', 'salary'))
     expect(rows(w)).toEqual(['status'])
     expect(w.find('[data-testid="empty-fields-toggle"]').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('ignores a stored choice to show empty fields where it offers no toggle', async () => {
+    localStorage.setItem(SHOW_EMPTY_FIELDS_KEY, 'true')
+    reloadShowEmptyFields()
+    const w = await mountDetail(editable('status', 'note', 'salary'))
+    expect(rows(w)).toEqual(['status'])
+    w.unmount()
+  })
+
+  it('keeps the toggle when the edit form lacks a hidden field', async () => {
+    const w = await mountDetail(editable('status', 'note'))
+    await w.get('[data-testid="empty-fields-toggle"]').trigger('click')
+    expect(rows(w)).toEqual(['status', 'note', 'salary'])
     w.unmount()
   })
 })

@@ -6,8 +6,8 @@ import RlButton from 'rela-components/components/common/RlButton.vue'
  * The control under a properties section with `hide_empty_fields`: shows the
  * empty fields it hides, or hides them again. `count` is the number of
  * fields the toggle shows and hides; with none it renders nothing. Without
- * `offered` there is no button, only the note that every field is empty: a
- * reader with an edit form finds the empty fields there.
+ * `offered` there is no button, only the note that every field is empty: the
+ * reader's edit form has the empty fields.
  */
 const props = defineProps<{
   count: number

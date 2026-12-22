@@ -150,6 +150,7 @@ import { entityKeys } from '@/queries/entities'
 import EmptyFieldsToggle from '@/components/entity/EmptyFieldsToggle.vue'
 import { useEmptyFieldHiding } from '@/composables/useEmptyFieldHiding'
 import { sectionHidesEmptyFields } from '@/utils/emptyFields'
+import { formShowsFields } from '@/utils/formFields'
 
 const {
   entityType,
@@ -555,8 +556,14 @@ const {
   hasComments: (property) => commentsByProperty.value.has(property),
   comments: () => commentsByProperty.value,
   getPropertyDef,
-  toggleOffered: () => !editTarget.value,
+  toggleOffered: emptyFieldsOffered,
 })
+
+/** Whether the edit form lacks a field this section hides, or there is no form. */
+function emptyFieldsOffered(section: ViewSection): boolean {
+  const form = editTarget.value ? schemaStore.getForm(editFormId.value ?? '') : undefined
+  return !form || !formShowsFields(form, emptyKeys(section))
+}
 
 // Comments go to the face on screen, not the bare id a world would re-resolve:
 // a remark on the draft is not a remark on the published version (FEAT-9CD2MX).
@@ -3670,7 +3677,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
               :count="emptyKeys(section).size"
               :showing="showEmptyFields"
               :all-empty="allEmpty(section)"
-              :offered="!editTarget"
+              :offered="emptyFieldsOffered(section)"
               @toggle="setShowEmptyFields"
             />
           </section>
