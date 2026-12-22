@@ -8,6 +8,15 @@ import { EntityPage, FormPage } from '../pages';
 // and an assignee but no note. Two sections opt in: "Task" renders read-only
 // (PropertyDisplay) and "Narrow fields" edits in place (SectionEditForm). The
 // task edit form gets the note field too, to show the form keeps every field.
+// Only a reader without an edit form gets the toggle, so its test runs under a
+// policy that lets tasks be read but not changed.
+
+const READ_TASKS_ACL = `roles:
+  reader:
+    read: ["*"]
+assignments:
+  e2e@example.com: reader
+`;
 
 const EDITS: Array<[string, string]> = [
   [
@@ -41,8 +50,15 @@ const test = base.extend({
   },
 });
 
+const readerTest = test.extend({
+  testProject: async ({ testProject }, use) => {
+    fs.writeFileSync(path.join(testProject, 'acl.yaml'), READ_TASKS_ACL);
+    await use(testProject);
+  },
+});
+
 test.describe('Hide empty fields (TKT-80JY31)', () => {
-  test('hides empty fields and the toggle shows them, remembered across a reload', async ({
+  readerTest('hides empty fields and the toggle shows them, remembered across a reload', async ({
     appPage,
   }) => {
     const entity = new EntityPage(appPage);
@@ -82,6 +98,7 @@ test.describe('Hide empty fields (TKT-80JY31)', () => {
     const entity = new EntityPage(appPage);
     await entity.navigateToEntity('task', SEED.tasks.writeUnitTests);
     await entity.expectSectionLacksProperty('Task', 'note');
+    await entity.expectNoEmptyFieldsToggle('Task');
 
     await entity.clickEdit();
     await new FormPage(appPage).expectFieldVisible('note');

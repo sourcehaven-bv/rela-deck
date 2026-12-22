@@ -3,8 +3,11 @@ import { mount } from '@vue/test-utils'
 import { i18n } from '@/i18n'
 import EmptyFieldsToggle from './EmptyFieldsToggle.vue'
 
-function render(props: { count: number; showing: boolean; allEmpty: boolean }) {
-  return mount(EmptyFieldsToggle, { props, global: { plugins: [i18n] } })
+function render(props: { count: number; showing: boolean; allEmpty: boolean; offered?: boolean }) {
+  return mount(EmptyFieldsToggle, {
+    props: { offered: true, ...props },
+    global: { plugins: [i18n] },
+  })
 }
 
 describe('EmptyFieldsToggle', () => {
@@ -30,6 +33,15 @@ describe('EmptyFieldsToggle', () => {
 
   it('says there are no values when every field is hidden', () => {
     const w = render({ count: 2, showing: false, allEmpty: true })
+    expect(w.get('.empty-fields-none').text()).toBe('No values')
+  })
+
+  it('has no button where it is not offered', () => {
+    expect(render({ count: 2, showing: true, allEmpty: false, offered: false }).html()).toBe(
+      '<!--v-if-->'
+    )
+    const w = render({ count: 2, showing: true, allEmpty: true, offered: false })
+    expect(w.find('button').exists()).toBe(false)
     expect(w.get('.empty-fields-none').text()).toBe('No values')
   })
 })

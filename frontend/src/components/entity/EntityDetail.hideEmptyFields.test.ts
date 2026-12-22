@@ -123,4 +123,14 @@ describe('EntityDetail hide_empty_fields', () => {
     expect(w.get('.empty-fields-none').text()).toBe('No values')
     w.unmount()
   })
+
+  it('offers no toggle to a reader with an edit form', async () => {
+    useSchemaStore().forms.set('edit_task', { entity: 'task' } as never)
+    const resp = view(section('display'), { status: 'open' })
+    if (resp.entry) resp.entry._actions = { update: true, delete: false }
+    const w = await mountDetail(resp)
+    expect(rows(w)).toEqual(['status'])
+    expect(w.find('[data-testid="empty-fields-toggle"]').exists()).toBe(false)
+    w.unmount()
+  })
 })

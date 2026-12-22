@@ -554,6 +554,7 @@ const {
   hasComments: (property) => commentsByProperty.value.has(property),
   comments: () => commentsByProperty.value,
   getPropertyDef,
+  toggleOffered: () => !editTarget.value,
 })
 
 // Comments go to the face on screen, not the bare id a world would re-resolve:
@@ -3651,6 +3652,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
               :count="emptyKeys(section).size"
               :showing="showEmptyFields"
               :all-empty="allEmpty(section)"
+              :offered="!editTarget"
               @toggle="setShowEmptyFields"
             />
           </section>

@@ -249,6 +249,10 @@ export class EntityPage extends BasePage {
     await expect(this.emptyFieldsToggle(heading)).toHaveText(label);
   }
 
+  async expectNoEmptyFieldsToggle(heading: string) {
+    await expect(this.emptyFieldsToggle(heading)).toHaveCount(0);
+  }
+
   async clickEmptyFieldsToggle(heading: string) {
     await this.emptyFieldsToggle(heading).click();
   }

@@ -20,6 +20,11 @@ export interface EmptyFieldHidingOptions {
   /** A reactive read of the comments, so a field kept for them joins the kept set. */
   comments: () => unknown
   getPropertyDef: (entityType: string, property: string) => PropertyDef | undefined
+  /**
+   * Whether the page offers the toggle. False keeps the empty fields hidden,
+   * whatever the reader chose on a page that does offer it.
+   */
+  toggleOffered: () => boolean
 }
 
 /**
@@ -98,7 +103,7 @@ export function useEmptyFieldHiding(opts: EmptyFieldHidingOptions) {
   }
 
   function hiddenKeys(section: ViewSection): ReadonlySet<string> {
-    return showEmptyFields.value ? NONE : emptyKeys(section)
+    return showEmptyFields.value && opts.toggleOffered() ? NONE : emptyKeys(section)
   }
 
   function visibleFields(section: ViewSection): ViewSectionField[] | undefined {
