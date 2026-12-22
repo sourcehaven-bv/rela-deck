@@ -83,6 +83,12 @@ updates:
       milkdown:
         patterns:
           - "@milkdown/*"
+      # Storybook addons require the matching storybook major, so majors are
+      # grouped too; bumped apart, the story tests fail to start.
+      storybook:
+        patterns:
+          - "storybook"
+          - "@storybook/*"
       build-tooling:
         patterns:
           - "vite"
