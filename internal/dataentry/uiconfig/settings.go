@@ -93,7 +93,7 @@ func validateSettings(ui Config, cfg *uiconf.Config) []string {
 
 // CheckEntityTypes reports the keys of `ui.deck.entity_pages:` that types,
 // the entity types of the schema, lacks. The load-time validator cannot read
-// the schema, so the server start calls this.
+// the schema, so this runs when the UI requests its config.
 //
 // Nil: types accepted, and every key is unknown.
 func (c Config) CheckEntityTypes(types []string) error {

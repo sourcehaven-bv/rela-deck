@@ -66,8 +66,8 @@ One more finding is an accepted limitation; see the ticket.
 
 **Acceptance Status:**
 
-- Refused settings: PASS, `uiconfig_test.go`. An unknown entity type:
-`startguard_test.go`, and the built binary exits with code 1.
+- Refused settings: PASS, `uiconfig_test.go`. An unknown entity type is logged
+and ignored: PASS, `config_route_test.go`.
 - A checklist that does not fit stays a table: PASS, `config_route_test.go`.
 - Tick, Undo and a refused tick: PASS, `DashboardChecklist.test.ts` and
 `deck-settings.spec.ts`.

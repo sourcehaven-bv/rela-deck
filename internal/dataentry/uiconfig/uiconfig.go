@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/Sourcehaven-BV/rela/pkg/uihost/uiconf"
 )
@@ -149,10 +150,14 @@ func validate(sec uiconf.UISection, cfg *uiconf.Config) []string {
 // decoder ignores unknown keys, so a typo such as `vers:` would silently
 // show nothing.
 func unknownKeys(sec uiconf.UISection) []string {
-	var raw map[string]any
-	if err := sec.Decode(&raw); err != nil {
+	var root any
+	if err := sec.Decode(&root); err != nil {
 		return nil
 	}
+	if errs := nonTextKeys("", root); len(errs) > 0 {
+		return errs
+	}
+	raw, _ := root.(map[string]any)
 	errs := uiconf.UnknownKeysIn("", raw, deckKeys)
 	if q, ok := raw["quick_entry"].(map[string]any); ok {
 		errs = append(errs, uiconf.UnknownKeysIn("quick_entry", q, quickEntryKeys)...)
@@ -164,6 +169,31 @@ func unknownKeys(sec uiconf.UISection) []string {
 	errs = append(errs, unknownEntryKeys("entity_pages", raw["entity_pages"], entityPageKeys)...)
 	errs = append(errs, unknownEntryKeys("forms", raw["forms"], formKeys)...)
 	return append(errs, uiconf.UnknownKeysInList("checklists", raw["checklists"], checklistKeys)...)
+}
+
+// nonTextKeys reports the keys in v, at path, that are not text, such as an
+// unquoted number. YAML decodes a map with such a key to another Go type,
+// which would hide the unknown keys in it.
+func nonTextKeys(path string, v any) []string {
+	var errs []string
+	switch v := v.(type) {
+	case map[any]any:
+		for k := range v {
+			if _, ok := k.(string); !ok {
+				errs = append(errs, fmt.Sprintf("%s: key %v must be text, put it in quotes", path, k))
+			}
+		}
+		slices.Sort(errs)
+	case map[string]any:
+		for _, k := range slices.Sorted(maps.Keys(v)) {
+			errs = append(errs, nonTextKeys(strings.TrimPrefix(path+"."+k, "."), v[k])...)
+		}
+	case []any:
+		for i, item := range v {
+			errs = append(errs, nonTextKeys(fmt.Sprintf("%s[%d]", path, i), item)...)
+		}
+	}
+	return errs
 }
 
 // unknownEntryKeys reports, for each entry of the map v under prefix, the
