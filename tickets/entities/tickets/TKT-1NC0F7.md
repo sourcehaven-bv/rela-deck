@@ -6,7 +6,7 @@ kind: enhancement
 priority: medium
 effort: m
 started: "2026-12-22"
-status: in-progress
+status: review
 ---
 
 ## Description
@@ -32,7 +32,10 @@ add.
 5. A refused write restores the old value and shows the error. A second pick
 during a save sends nothing.
 6. The field can be changed with the keyboard, and the button has a name.
-7. `hide_empty_fields` treats an empty field like an empty outgoing one.
+7. `hide_empty_fields` treats an empty field like an empty outgoing one. The
+button that shows the empty fields is absent when the reader may update the
+entity and its edit form has all of them. A form field counts only for the same
+direction of the relation.
 
 ## Threat model
 
@@ -43,7 +46,8 @@ The design and its threats 3 and 4 are in atlas,
 page offers, and an absent value counts as no. Each PATCH is authorized again.
 - Reading: the page shows only the sources the server sends. When a hidden
 source fills the field, an add is refused and the page shows the error.
-- Concurrent change: no version token covers incoming edges. A write names the
+- Concurrent change: the PATCH carries no `If-Match` and no `preconditions`. The
+server's relations token covers outgoing edges only. A write names the
 edges it adds and removes, so it cannot remove an edge that was not on screen.
 When somebody else has replaced the source of a full field, the add exceeds
 the maximum and the server refuses the whole PATCH.

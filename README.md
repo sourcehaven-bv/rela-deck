@@ -98,3 +98,8 @@ on the relation, the field is read-only.
 With `max_incoming: 1`, picking another entity replaces the current one in one
 write. That needs both rights. At a higher maximum, a full field offers no add
 until one is removed.
+
+A change is a PATCH that names only the relations it adds and removes. It
+sends no `If-Match` and no `preconditions`. If someone else has given a
+`max_incoming: 1` field another entity in the meantime, the server refuses a
+replacement and the page shows the error.
