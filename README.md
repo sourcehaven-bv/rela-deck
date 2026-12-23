@@ -60,7 +60,11 @@ ui:
     font_scale: 1.07
     hide_changes: true
     entity_pages:
-      task: { compact_header: true, comments_open: true }
+      task:
+        compact_header: true
+        comments_open: true
+        task_sections:
+          subtasks: { status: status, done: [done], date: due, person: assigned, add_label: Add subtask }
       project: { single_column: true, subtle_body_heading: true, icon_bar: true }
     dot_colors: { green: "#24C067", red: "#F64644" }
     forms:
@@ -101,6 +105,8 @@ ui:
   every other action, and previous and next. Collapse returns to where the
   reader came from, with the entity open in the side panel if that page has
   one. `icon_bar` makes `compact_header` superfluous.
+  `task_sections` shows a section as a task list; see
+  [Task sections](#task-sections).
 - `dot_colors`: the color of the status dots, as a quoted `#rrggbb`. The
   names are `grey`, `red`, `orange`, `green`, `blue` and `purple`. Badges
   keep their color. Dark mode keeps the standard dots.
@@ -159,6 +165,45 @@ The server refuses to start on an empty `card_footer`, a repeated name, and a
 at startup. When a name is not a field of the card, or means more than one, the
 server logs an error each time the page loads the configuration, and the board
 keeps its ordinary cards.
+
+### Task sections
+
+`task_sections` shows a `display: table` section of the entity's page as a list
+of tasks. The key is the `source` of the section. Each row has a status icon,
+the title, the date and the person. The title is the first other column.
+Further columns are not shown.
+
+- `status` is the property with the status, and `done` lists its values that
+  mean "done". Both are required.
+- `date` is the property with the deadline. It leaves out the current year.
+- `person` is a relation, shown by title.
+- `add_label` is the text of the add control. The section's `create:` decides
+  whether there is one.
+
+The date and the person are green when the task is done, and red when the date
+has passed and the task is not done. A task due today is not late, and neither
+is a task without a readable status.
+
+The page receives only the columns of the section, so `status`, `date` and
+`person` must each be one. An incoming relation needs its direction:
+
+```yaml
+views:
+  task:
+    sections:
+      - heading: Subtasks
+        source: subtasks
+        display: table
+        columns:
+          - { property: title, link: detail }
+          - { property: status }
+          - { property: due }
+          - { relation: assigned, direction: incoming }
+```
+
+A missing `status` or `done` stops the server at startup. A section that does
+not exist, is grouped, has an editable column or lacks a named column is logged
+as an error, and it stays a table. So is an unknown `done` value.
 
 ## Incoming relation fields
 

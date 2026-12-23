@@ -71,6 +71,8 @@ type EntityPage struct {
 	// IconBar replaces the navigation bar and the header buttons with one bar
 	// of icons above the title.
 	IconBar bool `yaml:"icon_bar"`
+	// TaskSections is keyed by the `source:` of a section of the page.
+	TaskSections map[string]TaskSection `yaml:"task_sections"`
 }
 
 // Form is `ui.deck.forms.<form>:`.
@@ -110,7 +112,7 @@ var (
 	boardKeys      = []string{"hide_card_ids", "add_label", "card_footer", "card_avatar"}
 	entityTypeKeys = []string{"marker"}
 	listKeys       = []string{"listed_groups_only", "add_label", "hide_checkboxes", "plain_links"}
-	entityPageKeys = []string{"compact_header", "comments_open", "body_comments_only", "single_column", "subtle_body_heading", "icon_bar"}
+	entityPageKeys = []string{"compact_header", "comments_open", "body_comments_only", "single_column", "subtle_body_heading", "icon_bar", "task_sections"}
 	formKeys       = []string{"template_label", "template_select", "add_another", "relation_from_parent"}
 	checklistKeys  = []string{"dashboard", "list", "property", "done", "date"}
 )
@@ -158,6 +160,7 @@ func validateSettings(ui Config, cfg *uiconf.Config) []string {
 		}
 		errs = append(errs, validateForm("forms."+id, ui.Forms[id])...)
 	}
+	errs = append(errs, validateTaskSections(ui.EntityPages)...)
 	return append(errs, validateChecklists(ui.Checklists, cfg)...)
 }
 

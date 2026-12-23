@@ -185,6 +185,7 @@ func unknownKeys(sec uiconf.UISection) []string {
 	errs = append(errs, unknownEntryKeys("lists", raw["lists"], listKeys)...)
 	errs = append(errs, unknownEntryKeys("entity_pages", raw["entity_pages"], entityPageKeys)...)
 	errs = append(errs, unknownEntryKeys("types", raw["types"], entityTypeKeys)...)
+	errs = append(errs, unknownTaskSectionKeys(raw["entity_pages"])...)
 	errs = append(errs, unknownEntryKeys("forms", raw["forms"], formKeys)...)
 	return append(errs, uiconf.UnknownKeysInList("checklists", raw["checklists"], checklistKeys)...)
 }

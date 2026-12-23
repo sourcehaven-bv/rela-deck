@@ -206,6 +206,42 @@ func TestConfigRoute_DeckForms(t *testing.T) {
 	}
 }
 
+// TestConfigRoute_DeckTaskSections pins the JSON of the task sections, and
+// that one is served only when it fits a table section of a view of its type.
+func TestConfigRoute_DeckTaskSections(t *testing.T) {
+	tasks := uiconfig.TaskSection{Status: "status", Done: []string{"done"}, Date: "due", Person: "assigned", AddLabel: "Add"}
+	plain := uiconfig.TaskSection{Status: "status", Done: []string{"done"}}
+	ui := uiconfig.Config{EntityPages: map[string]uiconfig.EntityPage{"todo": {
+		TaskSections: map[string]uiconfig.TaskSection{
+			"subs": tasks, "grouped": plain, "cards": plain, "by_type": plain, "other": plain, "gone": plain,
+		},
+	}}}
+	var api v1.Config
+	columns := `"columns":[{"property":"title"},{"property":"status"},{"property":"due"},{"relation":"assigned"}]`
+	if err := json.Unmarshal([]byte(`{"views":{`+
+		`"short":{"entry":{"type":"todo"},"sections":[{"source":"subs","display":"table","columns":[{"property":"title"}]}]},`+
+		`"todo":{"entry":{"type":"todo"},"sections":[{"source":"subs","display":"table",`+columns+`},`+
+		`{"source":"grouped","display":"table","group_by":"status",`+columns+`},`+
+		`{"source":"by_type","display":"table","columns_by_type":{"todo":[{"property":"title"}]},`+columns+`},`+
+		`{"source":"cards","display":"cards"}]},`+
+		`"crm":{"entry":{"type":"crm.todo"},"sections":[{"source":"other","display":"table",`+columns+`}]}}}`), &api); err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(newDeckWire(ui, api, func() uihost.SchemaSummary {
+		return uihost.SchemaSummary{EntityTypes: []string{"todo", "crm.todo"}, Properties: []uihost.PropertySummary{
+			{Name: "status", Values: []string{"open", "done"}},
+		}}
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"entity_pages":{"todo":{"task_sections":{"subs":` +
+		`{"status":"status","done":["done"],"date":"due","person":"assigned","add_label":"Add"}}}}}`
+	if string(got) != want {
+		t.Errorf("deck = %s, want %s", got, want)
+	}
+}
+
 // TestConfigRoute_NoDeck pins that a project without display settings gets
 // no `deck` key, so its response is the one it had before the key existed.
 func TestConfigRoute_NoDeck(t *testing.T) {

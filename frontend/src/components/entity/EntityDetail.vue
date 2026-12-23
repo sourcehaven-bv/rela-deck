@@ -94,6 +94,8 @@ import PileToggles from '@/components/piles/PileToggles.vue'
 import NewPileDialog from '@/components/piles/NewPileDialog.vue'
 import { useEntityPileActions } from '@/components/piles/useEntityPileActions'
 import SectionCreateButton from '@/components/entity/SectionCreateButton.vue'
+import TaskSection from '@/components/entity/TaskSection.vue'
+import { taskSectionLayout } from '@/components/entity/taskSection'
 import InlineCreateFormModal from '@/components/forms/InlineCreateFormModal.vue'
 import { buildCreateLinkQuery } from '@/utils/createLink'
 import type { ViewSectionCreate, ViewSectionCreateTarget } from '@/api/views'
@@ -2565,6 +2567,12 @@ function handleTableRowApplied(
   if (section.totals?.length) session.invalidate()
 }
 
+/** The layout of a section that `ui.deck` shows as a list of tasks. */
+function taskLayout(section: ViewSection) {
+  const settings = schemaStore.deck.entity_pages?.[entityType]?.task_sections
+  return taskSectionLayout(section, settings?.[section.source ?? ''])
+}
+
 function totalRowsFor(section: ViewSection): TotalRow[] {
   const ent = entry.value
   return sectionTotalRows(
@@ -3154,6 +3162,20 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
             :entity-type="entityType"
             :entity-id="entityRef(entry)"
             :world="worldParam"
+          />
+          <TaskSection
+            v-else-if="taskLayout(section)"
+            :section="section"
+            :layout="taskLayout(section)!"
+            :totals="totalRowsFor(section)"
+            :anchor="(id: string) => anchorId(section.sectionId, id)"
+            :movable="sectionReorder.movable(section)"
+            :move-status="sectionReorder.statusOf(sectionIndex)"
+            :order-group="`section-${sectionIndex}`"
+            @reorder="(move: RowMove) => sectionReorder.onReorder(sectionIndex, move)"
+            @link-click="onCellLinkClick"
+            @edit="navigateToEdit"
+            @create="startCreate"
           />
           <section
             v-else

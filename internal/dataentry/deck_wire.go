@@ -1,6 +1,7 @@
 package dataentry
 
 import (
+	"fmt"
 	"log/slog"
 	"slices"
 
@@ -55,6 +56,16 @@ type entityPageWire struct {
 	SingleColumn      bool `json:"single_column,omitempty"`
 	SubtleBodyHeading bool `json:"subtle_body_heading,omitempty"`
 	IconBar           bool `json:"icon_bar,omitempty"`
+	// TaskSections is keyed by the source of a section of the page.
+	TaskSections map[string]taskSectionWire `json:"task_sections,omitempty"`
+}
+
+type taskSectionWire struct {
+	Status   string   `json:"status"`
+	Done     []string `json:"done"`
+	Date     string   `json:"date,omitempty"`
+	Person   string   `json:"person,omitempty"`
+	AddLabel string   `json:"add_label,omitempty"`
 }
 
 type formWire struct {
@@ -103,7 +114,7 @@ func newDeckWire(ui uiconfig.Config, api v1.Config, schema func() uihost.SchemaS
 		out.HideChanges, set = true, true
 	}
 	if len(ui.EntityPages) > 0 {
-		out.EntityPages = entityPagesWire(ui, schema().EntityTypes)
+		out.EntityPages = entityPagesWire(ui, api, schema())
 		set = set || len(out.EntityPages) > 0
 	}
 	if len(ui.DotColors) > 0 {
@@ -204,15 +215,55 @@ func relationsFromParent(id string, f uiconfig.Form, api v1.Config, schema uihos
 	return fits
 }
 
-func entityPagesWire(ui uiconfig.Config, types []string) map[string]entityPageWire {
+func entityPagesWire(ui uiconfig.Config, api v1.Config, schema uihost.SchemaSummary) map[string]entityPageWire {
+	types := schema.EntityTypes
 	if err := ui.CheckEntityTypes(types); err != nil {
 		slog.Error("dataentry: ui.deck.entity_pages entries not used", "err", err)
 	}
 	out := map[string]entityPageWire{}
 	for id, p := range ui.EntityPages {
 		if slices.Contains(types, id) {
-			out[id] = entityPageWire(p)
+			out[id] = entityPageWire{
+				CompactHeader: p.CompactHeader, CommentsOpen: p.CommentsOpen,
+				BodyCommentsOnly: p.BodyCommentsOnly, SingleColumn: p.SingleColumn,
+				SubtleBodyHeading: p.SubtleBodyHeading, IconBar: p.IconBar,
+				TaskSections: taskSectionsWire(id, p.TaskSections, api, schema),
+			}
 		}
+	}
+	return out
+}
+
+// taskSectionsWire are the task sections of entity type id that fit a section
+// of one of its views. The others are logged and left out, so their section
+// stays a table. Nil: when none fits.
+func taskSectionsWire(
+	id string, sections map[string]uiconfig.TaskSection, api v1.Config, schema uihost.SchemaSummary,
+) map[string]taskSectionWire {
+	values := map[string][]string{}
+	for _, p := range schema.Properties {
+		values[p.Name] = append(values[p.Name], p.Values...)
+	}
+	var out map[string]taskSectionWire
+	for source, s := range sections {
+		err := fmt.Errorf("no view of the type has an ungrouped table section with source %q", source)
+		for _, view := range api.Views {
+			for _, sec := range view.Sections {
+				flat := sec.Display == "table" && sec.GroupBy == "" && len(sec.ColumnsByType) == 0
+				if view.Entry.Type != id || sec.Source != source || !flat || err == nil {
+					continue
+				}
+				err = s.Check(sec.Columns, values)
+			}
+		}
+		if err != nil {
+			slog.Error("dataentry: ui.deck.entity_pages task section not used", "type", id, "source", source, "err", err)
+			continue
+		}
+		if out == nil {
+			out = map[string]taskSectionWire{}
+		}
+		out[source] = taskSectionWire(s)
 	}
 	return out
 }

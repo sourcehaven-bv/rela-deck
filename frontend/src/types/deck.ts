@@ -44,6 +44,19 @@ export interface BoardSettings {
   card_avatar?: string
 }
 
+/**
+ * A table section shown as a list of tasks. `status` and `date` are property
+ * columns of the section and `person` is a relation column; `done` holds the
+ * values of `status` that mean the task is done.
+ */
+export interface TaskSectionConfig {
+  status: string
+  done: string[]
+  date?: string
+  person?: string
+  add_label?: string
+}
+
 /** `ui.deck.forms.<form id>`. */
 export interface FormSettings {
   template_label?: string
@@ -55,7 +68,8 @@ export interface FormSettings {
   relation_from_parent?: Record<string, string>
 }
 
-interface EntityPageSettings {
+/** `ui.deck.entity_pages.<entity type>`. */
+export interface EntityPageSettings {
   compact_header?: boolean
   comments_open?: boolean
   /** New comments go on the body only. */
@@ -66,6 +80,8 @@ interface EntityPageSettings {
   subtle_body_heading?: boolean
   /** One bar of icons in place of the navigation bar and the header buttons. */
   icon_bar?: boolean
+  /** By the `source` of a table section of the page. */
+  task_sections?: Record<string, TaskSectionConfig>
 }
 
 export type DotColorName = 'grey' | 'red' | 'orange' | 'green' | 'blue' | 'purple'

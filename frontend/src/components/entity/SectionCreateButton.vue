@@ -27,6 +27,10 @@ const props = defineProps<{
   create?: ViewSectionCreate
   /** Label for the collapsed menu; defaults to a generic "New". */
   menuLabel?: string
+  /** Text of the control instead of the target's own label. */
+  label?: string
+  /** Draws the control as plain text, for use under a list. */
+  plain?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -68,21 +72,32 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick, tru
 </script>
 
 <template>
-  <div v-if="targets.length > 0" ref="root" class="section-create">
-    <RlButton v-if="single" variant="secondary" size="sm" icon="plus" @click="choose(single)">
-      {{ single.label }}
+  <div
+    v-if="targets.length > 0"
+    ref="root"
+    class="section-create"
+    :class="{ 'section-create--plain': plain }"
+  >
+    <RlButton
+      v-if="single"
+      :variant="plain ? 'ghost' : 'secondary'"
+      size="sm"
+      icon="plus"
+      @click="choose(single)"
+    >
+      {{ label || single.label }}
     </RlButton>
 
     <template v-else>
       <RlButton
-        variant="secondary"
+        :variant="plain ? 'ghost' : 'secondary'"
         size="sm"
         icon="plus"
         :aria-expanded="open"
         aria-haspopup="menu"
         @click="toggle"
       >
-        {{ menuLabel || t('common.new') }}
+        {{ label || menuLabel || t('common.new') }}
         <template #trailing>
           <RlIcon name="chevron-down" :size="14" aria-hidden="true" />
         </template>
@@ -120,6 +135,11 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick, tru
   border: 1px solid var(--rl-color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
+}
+
+.section-create--plain .create-menu {
+  right: auto;
+  left: 0;
 }
 
 .create-menu-item {
