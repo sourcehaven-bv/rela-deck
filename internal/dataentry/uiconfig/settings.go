@@ -18,6 +18,19 @@ type Board struct {
 	HideCardIDs bool `yaml:"hide_card_ids"`
 	// AddLabel is the text of the quick-add control; empty keeps the default.
 	AddLabel string `yaml:"add_label"`
+	// CardFooter lays the card out as labeled rows with a footer, and names
+	// the card fields in the footer: a property, a relation or "comments".
+	// Every other card field is a row. Empty keeps the ordinary card.
+	CardFooter []string `yaml:"card_footer"`
+	// CardAvatar is the file property with the photo of the footer's person.
+	CardAvatar string `yaml:"card_avatar"`
+}
+
+// EntityType is `ui.deck.types.<entity type>:`.
+type EntityType struct {
+	// Marker is the enum property whose value marks an entity of this type
+	// where another entity shows it as a tag. `styles:` gives its look.
+	Marker string `yaml:"marker"`
 }
 
 // List is `ui.deck.lists.<list>:`.
@@ -70,7 +83,8 @@ var DotColorNames = []string{"grey", "red", "orange", "green", "blue", "purple"}
 
 // The keys each block accepts.
 var (
-	boardKeys      = []string{"hide_card_ids", "add_label"}
+	boardKeys      = []string{"hide_card_ids", "add_label", "card_footer", "card_avatar"}
+	entityTypeKeys = []string{"marker"}
 	listKeys       = []string{"listed_groups_only", "add_label"}
 	entityPageKeys = []string{"compact_header", "comments_open"}
 	formKeys       = []string{"template_label"}
@@ -87,10 +101,16 @@ func validateSettings(ui Config, cfg *uiconf.Config) []string {
 		if _, ok := cfg.ViewEntityType("kanban", id); !ok {
 			errs = append(errs, fmt.Sprintf("boards: references unknown kanban %q", id))
 		}
+		errs = append(errs, validateCardLayout("boards."+id, ui.Boards[id])...)
 	}
 	for _, id := range slices.Sorted(maps.Keys(ui.Lists)) {
 		if _, _, ok := cfg.ListAssign(id); !ok {
 			errs = append(errs, fmt.Sprintf("lists: references unknown list %q", id))
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(ui.Types)) {
+		if strings.TrimSpace(ui.Types[id].Marker) == "" {
+			errs = append(errs, fmt.Sprintf("types.%s: marker is required", id))
 		}
 	}
 	// Written this way round so that NaN is refused too.

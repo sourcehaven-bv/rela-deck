@@ -1,7 +1,7 @@
 ---
 id: TKT-M4K8QD
 type: ticket
-title: Lay out a board card as labelled rows with a footer
+title: Lay out a board card as labeled rows with a footer
 kind: enhancement
 priority: medium
 effort: m
@@ -11,7 +11,7 @@ status: in-progress
 
 ## Description
 
-A board can show its cards as labelled rows with a footer. The label of a row
+A board can show its cards as labeled rows with a footer. The label of a row
 is at the left and its values are at the right, as tags. The footer has a
 person at the left, and counts and a date at the right.
 

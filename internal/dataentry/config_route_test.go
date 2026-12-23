@@ -144,6 +144,38 @@ func TestConfigRoute_Deck(t *testing.T) {
 	}
 }
 
+// TestConfigRoute_CardLayout pins the JSON of the card layout and the markers,
+// and that an entry that does not fit the board or the schema is left out
+// while the board keeps its other settings.
+func TestConfigRoute_CardLayout(t *testing.T) {
+	cfg := configFrom(t, "ui:\n  deck:\n    boards:\n"+
+		"      good: {card_footer: [assigned, comments], card_avatar: photo}\n"+
+		"      bad: {hide_card_ids: true, card_footer: [gone], card_avatar: photo}\n"+
+		"    types: {project: {marker: mark}, gone: {marker: mark}, task: {marker: photo}}\n")
+	var api v1.Config
+	card := `{"card":{"fields":[{"relation":"assigned"},{"comments":true}]}}`
+	if err := json.Unmarshal([]byte(`{"kanbans":{"good":`+card+`,"bad":`+card+`}}`), &api); err != nil {
+		t.Fatal(err)
+	}
+	ui, err := uiconfig.Of(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(newDeckWire(ui, api, func() uihost.SchemaSummary {
+		return uihost.SchemaSummary{EntityTypes: []string{"project", "task"}, Properties: []uihost.PropertySummary{
+			{Name: "mark", Values: []string{"mark_1"}}, {Name: "photo", Type: "file"},
+		}}
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"boards":{"bad":{"hide_card_ids":true},"good":{"card_footer":["assigned","comments"],"card_avatar":"photo"}},` +
+		`"types":{"project":{"marker":"mark"}}}`
+	if string(got) != want {
+		t.Errorf("deck = %s, want %s", got, want)
+	}
+}
+
 // TestConfigRoute_NoDeck pins that a project without display settings gets
 // no `deck` key, so its response is the one it had before the key existed.
 func TestConfigRoute_NoDeck(t *testing.T) {
