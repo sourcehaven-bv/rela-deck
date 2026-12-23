@@ -594,6 +594,10 @@
       "viewingAndMore": "Also viewing: {names} and {n} more",
       "viewingCount": "Also viewing: {n} people"
     },
+    "taskSection": {
+      "late": "Overdue:",
+      "noStatus": "No status"
+    },
     "reorder": {
       "move": "Move {title}",
       "hint": "Use the up and down arrow keys to move this row",

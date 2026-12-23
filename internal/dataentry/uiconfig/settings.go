@@ -43,6 +43,8 @@ type EntityPage struct {
 	CompactHeader bool `yaml:"compact_header"`
 	// CommentsOpen opens the comment panel with the page.
 	CommentsOpen bool `yaml:"comments_open"`
+	// TaskSections is keyed by the `source:` of a section of the page.
+	TaskSections map[string]TaskSection `yaml:"task_sections"`
 }
 
 // Form is `ui.deck.forms.<form>:`.
@@ -81,7 +83,7 @@ var DotColorNames = []string{"grey", "red", "orange", "green", "blue", "purple"}
 var (
 	boardKeys      = []string{"hide_card_ids", "add_label"}
 	listKeys       = []string{"listed_groups_only", "add_label"}
-	entityPageKeys = []string{"compact_header", "comments_open"}
+	entityPageKeys = []string{"compact_header", "comments_open", "task_sections"}
 	formKeys       = []string{"template_label", "template_select", "add_another", "relation_from_parent"}
 	checklistKeys  = []string{"dashboard", "list", "property", "done", "date"}
 )
@@ -123,6 +125,7 @@ func validateSettings(ui Config, cfg *uiconf.Config) []string {
 		}
 		errs = append(errs, validateForm("forms."+id, ui.Forms[id])...)
 	}
+	errs = append(errs, validateTaskSections(ui.EntityPages)...)
 	return append(errs, validateChecklists(ui.Checklists, cfg)...)
 }
 

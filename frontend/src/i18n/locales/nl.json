@@ -594,6 +594,10 @@
       "viewingAndMore": "Ook open bij: {names} en {n} anderen",
       "viewingCount": "Ook open bij: {n} personen"
     },
+    "taskSection": {
+      "late": "Te laat:",
+      "noStatus": "Geen status"
+    },
     "reorder": {
       "move": "{title} verplaatsen",
       "hint": "Gebruik de pijltoetsen omhoog en omlaag om deze rij te verplaatsen",

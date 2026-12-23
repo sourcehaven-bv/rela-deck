@@ -12,12 +12,33 @@ export interface DeckSettings {
   /** Multiplies every text size; see fontScale.ts. */
   font_scale?: number
   /** By entity type. */
-  entity_pages?: Record<string, { compact_header?: boolean; comments_open?: boolean }>
+  entity_pages?: Record<string, EntityPageSettings>
   /** `#rrggbb` per status dot color; read by RlStatusDot, in light mode only. */
   dot_colors?: Partial<Record<DotColorName, string>>
   /** By form id. */
   forms?: Record<string, FormSettings>
   checklists?: ChecklistConfig[]
+}
+
+/** `ui.deck.entity_pages.<entity type>`. */
+export interface EntityPageSettings {
+  compact_header?: boolean
+  comments_open?: boolean
+  /** By the `source` of a table section of the page. */
+  task_sections?: Record<string, TaskSectionConfig>
+}
+
+/**
+ * A table section shown as a list of tasks. `status` and `date` are property
+ * columns of the section and `person` is a relation column; `done` holds the
+ * values of `status` that mean the task is done.
+ */
+export interface TaskSectionConfig {
+  status: string
+  done: string[]
+  date?: string
+  person?: string
+  add_label?: string
 }
 
 /** `ui.deck.forms.<form id>`. */

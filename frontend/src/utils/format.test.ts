@@ -7,6 +7,7 @@ import {
   formatCellValue,
   numericValue,
   formatDate,
+  formatShortDate,
   formatDatetime,
   utcISOToLocalInput,
   getCellValue,
@@ -17,6 +18,30 @@ import {
 import type { EntityType } from '@/types'
 
 describe('format', () => {
+  describe('formatShortDate', () => {
+    const now = new Date('2026-12-23T12:00:00Z')
+    const short = (value: string, locale: string, tz = 'Europe/Amsterdam') =>
+      formatShortDate(value, tz, now, locale)
+
+    it('leaves out the current year, in the order of the language', () => {
+      expect(short('2026-08-06', 'nl-NL')).toBe('6 aug')
+      expect(short('2026-08-06', 'en-US')).toBe('Aug 6')
+    })
+
+    it('keeps another year', () => {
+      expect(short('2027-08-06', 'nl-NL')).toBe('6 aug 2027')
+    })
+
+    it('takes the day and the year of an instant from the time zone', () => {
+      expect(short('2026-12-31T23:30:00Z', 'nl-NL')).toBe('1 jan 2027')
+      expect(short('2026-12-31T23:30:00Z', 'nl-NL', 'UTC')).toBe('31 dec')
+    })
+
+    it('is null for text that is not a date', () => {
+      expect(short('soon', 'nl-NL')).toBeNull()
+    })
+  })
+
   describe('formatValue', () => {
     it('returns dash for null', () => {
       expect(formatValue(null)).toBe('-')
@@ -363,7 +388,7 @@ describe('formatAmount', () => {
   // Intl separates the symbol with a no-break space; compare on plain spaces.
   const plain = (s: string) => s.replace(/\u00a0/g, ' ')
 
-  it('formats a whole amount as money with the currency\'s minor unit', () => {
+  it("formats a whole amount as money with the currency's minor unit", () => {
     expect(plain(formatAmount(3500, 'EUR', 'nl-NL'))).toBe('€ 3.500,00')
     expect(plain(formatAmount(3500, 'EUR', 'en-US'))).toBe('€3,500.00')
     expect(plain(formatAmount(3500, 'JPY', 'en-US'))).toBe('¥3,500')
@@ -417,7 +442,9 @@ describe('formatDisplayNumber', () => {
     expect(formatDisplayNumber(3500, { type: 'integer' }, 'nl-NL')).toBeUndefined()
     expect(formatDisplayNumber(3500, undefined, 'nl-NL')).toBeUndefined()
     expect(formatDisplayNumber('n/a', eur, 'nl-NL')).toBeUndefined()
-    expect(formatDisplayNumber(3500, { type: 'string', display: { currency: 'EUR' } }, 'nl-NL')).toBeUndefined()
+    expect(
+      formatDisplayNumber(3500, { type: 'string', display: { currency: 'EUR' } }, 'nl-NL')
+    ).toBeUndefined()
   })
 
   it('is applied by formatCellValue', () => {
@@ -431,7 +458,9 @@ describe('formatDisplayNumber', () => {
     expect(plain(formatDisplayNumber('12.5', dec, 'nl-NL'))).toBe('€ 12,50')
     expect(plain(formatDisplayNumber('0.125', dec, 'nl-NL'))).toBe('€ 0,125')
     expect(plain(formatDisplayNumber('3500', dec, 'nl-NL'))).toBe('€ 3.500,00')
-    expect(plain(formatDisplayNumber('1234567890123456789.01', dec, 'en-US'))).toBe('€1,234,567,890,123,456,789.01')
+    expect(plain(formatDisplayNumber('1234567890123456789.01', dec, 'en-US'))).toBe(
+      '€1,234,567,890,123,456,789.01'
+    )
     expect(formatDisplayNumber('1e3', dec, 'nl-NL')).toBeUndefined()
   })
 

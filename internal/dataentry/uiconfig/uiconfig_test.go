@@ -116,6 +116,16 @@ func TestValidate_UIDeck(t *testing.T) {
 		{"form relation as a list", "ui: {deck: {forms: {new_todo: {relation_from_parent: [manages]}}}}", "ui.deck.forms:"},
 		{"form unknown key", "ui: {deck: {forms: {new_todo: {template_label: x, label: y}}}}",
 			`ui.deck.forms.new_todo: unknown key "label"`},
+		{"task section", "ui: {deck: {entity_pages: {crm.todo: {task_sections: {subs: {status: s, done: [d], " +
+			"date: due, person: owns, add_label: Add}}}}}}", ""},
+		{"task section without status", "ui: {deck: {entity_pages: {crm.todo: {task_sections: {subs: {done: [d]}}}}}}",
+			"ui.deck.entity_pages.crm.todo.task_sections.subs: status is required"},
+		{"task section without done", "ui: {deck: {entity_pages: {crm.todo: {task_sections: {subs: {status: s}}}}}}",
+			"ui.deck.entity_pages.crm.todo.task_sections.subs: done must list"},
+		{"task section with a blank done", "ui: {deck: {entity_pages: {crm.todo: {task_sections: {subs: {status: s, done: ['']}}}}}}",
+			"ui.deck.entity_pages.crm.todo.task_sections.subs: done must list"},
+		{"task section unknown key", "ui: {deck: {entity_pages: {crm.todo: {task_sections: {subs: {status: s, done: [d], due: x}}}}}}",
+			`ui.deck.entity_pages.crm.todo.task_sections.subs: unknown key "due"`},
 		{"checklist unknown dashboard", "ui: {deck: {checklists: [{dashboard: nope, list: my_todos, property: s, done: d}]}}",
 			`ui.deck.checklists[0]: references unknown dashboard "nope"`},
 		{"checklist unknown list", "ui: {deck: {checklists: [{list: nope, property: s, done: d}]}}",
@@ -173,6 +183,36 @@ func TestForm_CheckRelations(t *testing.T) {
 	}
 	if _, err := f.CheckRelations([]string{"leads", "manages", "reviews"}, []string{"gone", "owns"}); err != nil {
 		t.Errorf("fitting entries refused: %v", err)
+	}
+}
+
+func TestTaskSection_Check(t *testing.T) {
+	section := TaskSection{Status: "status", Done: []string{"done"}, Date: "due", Person: "assigned"}
+	title, status := uiconf.ListColumn{Property: "title"}, uiconf.ListColumn{Property: "status"}
+	due, person := uiconf.ListColumn{Property: "due"}, uiconf.ListColumn{Relation: "assigned", Direction: "incoming"}
+	values := map[string][]string{"status": {"open", "done"}}
+	for _, tc := range []struct {
+		name    string
+		section TaskSection
+		columns []uiconf.ListColumn
+		want    string
+	}{
+		{"fits", section, []uiconf.ListColumn{title, status, due, person}, ""},
+		{"status and done only", TaskSection{Status: "status", Done: []string{"done"}}, []uiconf.ListColumn{status, title}, ""},
+		{"no status column", section, []uiconf.ListColumn{title, due, person}, `"status" is not a column`},
+		{"no date column", section, []uiconf.ListColumn{title, status, person}, `"due" is not a column`},
+		{"no person column", section, []uiconf.ListColumn{title, status, due}, `relation "assigned" is not a column`},
+		{"no title column", section, []uiconf.ListColumn{status, due, person}, "no other column"},
+		{"editable column", section, []uiconf.ListColumn{title, {Property: "status", Render: "input"}, due, person}, "is editable"},
+		{"unknown done value", TaskSection{Status: "status", Done: []string{"done", "nope"}},
+			[]uiconf.ListColumn{title, status}, `"nope" is not a value of property "status"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.section.Check(tc.columns, values)
+			if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+				t.Errorf("Check = %v, want %q", err, tc.want)
+			}
+		})
 	}
 }
 
