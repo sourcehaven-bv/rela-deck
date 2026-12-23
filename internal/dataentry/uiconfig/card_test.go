@@ -46,11 +46,11 @@ func TestBoard_CheckCard(t *testing.T) {
 		{"related property", Board{CardFooter: []string{"project"}}, `"project" shows a property of related entities`},
 		{"two people", Board{CardFooter: []string{"assigned", "reviews"}}, "names 2 relations shown by title"},
 		{"avatar without a person", Board{CardFooter: []string{"due"}, CardAvatar: "photo"}, "card_avatar: card_footer has no relation"},
-		{"unknown avatar", Board{CardFooter: []string{"assigned"}, CardAvatar: "nope"}, `card_avatar: unknown property "nope"`},
+		{"unknown avatar", Board{CardFooter: []string{"assigned"}, CardAvatar: "nope"}, `card_avatar: "nope" is not a property of type file`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			wantErr(t, tc.board.CheckCard(fields, []string{"due", "photo"}), tc.want)
+			wantErr(t, tc.board.CheckCard(fields, []string{"photo"}), tc.want)
 		})
 	}
 }

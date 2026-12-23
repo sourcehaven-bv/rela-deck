@@ -86,9 +86,10 @@ ui:
   tag is grey.
 - `lists`: per list, `listed_groups_only` shows the groups of
   `group_by.groups`, in that order, and needs a `group_by` on a choice list.
-  Another value gets a group at the end when a row has it. `add_label` is the
+  Another value gets a group at the end when a row has it. When the
+  grouping does not fit, the server logs it and the list shows all groups. `add_label` is the
   text of the add control. `hide_checkboxes` turns row selection off, and the
-  bulk actions with it. `plain_links` shows links in the text colour.
+  bulk actions with it. `plain_links` shows links in the text color.
 - `font_scale`: multiplies every text size, from 0.8 to 1.5.
 - `hide_changes`: leaves the "Changes" block off every entity page. The history
   is still recorded, and "History" stays in the "⋯" menu. To hide that too, use
@@ -96,8 +97,9 @@ ui:
 - `entity_pages`: per entity type, `compact_header` shows Edit as an icon and
   moves the other actions, command buttons included, into the "⋯" menu.
   `comments_open` opens the comments panel. `body_comments_only` offers new
-  comments on the body only. Comments already on a field stay in the comments
-  panel. This is a display setting: the API still accepts them.
+  comments on the body only: on selected text, or on the whole body from the
+  comments panel. Comments already on a field stay in the comments panel. This
+  is a display setting: the API still accepts them.
   `single_column` puts each field on its own line, label left and value right.
   `subtle_body_heading` shows the heading of the body as small grey text.
   A first heading in the body with the same text is then hidden.
@@ -176,7 +178,7 @@ Further columns are not shown.
 
 - `status` is the property with the status, and `done` lists its values that
   mean "done". Both are required.
-- `date` is the property with the deadline. It leaves out the current year.
+- `date` is the property with the deadline, of type `date` or `datetime`. It leaves out the current year.
 - `person` is a relation, shown by title.
 - `add_label` is the text of the add control. The section's `create:` decides
   whether there is one.

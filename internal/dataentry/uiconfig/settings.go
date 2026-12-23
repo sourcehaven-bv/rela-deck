@@ -43,7 +43,7 @@ type List struct {
 	AddLabel string `yaml:"add_label"`
 	// HideCheckboxes turns row selection off, and the bulk actions with it.
 	HideCheckboxes bool `yaml:"hide_checkboxes"`
-	// PlainLinks shows links in the text colour instead of the accent colour.
+	// PlainLinks shows links in the text color instead of the accent color.
 	PlainLinks bool `yaml:"plain_links"`
 }
 
@@ -139,8 +139,7 @@ func validateSettings(ui Config, cfg *uiconf.Config) []string {
 			errs = append(errs, fmt.Sprintf("types.%s: marker is required", id))
 		}
 	}
-	// Written this way round so that NaN is refused too.
-	if s := ui.FontScale; s != nil && !(*s >= minFontScale && *s <= maxFontScale) {
+	if s := ui.FontScale; s != nil && !validFontScale(*s) {
 		errs = append(errs, fmt.Sprintf("font_scale: must be from %v to %v", minFontScale, maxFontScale))
 	}
 	for _, name := range slices.Sorted(maps.Keys(ui.DotColors)) {
@@ -276,6 +275,31 @@ func (c Checklist) Check(cards []uiconf.DashboardCard, values map[string][]strin
 	}
 	if !slices.Contains(allowed, c.Done) {
 		return fmt.Errorf("%q is not a value of property %q", c.Done, c.Property)
+	}
+	return nil
+}
+
+// validFontScale reports whether s is in range; NaN is not.
+func validFontScale(s float64) bool { return s >= minFontScale && s <= maxFontScale }
+
+// CheckGroups reports why `listed_groups_only` of l does not fit groupBy, the
+// grouping of the list, or values, the allowed values per property name; nil
+// when it fits.
+//
+// Nil: groupBy and values accepted, and fit no list.
+func (l List) CheckGroups(groupBy *uiconf.ListGroupBy, values map[string][]string) error {
+	switch {
+	case groupBy == nil:
+		return errors.New("the list has no group_by")
+	case len(groupBy.Groups) == 0:
+		return errors.New("group_by has no groups")
+	case len(values[groupBy.Property]) == 0:
+		return fmt.Errorf("%q is not a property with a choice list", groupBy.Property)
+	}
+	for _, g := range groupBy.Groups {
+		if !slices.Contains(values[groupBy.Property], g.Value) {
+			return fmt.Errorf("%q is not a value of property %q", g.Value, groupBy.Property)
+		}
 	}
 	return nil
 }

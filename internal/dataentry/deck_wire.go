@@ -86,8 +86,8 @@ type checklistWire struct {
 // newDeckWire projects the display settings of ui. A checklist that does not
 // fit its dashboard in api or the schema is logged and left out, so its card
 // stays an ordinary table. So are an entity page and a marker that do not fit
-// the schema, card settings that do not fit their board, and a relation default
-// that does not fit its form: the load-time validator cannot see those.
+// the schema, listed groups that do not fit their list, card settings that do
+// not fit their board, and a relation default that does not fit its form: the load-time validator cannot see those.
 //
 // Nil: a nil schema is not called without a setting that needs it; the result
 // is nil when ui has no display settings.
@@ -104,6 +104,12 @@ func newDeckWire(ui uiconfig.Config, api v1.Config, schema func() uihost.SchemaS
 	for id, l := range ui.Lists {
 		if out.Lists == nil {
 			out.Lists = map[string]listWire{}
+		}
+		if l.ListedGroupsOnly {
+			if err := l.CheckGroups(api.Lists[id].GroupBy, propertyValues(schema())); err != nil {
+				slog.Error("dataentry: ui.deck.lists listed_groups_only not used", "list", id, "err", err)
+				l.ListedGroupsOnly = false
+			}
 		}
 		out.Lists[id], set = listWire(l), true
 	}
@@ -147,13 +153,11 @@ func boardsWire(
 ) map[string]boardWire {
 	out := map[string]boardWire{}
 	for id, b := range boards {
-		var properties []string
+		var files []string
 		if b.CardAvatar != "" {
-			for _, p := range schema().Properties {
-				properties = append(properties, p.Name)
-			}
+			files = propertiesOfType(schema(), "file")
 		}
-		if err := b.CheckCard(api.Kanbans[id].Card.Fields, properties); err != nil {
+		if err := b.CheckCard(api.Kanbans[id].Card.Fields, files); err != nil {
 			slog.Error("dataentry: ui.deck.boards card layout not used", "board", id, "err", err)
 			b.CardFooter, b.CardAvatar = nil, ""
 		}
@@ -184,11 +188,23 @@ func propertyValues(schema uihost.SchemaSummary) map[string][]string {
 	return values
 }
 
-// relationsFromParent are the relation defaults of form id that fit it. api
-// may lack the form for this user, who then gets no default and no log line.
+// propertiesOfType are the names of the properties of schema with one of types.
+func propertiesOfType(schema uihost.SchemaSummary, types ...string) []string {
+	var names []string
+	for _, p := range schema.Properties {
+		if slices.Contains(types, p.Type) {
+			names = append(names, p.Name)
+		}
+	}
+	return names
+}
+
+// relationsFromParent are the relation defaults of form id that fit it. The
+// others are logged and left out.
 func relationsFromParent(id string, f uiconfig.Form, api v1.Config, schema uihost.SchemaSummary) map[string]string {
 	form, ok := api.Forms[id]
 	if !ok {
+		slog.Error("dataentry: ui.deck.forms entry not used", "form", id, "err", "the form is not served")
 		return nil
 	}
 	var incoming []string
@@ -240,10 +256,7 @@ func entityPagesWire(ui uiconfig.Config, api v1.Config, schema uihost.SchemaSumm
 func taskSectionsWire(
 	id string, sections map[string]uiconfig.TaskSection, api v1.Config, schema uihost.SchemaSummary,
 ) map[string]taskSectionWire {
-	values := map[string][]string{}
-	for _, p := range schema.Properties {
-		values[p.Name] = append(values[p.Name], p.Values...)
-	}
+	values, dates := propertyValues(schema), propertiesOfType(schema, "date", "datetime")
 	var out map[string]taskSectionWire
 	for source, s := range sections {
 		err := fmt.Errorf("no view of the type has an ungrouped table section with source %q", source)
@@ -253,7 +266,7 @@ func taskSectionsWire(
 				if view.Entry.Type != id || sec.Source != source || !flat || err == nil {
 					continue
 				}
-				err = s.Check(sec.Columns, values)
+				err = s.Check(sec.Columns, values, dates)
 			}
 		}
 		if err != nil {

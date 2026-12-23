@@ -414,7 +414,8 @@ const triggerLabel = computed(() => `${props.label}: ${shownTitles.value}`)
   text-decoration: none;
 }
 
-.inline-relation-value a:hover {
+.inline-relation-value a:hover,
+.inline-relation-value a:focus-visible {
   text-decoration: underline;
 }
 

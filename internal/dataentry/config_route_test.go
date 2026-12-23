@@ -113,7 +113,8 @@ func TestConfigRoute_Deck(t *testing.T) {
 		"      - {dashboard: gone, list: todos, property: status, done: done}\n")
 	var api v1.Config
 	if err := json.Unmarshal([]byte(`{"dashboards":{"mine":{"cards":[`+
-		`{"list":"todos","display":"table","columns":[{"property":"due"}]}]}}}`), &api); err != nil {
+		`{"list":"todos","display":"table","columns":[{"property":"due"}]}]}},`+
+		`"lists":{"todos":{"group_by":{"property":"status","groups":[{"value":"done"}]}}}}`), &api); err != nil {
 		t.Fatal(err)
 	}
 	c := configRoute{state: func() uihost.Snapshot {
@@ -230,6 +231,7 @@ func TestConfigRoute_DeckTaskSections(t *testing.T) {
 	got, err := json.Marshal(newDeckWire(ui, api, func() uihost.SchemaSummary {
 		return uihost.SchemaSummary{EntityTypes: []string{"todo", "crm.todo"}, Properties: []uihost.PropertySummary{
 			{Name: "status", Values: []string{"open", "done"}},
+			{Name: "due", Type: "date"},
 		}}
 	}))
 	if err != nil {
