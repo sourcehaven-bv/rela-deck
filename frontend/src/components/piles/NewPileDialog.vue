@@ -126,7 +126,6 @@ async function submit() {
       </div>
     </form>
     <template #actions>
-      <RlButton :disabled="saving" @click="emit('close')">{{ t('common.cancel') }}</RlButton>
       <RlButton
         variant="primary"
         type="submit"
@@ -138,6 +137,7 @@ async function submit() {
       >
         {{ editing ? t('common.save') : t('piles.dialog.create') }}
       </RlButton>
+      <RlButton :disabled="saving" @click="emit('close')">{{ t('common.cancel') }}</RlButton>
     </template>
   </RlModal>
 </template>

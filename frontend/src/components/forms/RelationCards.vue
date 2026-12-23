@@ -1267,7 +1267,7 @@ function onDragEnd() {
 .form-field label {
   font-size: 13px;
   font-weight: 500;
-  color: var(--rl-color-text);
+  color: var(--rl-field-label-color, var(--rl-color-text));
 }
 
 .form-field input[type='text'],

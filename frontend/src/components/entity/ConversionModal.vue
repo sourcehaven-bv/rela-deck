@@ -245,11 +245,11 @@ async function submit() {
     <p v-if="error" role="alert">{{ error }}</p>
     <template #actions>
       <RlButtonGroup>
-        <RlButton variant="secondary" :disabled="busy" @click="emit('close')">{{
-          t('common.cancel')
-        }}</RlButton>
         <RlButton variant="primary" :disabled="busy" @click="submit">{{
           reviewed ? t('entity.convert.convert') : t('entity.convert.review')
+        }}</RlButton>
+        <RlButton variant="secondary" :disabled="busy" @click="emit('close')">{{
+          t('common.cancel')
         }}</RlButton>
       </RlButtonGroup>
     </template>

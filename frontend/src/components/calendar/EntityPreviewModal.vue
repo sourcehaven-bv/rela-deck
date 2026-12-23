@@ -75,14 +75,12 @@ function onNavigate(event: MouseEvent) {
   if (shouldDeferToBrowser(event)) return
   close()
 }
-
 </script>
 
 <template>
   <RlModal
     :open="open"
     :title="t('calendar.preview.title')"
-    title-hidden
     size="lg"
     panel-class="entity-preview-panel"
     @close="close"
@@ -98,20 +96,18 @@ function onNavigate(event: MouseEvent) {
     />
 
     <template #actions>
-      <div class="entity-preview-actions">
-        <RlButton :as="RouterLink" variant="secondary" :to="fullPageTarget" @click="onNavigate">
-          {{ t('calendar.preview.openFullPage') }}
-        </RlButton>
-        <RlButton
-          v-if="editFormTarget"
-          :as="RouterLink"
-          variant="primary"
-          :to="editFormTarget"
-          @click="onNavigate"
-        >
-          {{ t('common.edit') }}
-        </RlButton>
-      </div>
+      <RlButton
+        v-if="editFormTarget"
+        :as="RouterLink"
+        variant="primary"
+        :to="editFormTarget"
+        @click="onNavigate"
+      >
+        {{ t('common.edit') }}
+      </RlButton>
+      <RlButton :as="RouterLink" variant="secondary" :to="fullPageTarget" @click="onNavigate">
+        {{ t('calendar.preview.openFullPage') }}
+      </RlButton>
     </template>
   </RlModal>
 </template>
@@ -122,18 +118,9 @@ function onNavigate(event: MouseEvent) {
  * full entity page, so it gets more room than RlModal's `lg` (800px). This is
  * the case `panelClass` exists for: a width the size scale does not cover,
  * rather than general styling.
- *
- * RlModal scrolls its own body and separates the footer, so only the action
- * row's own layout is left.
  */
 :global(.entity-preview-panel) {
   max-width: min(860px, 92vw);
   max-height: 88vh;
-}
-
-.entity-preview-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-sm);
 }
 </style>

@@ -871,9 +871,9 @@ onBeforeUnmount(() => {
 }
 
 .form-field label {
-  font-size: 14px;
+  font-size: var(--rl-field-label-size, 14px);
   font-weight: 500;
-  color: var(--rl-color-text);
+  color: var(--rl-field-label-color, var(--rl-color-text));
 }
 
 .selected-entities {

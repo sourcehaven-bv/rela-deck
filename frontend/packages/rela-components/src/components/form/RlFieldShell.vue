@@ -137,7 +137,7 @@ const control = computed(() => ({
 .rl-field__label {
   font-size: var(--rl-font-size-sm);
   font-weight: var(--rl-font-weight-medium);
-  color: var(--rl-color-text);
+  color: var(--rl-field-label-color, var(--rl-color-text));
 }
 
 .rl-field__required {

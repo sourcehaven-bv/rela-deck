@@ -2,8 +2,9 @@
 /**
  * Row of related actions, such as the Cancel / Create pair under a form.
  *
- * The DOM order is the reading order, so put the confirming action last and
- * let `align` place the row. Keyboard and screen-reader users meet the
+ * The DOM order is the reading order. In a modal footer, put the confirming
+ * action first: the footer starts on the left. Under a page form or in a
+ * drawer, where the row ends on the right, put it last. Keyboard and screen-reader users meet the
  * actions in the order they are written regardless of how they are aligned.
  */
 const { align = 'end', stacked = false } = defineProps<{

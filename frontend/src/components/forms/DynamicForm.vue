@@ -3119,8 +3119,11 @@ defineExpose({
           - CREATE: Cancel + Back/Next (when multi-step) + Create on the last step.
         -->
         <div v-if="wizard.currentStepDef.value" class="form-actions mobile-actionbar">
-          <!-- Leave-the-form control (autosave Back in edit, Cancel in create). -->
+          <!-- Leave-the-form control (autosave Back in edit, Cancel in create).
+               In a dialog the confirming button comes first, so it and the
+               previous-step button follow below. -->
           <RlButton
+            v-if="!embedded"
             variant="secondary"
             :disabled="!autoSave && saving"
             aria-keyshortcuts="Escape"
@@ -3131,7 +3134,12 @@ defineExpose({
 
           <!-- Step navigation (multi-step only). -->
           <template v-if="wizard.isMultiStep.value">
-            <RlButton variant="secondary" :disabled="wizard.isFirstStep.value" @click="handleBack">
+            <RlButton
+              v-if="!embedded"
+              variant="secondary"
+              :disabled="wizard.isFirstStep.value"
+              @click="handleBack"
+            >
               {{ t('form.prevStep') }}
             </RlButton>
             <RlButton v-if="!wizard.isLastStep.value" variant="primary" @click="handleNext">
@@ -3169,6 +3177,26 @@ defineExpose({
           >
             {{ t('form.createAndAddAnother') }}
           </RlButton>
+
+          <template v-if="embedded">
+            <RlButton
+              v-if="wizard.isMultiStep.value"
+              variant="secondary"
+              :disabled="wizard.isFirstStep.value"
+              @click="handleBack"
+            >
+              {{ t('form.prevStep') }}
+            </RlButton>
+            <RlButton
+              class="form-cancel"
+              variant="secondary"
+              :disabled="saving"
+              @click="handleCancel"
+            >
+              {{ t('common.cancel') }}
+              <template #trailing><RlKbd keys="Esc" /></template>
+            </RlButton>
+          </template>
 
           <!-- Edit: ambient autosave status stands in for a Save button. -->
           <AutoSaveIndicator
@@ -3464,9 +3492,9 @@ defineExpose({
 }
 
 .form-field label {
-  font-size: 14px;
+  font-size: var(--rl-field-label-size, 14px);
   font-weight: 500;
-  color: var(--rl-color-text);
+  color: var(--rl-field-label-color, var(--rl-color-text));
 }
 
 .id-field {
@@ -3585,5 +3613,47 @@ defineExpose({
   .template-selector {
     max-width: none;
   }
+}
+
+/* The buttons of a form in a dialog are the dialog's footer bar. They stay in
+   the form, so Enter still submits it. The bar sticks to the bottom of the
+   dialog's scrolling body and reaches its edges; the flex chain keeps it down
+   there when the form is shorter than the dialog. */
+:global(.rl-modal__body:has(.dynamic-form.embedded .form-actions)) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+  scroll-padding-bottom: 88px;
+}
+
+:global(.rl-modal__body > .form-layout) {
+  flex: 1 0 auto;
+}
+
+.dynamic-form.embedded,
+.dynamic-form.embedded > form {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.dynamic-form.embedded .content-field {
+  margin-top: 0;
+}
+
+.dynamic-form.embedded .form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--rl-space-2);
+  margin: auto calc(-1 * var(--rl-modal-inset-right, 0px)) 0
+    calc(-1 * var(--rl-modal-inset-left, 0px));
+  padding: var(--rl-space-4) var(--rl-modal-inset-right, 0px)
+    calc(var(--rl-space-4) + env(safe-area-inset-bottom, 0px)) var(--rl-modal-inset-left, 0px);
+  border-top: 1px solid var(--rl-color-border);
+  background: var(--rl-modal-footer-bg, var(--rl-color-bg-hover));
+  box-shadow: none;
 }
 </style>

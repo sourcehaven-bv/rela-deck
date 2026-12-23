@@ -208,11 +208,9 @@ defineExpose({ runCommand })
     </div>
 
     <template #actions>
-      <div class="command-actions">
-        <RlButton variant="secondary" :disabled="running" @click="close">
-          {{ t('common.close') }}
-        </RlButton>
-      </div>
+      <RlButton variant="secondary" :disabled="running" @click="close">
+        {{ t('common.close') }}
+      </RlButton>
     </template>
   </RlModal>
 </template>
@@ -227,11 +225,6 @@ defineExpose({ runCommand })
  */
 .command-status-row:not(:empty) {
   margin-bottom: var(--space-md);
-}
-
-.command-actions {
-  display: flex;
-  justify-content: flex-end;
 }
 
 .command-status {

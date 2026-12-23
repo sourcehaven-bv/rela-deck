@@ -126,7 +126,7 @@ describe('DynamicForm unsaved-changes guard', () => {
     expect(overlay?.textContent).toContain('Unsaved changes')
 
     // Cancel button is the first one in modal-actions (cancel before confirm).
-    modalButtons()[0]!.click()
+    modalButtons()[1]!.click()
     await flushPromises()
     await navPromise
 
@@ -143,7 +143,7 @@ describe('DynamicForm unsaved-changes guard', () => {
     const navPromise = router.push('/other')
     await flushPromises()
 
-    modalButtons()[1]!.click()
+    modalButtons()[0]!.click()
     await flushPromises()
     await navPromise
 
@@ -168,7 +168,7 @@ describe('DynamicForm unsaved-changes guard', () => {
 
     const navPromise = router.replace('/other')
     await flushPromises()
-    modalButtons()[1]!.click()
+    modalButtons()[0]!.click()
     await flushPromises()
     await navPromise
 
@@ -207,7 +207,7 @@ describe('DynamicForm unsaved-changes guard', () => {
 
     const nav1 = router.push('/other')
     await flushPromises()
-    modalButtons()[1]!.click()
+    modalButtons()[0]!.click()
     await flushPromises()
     await nav1
     expect(router.currentRoute.value.path).toBe('/other')

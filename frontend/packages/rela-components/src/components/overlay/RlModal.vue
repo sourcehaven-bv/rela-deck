@@ -106,10 +106,13 @@ watch(
       await nextTick()
       /*
        * Focus the first control rather than the panel itself, so the user is
-       * already on something actionable. The panel is the fallback for a
+       * already on something actionable. A control marked
+       * `data-rl-autofocus` goes before it. The panel is the fallback for a
        * dialog that is purely informational.
        */
-      const first = panel.value?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
+      const first =
+        panel.value?.querySelector<HTMLElement>('[data-rl-autofocus]') ??
+        panel.value?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
       ;(first ?? panel.value)?.focus()
     } else {
       document.removeEventListener('keydown', onKeydown, true)
@@ -194,12 +197,25 @@ watch(
 .rl-modal__scrim--top .rl-modal { max-height: calc(88vh - var(--rl-space-8)); }
 
 .rl-modal {
+  /*
+   * The side padding the header, the body and the footer share. Content that
+   * draws a bar of its own in the body pulls out by the same amount.
+   */
+  --rl-modal-inset: var(--rl-space-8);
+  --rl-modal-inset-left: var(--rl-modal-inset);
+  --rl-modal-inset-right: var(--rl-modal-inset);
+  --rl-modal-header-bg: color-mix(in srgb, var(--rl-color-bg-hover) 50%, var(--rl-color-bg-raised));
+  --rl-modal-footer-bg: var(--rl-color-bg-hover);
+  /* In a dialog the field labels step back behind the values. */
+  --rl-field-label-color: var(--rl-color-text-muted);
+  --rl-field-label-size: var(--rl-font-size-sm);
   display: flex;
   flex-direction: column;
   width: 100%;
   /* Never taller than the viewport, so the actions stay reachable. */
   max-height: calc(100vh - var(--rl-space-8));
-  padding: var(--rl-space-6);
+  /* Keeps the bars inside the rounded corners. */
+  overflow: hidden;
   /*
    * Transparent in the light theme, where the scrim and the shadow already
    * separate the dialog from the page. The dark theme colours it, because a
@@ -217,30 +233,40 @@ watch(
 
 .rl-modal__header {
   display: flex;
-  align-items: flex-start;
+  flex: none;
+  align-items: center;
   justify-content: space-between;
   gap: var(--rl-space-4);
-  margin-bottom: var(--rl-space-4);
+  padding: var(--rl-space-4) var(--rl-modal-inset-right) var(--rl-space-4) var(--rl-modal-inset-left);
+  border-bottom: 1px solid var(--rl-color-border);
+  background: var(--rl-modal-header-bg);
 }
 
-.rl-modal__close { margin: -4px -4px 0 auto; }
+.rl-modal__close { flex: none; margin: -4px -4px -4px auto; }
 
 /*
- * Only the body scrolls, so the title and the actions stay put. A scrolling
- * box clips what is drawn outside it, which would cut the focus ring off a
- * full-width control. The padding makes room for the ring and the negative
- * margin takes it back, so the content keeps its place.
+ * Only the body scrolls, so the title and the actions stay put. Its padding
+ * also leaves room for the focus ring of a full-width control.
  */
 .rl-modal__body {
-  --rl-modal-ring-room: calc(var(--rl-focus-ring-gap) + var(--rl-focus-ring-width));
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  margin: calc(-1 * var(--rl-modal-ring-room));
-  padding: var(--rl-modal-ring-room);
+  padding: var(--rl-space-6) var(--rl-modal-inset-right) var(--rl-space-6) var(--rl-modal-inset-left);
 }
 
-.rl-modal__footer { margin-top: var(--rl-space-6); }
+/* The actions sit on the left, the confirming one first. */
+.rl-modal__footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--rl-space-2);
+  padding: var(--rl-space-4) var(--rl-modal-inset-right) var(--rl-space-4) var(--rl-modal-inset-left);
+  border-top: 1px solid var(--rl-color-border);
+  background: var(--rl-modal-footer-bg);
+}
 
 @media (max-width: 767px) {
   /* A sheet from the bottom, whichever alignment the caller asked for. */
@@ -253,14 +279,16 @@ watch(
     max-height: 90vh;
     /* Sheet from the bottom: the top corners round, the bottom ones do not. */
     border-radius: var(--rl-radius-lg) var(--rl-radius-lg) 0 0;
-    /*
-     * The sheet reaches the bottom edge, so its own padding carries the home
-     * indicator rather than a gap under it: a gap would show the page through
-     * the sheet's own background.
-     */
-    padding-bottom: calc(var(--rl-space-6) + var(--rl-safe-inset-bottom));
-    padding-left: calc(var(--rl-space-6) + var(--rl-safe-inset-left));
-    padding-right: calc(var(--rl-space-6) + var(--rl-safe-inset-right));
+    --rl-modal-inset: var(--rl-space-4);
+    --rl-modal-inset-left: calc(var(--rl-modal-inset) + var(--rl-safe-inset-left));
+    --rl-modal-inset-right: calc(var(--rl-modal-inset) + var(--rl-safe-inset-right));
   }
+  /*
+   * The sheet reaches the bottom edge, so its last part carries the home
+   * indicator in its own padding rather than a gap under it: a gap would show
+   * the page through the sheet's background.
+   */
+  .rl-modal__footer { padding-bottom: calc(var(--rl-space-4) + var(--rl-safe-inset-bottom)); }
+  .rl-modal__body:last-child { padding-bottom: calc(var(--rl-space-6) + var(--rl-safe-inset-bottom)); }
 }
 </style>

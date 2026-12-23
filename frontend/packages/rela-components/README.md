@@ -460,9 +460,11 @@ disabled link has no native equivalent, so omit the link instead.
 a test's `global.stubs` never intercepts it. A consumer testing a router-link
 button needs a real router rather than a `RouterLink` stub.
 
-Pair actions with `RlButtonGroup` and write the confirming action last: the
-DOM order is the order a keyboard or screen-reader user meets them, whatever
-the alignment.
+Pair actions with `RlButtonGroup`. In a modal footer, write the confirming
+action first and Cancel after it: the footer starts on the left. Under a page
+form or in a drawer, where the row ends on the right, write it last. The DOM
+order is the order a keyboard or screen-reader user meets them, whatever the
+alignment.
 
 Destructive actions should not fire on a single click. `RlConfirmDialog`
 holds the real Delete: it opens focused on Cancel, traps Tab, closes on
@@ -659,6 +661,13 @@ trap, the scroll lock and the focus restore, and `RlConfirmDialog` is built
 on it. Overlays register with the shared stack in
 `src/composables/useOverlayStack.ts`, so with two open, Escape closes only
 the top one and the page scroll is released only when the last one goes.
+
+A modal has a grey header bar with the title and the close button, a body, and
+a grey footer bar for the `actions` slot. Only the body scrolls. Content that
+draws a bar of its own in the body can pull out to the edges by
+`--rl-modal-inset-left` and `--rl-modal-inset-right`. Focus goes to the first
+control when the modal opens, or to a control marked `data-rl-autofocus`.
+Field labels inside a modal are muted, through `--rl-field-label-color`.
 
 A modal's root is a `Teleport`, so a class or a style at the call site has no
 single element to fall through to. `RlModal` takes them by hand and puts them

@@ -41,6 +41,7 @@ linked to it, and the relations a user can write.
 | T6 | A default from one record or parent ends up on another. | The read belongs to one parent. An answer for an earlier parent, or for a closed form, is dropped. |
 | T7 | A link is written that the user did not see. | The default is set by the visible field itself. A field that is not on screen gets none. |
 | T8 | A setting is used as a permission. | `add_another` and `template_select` only change what the form shows. The README says so. |
+| T9 | A crafted parent id in the address (`../x`) sends the read or the link to another endpoint. | The relation calls encode each id and relation name as one path segment and refuse a dot segment. The form ignores a `link_peer` that is empty, is a dot segment or holds `/`, `\`, `?` or `#`. |
 
 ## Design
 
@@ -75,6 +76,8 @@ unreadable owner is absent from the answer of the relations endpoint. Holds.
 on screen, and no link is written. Accepted.
 - T7: a relation on a later step gets its default when that step opens. A user
 who jumps over the step sees no default, and none is written. Accepted.
+- T9: a valid entity id holds only letters, digits, `-` and `_`, and an address
+adds `@face`, so no valid parent is refused. Holds.
 - Two owners for a field that takes one: choosing one of them would be a guess,
 so the field stays empty.
 

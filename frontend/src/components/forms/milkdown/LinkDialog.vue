@@ -17,6 +17,7 @@ import { useModalStack } from '@/composables/modalStack'
 import { useI18n } from 'vue-i18n'
 import { normalizeLinkUrl } from './linkUrl'
 import RlButton from 'rela-components/components/common/RlButton.vue'
+import RlIconButton from 'rela-components/components/common/RlIconButton.vue'
 
 const props = defineProps<{
   open: boolean
@@ -175,54 +176,59 @@ function onOverlayClick(event: MouseEvent): void {
       @keydown="onKeydown"
     >
       <div ref="dialogRef" class="link-dialog">
-        <h2 class="link-dialog-title">{{ title }}</h2>
+        <header class="link-dialog-header">
+          <h2 class="link-dialog-title">{{ title }}</h2>
+          <RlIconButton icon="x" :label="t('common.close')" @click="emit('close')" />
+        </header>
 
         <form class="link-dialog-form" @submit.prevent="onSubmit">
-          <label v-if="props.needsText" class="link-dialog-field">
-            <span class="link-dialog-label">{{ t('editor.link.text') }}</span>
-            <input
-              ref="textRef"
-              v-model="textInput"
-              type="text"
-              class="link-dialog-input"
-              autocomplete="off"
-              spellcheck="false"
-            />
-          </label>
+          <div class="link-dialog-body">
+            <label v-if="props.needsText" class="link-dialog-field">
+              <span class="link-dialog-label">{{ t('editor.link.text') }}</span>
+              <input
+                ref="textRef"
+                v-model="textInput"
+                type="text"
+                class="link-dialog-input"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </label>
 
-          <label class="link-dialog-field">
-            <span class="link-dialog-label">{{ t('editor.link.address') }}</span>
-            <input
-              ref="urlRef"
-              v-model="urlInput"
-              type="text"
-              class="link-dialog-input"
-              :class="{ 'has-error': error }"
-              :placeholder="EXAMPLE_URL"
-              autocomplete="off"
-              spellcheck="false"
-              :aria-invalid="Boolean(error)"
-              aria-describedby="link-dialog-error"
-              @input="error = ''"
-            />
-          </label>
+            <label class="link-dialog-field">
+              <span class="link-dialog-label">{{ t('editor.link.address') }}</span>
+              <input
+                ref="urlRef"
+                v-model="urlInput"
+                type="text"
+                class="link-dialog-input"
+                :class="{ 'has-error': error }"
+                :placeholder="EXAMPLE_URL"
+                autocomplete="off"
+                spellcheck="false"
+                :aria-invalid="Boolean(error)"
+                aria-describedby="link-dialog-error"
+                @input="error = ''"
+              />
+            </label>
 
-          <!-- Always present so a screen reader announces the message when it
+            <!-- Always present so a screen reader announces the message when it
                arrives, rather than the region appearing along with it.
 
                `role="alert"` only: it already implies `aria-live="assertive"`,
                and declaring `polite` alongside it is a conflict whose winner
                is reader-dependent. Assertive is right here — the message is a
                direct response to the user pressing the confirm button. -->
-          <p id="link-dialog-error" class="link-dialog-error" role="alert">
-            {{ error }}
-          </p>
+            <p id="link-dialog-error" class="link-dialog-error" role="alert">
+              {{ error }}
+            </p>
+          </div>
 
           <div class="link-dialog-actions">
+            <RlButton type="submit" variant="primary">{{ submitLabel }}</RlButton>
             <RlButton type="button" variant="secondary" @click="emit('close')">{{
               t('common.cancel')
             }}</RlButton>
-            <RlButton type="submit" variant="primary">{{ submitLabel }}</RlButton>
           </div>
         </form>
       </div>
@@ -248,20 +254,32 @@ function onOverlayClick(event: MouseEvent): void {
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
   width: 90%;
   max-width: 460px;
-  padding: var(--space-lg);
+  overflow: hidden;
+}
+
+/* The same bars as RlModal's header and footer. */
+.link-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rl-space-4);
+  padding: var(--rl-space-4) var(--rl-space-6);
+  border-bottom: 1px solid var(--rl-color-border);
+  background: color-mix(in srgb, var(--rl-color-bg-hover) 50%, var(--rl-color-bg-raised));
 }
 
 .link-dialog-title {
-  margin: 0 0 var(--space-md);
+  margin: 0;
   font-size: var(--font-size-lg);
   font-weight: 600;
   color: var(--rl-color-text);
 }
 
-.link-dialog-form {
+.link-dialog-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
+  padding: var(--rl-space-6);
 }
 
 .link-dialog-field {
@@ -314,9 +332,11 @@ function onOverlayClick(event: MouseEvent): void {
 
 .link-dialog-actions {
   display: flex;
-  justify-content: flex-end;
-  gap: var(--space-sm);
-  margin-top: var(--space-sm);
+  justify-content: flex-start;
+  gap: var(--rl-space-2);
+  padding: var(--rl-space-4) var(--rl-space-6);
+  border-top: 1px solid var(--rl-color-border);
+  background: var(--rl-color-bg-hover);
 }
 
 .link-dialog-actions .btn:focus-visible {
