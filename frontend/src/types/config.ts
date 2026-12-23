@@ -859,6 +859,12 @@ export function cardFieldLabel(
   return field.property || ''
 }
 
+/** The name of a field in `ui.deck.boards.<id>.card_footer`; '' for a busy field, which has none. */
+export function cardFieldName(field: KanbanCardField): string {
+  if (field.comments) return 'comments'
+  return field.relation || field.property || ''
+}
+
 /** Whether a field's label renders. Unset means true: an unlabelled ambiguous
  * value is worse than a redundant label. */
 export function cardFieldLabelShown(field: KanbanCardField): boolean {
@@ -1635,13 +1641,7 @@ type PageMode = 'tabs' | 'steps'
 
 /** The kind of view a page tab shows; the route name of its standalone view. */
 export type PageTabView =
-  | 'list'
-  | 'kanban'
-  | 'calendar'
-  | 'gantt'
-  | 'document'
-  | 'dashboard'
-  | 'detail'
+  'list' | 'kanban' | 'calendar' | 'gantt' | 'document' | 'dashboard' | 'detail'
 
 /** One tab of a page that this principal may see. */
 export interface SidebarPageTab {

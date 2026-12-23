@@ -26,11 +26,18 @@ type deckWire struct {
 	Checklists  []checklistWire           `json:"checklists,omitempty"`
 	Lists       map[string]listWire       `json:"lists,omitempty"`
 	FontScale   *float64                  `json:"font_scale,omitempty"`
+	Types       map[string]typeWire       `json:"types,omitempty"`
 }
 
 type boardWire struct {
-	HideCardIDs bool   `json:"hide_card_ids,omitempty"`
-	AddLabel    string `json:"add_label,omitempty"`
+	HideCardIDs bool     `json:"hide_card_ids,omitempty"`
+	AddLabel    string   `json:"add_label,omitempty"`
+	CardFooter  []string `json:"card_footer,omitempty"`
+	CardAvatar  string   `json:"card_avatar,omitempty"`
+}
+
+type typeWire struct {
+	Marker string `json:"marker"`
 }
 
 type listWire struct {
@@ -59,19 +66,21 @@ type checklistWire struct {
 
 // newDeckWire projects the display settings of ui. A checklist that does not
 // fit its dashboard in api or the schema is logged and left out, so its card
-// stays an ordinary table, and so is an entity page of an unknown type: the
-// load-time validator cannot see either.
+// stays an ordinary table. So are an entity page and a marker that do not fit
+// the schema, and card settings that do not fit their board: the load-time
+// validator cannot see those.
 //
-// Nil: a nil schema is not called without checklists or entity pages; the result is nil when
-// ui has no display settings.
+// Nil: a nil schema is not called without a setting that needs it; the result
+// is nil when ui has no display settings.
 func newDeckWire(ui uiconfig.Config, api v1.Config, schema func() uihost.SchemaSummary) *deckWire {
 	var out deckWire
 	set := false
-	for id, b := range ui.Boards {
-		if out.Boards == nil {
-			out.Boards = map[string]boardWire{}
-		}
-		out.Boards[id], set = boardWire(b), true
+	if len(ui.Boards) > 0 {
+		out.Boards, set = boardsWire(ui.Boards, api, schema), true
+	}
+	if len(ui.Types) > 0 {
+		out.Types = typesWire(ui.Types, schema())
+		set = set || len(out.Types) > 0
 	}
 	for id, l := range ui.Lists {
 		if out.Lists == nil {
@@ -105,6 +114,51 @@ func newDeckWire(ui uiconfig.Config, api v1.Config, schema func() uihost.SchemaS
 	return &out
 }
 
+// boardsWire projects the board settings. Card settings that do not fit the
+// board's card are logged and left out, so its cards stay ordinary ones,
+// which show every field.
+func boardsWire(
+	boards map[string]uiconfig.Board, api v1.Config, schema func() uihost.SchemaSummary,
+) map[string]boardWire {
+	out := map[string]boardWire{}
+	for id, b := range boards {
+		var properties []string
+		if b.CardAvatar != "" {
+			for _, p := range schema().Properties {
+				properties = append(properties, p.Name)
+			}
+		}
+		if err := b.CheckCard(api.Kanbans[id].Card.Fields, properties); err != nil {
+			slog.Error("dataentry: ui.deck.boards card layout not used", "board", id, "err", err)
+			b.CardFooter, b.CardAvatar = nil, ""
+		}
+		out[id] = boardWire(b)
+	}
+	return out
+}
+
+func typesWire(types map[string]uiconfig.EntityType, schema uihost.SchemaSummary) map[string]typeWire {
+	values := propertyValues(schema)
+	out := map[string]typeWire{}
+	for id, t := range types {
+		if err := t.Check(id, schema.EntityTypes, values); err != nil {
+			slog.Error("dataentry: ui.deck.types entry not used", "type", id, "err", err)
+			continue
+		}
+		out[id] = typeWire(t)
+	}
+	return out
+}
+
+// propertyValues maps each property name of schema to its allowed values.
+func propertyValues(schema uihost.SchemaSummary) map[string][]string {
+	values := map[string][]string{}
+	for _, p := range schema.Properties {
+		values[p.Name] = append(values[p.Name], p.Values...)
+	}
+	return values
+}
+
 func entityPagesWire(ui uiconfig.Config, types []string) map[string]entityPageWire {
 	if err := ui.CheckEntityTypes(types); err != nil {
 		slog.Error("dataentry: ui.deck.entity_pages entries not used", "err", err)
@@ -119,10 +173,7 @@ func entityPagesWire(ui uiconfig.Config, types []string) map[string]entityPageWi
 }
 
 func checklistsWire(lists []uiconfig.Checklist, api v1.Config, schema uihost.SchemaSummary) []checklistWire {
-	values := map[string][]string{}
-	for _, p := range schema.Properties {
-		values[p.Name] = append(values[p.Name], p.Values...)
-	}
+	values := propertyValues(schema)
 	var out []checklistWire
 	for i, c := range lists {
 		if err := c.Check(dashboardCards(api, c.Dashboard), values); err != nil {
