@@ -169,13 +169,16 @@ jobs:
         run: |
           set -euo pipefail
           has() {
-            local pattern="$1" binary="$2" archive
+            local pattern="$1" binary="$2" archive files
             archive=$(find dist -maxdepth 1 -name "$pattern" | head -1)
             if [ -z "$archive" ]; then
               echo "FAIL: no $pattern found in dist/" >&2
               exit 1
             fi
-            tar tzf "$archive" | grep -qx "$binary" \
+            # Not `tar | grep -q`: grep stops at the match, tar then fails on
+            # the closed pipe, and pipefail reports the binary as missing.
+            files=$(tar tzf "$archive")
+            grep -qx "$binary" <<<"$files" \
               || { echo "FAIL: $archive has no $binary" >&2; exit 1; }
           }
           has 'rela-deck_*_linux_amd64.tar.gz'          rela
