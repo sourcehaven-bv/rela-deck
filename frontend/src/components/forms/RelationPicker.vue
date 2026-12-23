@@ -36,6 +36,8 @@ export interface RelationPickerIncomingState {
   currentEntries: RelationEntry[]
   added: Array<{ targetId: string }>
   removed: string[]
+  // True when `defaultPeers` made the change, not the user.
+  isDefault?: boolean
 }
 
 const props = defineProps<{
@@ -53,6 +55,9 @@ const props = defineProps<{
   scopeValue?: string[]
   // A form-level error for this relation, such as a stale scoped edge.
   error?: string
+  // Peers an incoming field on a create form starts with. They arrive after
+  // mount, and are used only while the user has not changed the field.
+  defaultPeers?: RelationEntry[]
 }>()
 
 const emit = defineEmits<{
@@ -283,11 +288,14 @@ async function loadScope() {
 
 watch(() => (props.scopeValue ?? []).join('\u0000'), loadScope, { immediate: true })
 
+const linkableCandidates = computed(() =>
+  candidates.value.filter((c) => !picksFace(c.type) || offersFace(c))
+)
+
 const filteredCandidates = computed(() => {
-  const offered = candidates.value.filter(
+  const offered = linkableCandidates.value.filter(
     (c) =>
       !effectiveValue.value.includes(candidateKey(c)) &&
-      (!picksFace(c.type) || offersFace(c)) &&
       (!isScoped.value || (scopeAllowed.value?.has(c.id) ?? false))
   )
   if (!searchQuery.value) return offered
@@ -493,7 +501,7 @@ async function loadIncomingValue() {
 //
 // Emits ONLY if the load succeeded, so a failed load can't manifest
 // as a save-time `data: []` wipe (load-failure-cannot-wipe).
-function emitIncomingDiff() {
+function emitIncomingDiff(isDefault = false) {
   if (!incomingLoaded.value) return
   const original = new Set(incomingOriginal.value)
   const current = new Set(incomingValue.value)
@@ -524,8 +532,38 @@ function emitIncomingDiff() {
     currentEntries,
     added,
     removed,
+    ...(isDefault ? { isDefault } : {}),
   })
 }
+
+const userChanged = ref(false)
+
+/**
+ * Selects `defaultPeers` in an empty, unchanged incoming field of a create
+ * form. Only peers the field offers are selected, so one the user cannot read
+ * or link stays out. More peers than the relation allows select none: picking
+ * some of them would be a guess.
+ */
+function applyDefaultPeers() {
+  if (!isIncoming.value || props.entityId || !incomingLoaded.value || !canCreate.value) return
+  if (userChanged.value || incomingValue.value.length > 0) return
+  const keys = [
+    ...new Set(
+      (props.defaultPeers ?? []).map((p) =>
+        picksFace(p.type) ? addressedEntry(p).id : refBareId(p.id)
+      )
+    ),
+  ]
+  const limit = relationType.value?.max_incoming
+  if (limit && keys.length > limit) return
+  const offered = new Set(linkableCandidates.value.map(candidateKey))
+  const selected = keys.filter((key) => offered.has(key))
+  if (selected.length === 0) return
+  incomingValue.value = selected
+  emitIncomingDiff(true)
+}
+
+watch([() => props.defaultPeers, incomingLoaded, canCreate], applyDefaultPeers)
 
 // Build a Map<id, type> from candidates for the current outgoing
 // selection. Used to feed DynamicForm's pickerTypes so the unified
@@ -542,6 +580,7 @@ function buildOutgoingTypes(ids: string[]): Map<string, string> {
 }
 
 function selectEntity(entity: Entity) {
+  userChanged.value = true
   if (isIncoming.value) {
     const key = candidateKey(entity)
     incomingValue.value = isMulti.value ? [...incomingValue.value, key] : [key]
@@ -556,6 +595,7 @@ function selectEntity(entity: Entity) {
 }
 
 function removeEntity(entityId: string) {
+  userChanged.value = true
   if (isIncoming.value) {
     incomingValue.value = incomingValue.value.filter((id) => id !== entityId)
     emitIncomingDiff()

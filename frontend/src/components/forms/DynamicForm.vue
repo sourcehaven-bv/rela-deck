@@ -32,6 +32,7 @@ import {
 import { isClearedForType } from '@/utils/formValue'
 import { resolveUserToken, USER_TOKEN } from '@/utils/userToken'
 import { useUserToken } from '@/composables/useUserToken'
+import { useParentRelationDefaults } from '@/composables/useParentRelationDefaults'
 import { useCreateFace } from '@/composables/useCreateFace'
 import { useEntityIDControls } from '@/composables/useEntityIDControls'
 import { useConfirm } from '@/composables/useConfirm'
@@ -1241,9 +1242,37 @@ function getTemplateLabel(name: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-const templateLabel = computed(
-  () => schemaStore.deck.forms?.[props.formId]?.template_label || t('form.template.label')
+const formSettings = computed(() => schemaStore.deck.forms?.[props.formId] ?? {})
+const templateLabel = computed(() => formSettings.value.template_label || t('form.template.label'))
+const showTemplateSelect = computed(
+  () => !isEdit.value && templates.value.length > 1 && formSettings.value.template_select !== false
 )
+const showAddAnother = computed(
+  () =>
+    !isEdit.value &&
+    !workspaceReadOnly.value &&
+    (!props.embedded || props.embeddedAddAnother) &&
+    formSettings.value.add_another !== false &&
+    wizard.isLastStep.value
+)
+
+const parentDefaults = useParentRelationDefaults({
+  settings: () => formSettings.value.relation_from_parent,
+  link: () => linkParams.value,
+  typeOfId: getTypeFromId,
+  hasPrefill: relationIsPrefilled,
+})
+
+// Whether something other than the parent default gave `relation` a value: a
+// field default, a template, a `rel.*` parameter, or the link of this create.
+function relationIsPrefilled(relation: string): boolean {
+  const inverse = schemaStore.getInverseName(relation)
+  return (
+    (relations.value[relation]?.length ?? 0) > 0 ||
+    (!!inverse && (relations.value[inverse]?.length ?? 0) > 0) ||
+    (linkParams.value?.as === 'to' && linkParams.value.relation === relation)
+  )
+}
 const templateOptions = computed(() =>
   templates.value.map((t) => ({ value: t.name, label: getTemplateLabel(t.name) }))
 )
@@ -1315,6 +1344,7 @@ async function resetCreateForm() {
   // touched nothing. RelationCards genuinely never render in create mode (they
   // need an entityId), but the picker does — the two share this map.
   pendingCardChanges.value.clear()
+  parentDefaults.reset()
 
   // Staged-affordance verdicts describe the PREVIOUS record. Leaving them
   // would render record N+1 against record N's dry-run — and the dry-run fails
@@ -2517,6 +2547,7 @@ function updateIncomingPicker(relation: string, state: RelationPickerIncomingSta
     removed: state.removed,
     updated: [],
   })
+  parentDefaults.record(relation, state.isDefault === true)
   checkDirty()
   autoSave.value?.scheduleRelationsChange()
 }
@@ -2538,13 +2569,18 @@ function updateContent(value: string) {
   autoSave.value?.scheduleContentSave(value)
 }
 
+// A parent default the user has not changed is not an unsaved change.
 function checkDirty() {
   const currentData = JSON.stringify({
     formData: formData.value,
     relations: relations.value,
     content: content.value,
   })
-  const hasCardChanges = pendingCardChanges.value.size > 0
+  const hasCardChanges = [...pendingCardChanges.value.keys()].some(
+    (key) =>
+      !key.endsWith(INCOMING_SUFFIX) ||
+      !parentDefaults.isApplied(key.slice(0, -INCOMING_SUFFIX.length))
+  )
   // RR-EUX4BX: staged files live outside formData by design, so they are
   // invisible to the serialized comparison above. Without this term, attaching
   // a file and navigating away discards it with no prompt from either guard —
@@ -2636,6 +2672,7 @@ onMounted(async () => {
     await loadEntity()
   } else {
     initializeDefaults()
+    void parentDefaults.load()
     await loadTemplates()
     // After templates, so a duplicate's copied values win over the template's
     // defaults: the user asked for a copy of THIS entity, not for a fresh one.
@@ -2733,6 +2770,7 @@ onBeforeUnmount(() => {
   // is awaiting the microtask queue) doesn't write to dead refs
   // (RR-2PZB).
   stagedUnmounted = true
+  parentDefaults.cancel()
   if (stagedDryRunTimer) clearTimeout(stagedDryRunTimer)
   stagedDryRunController?.abort()
   // Supersede any proposal still awaiting a dialog. `useConfirm` resolves its
@@ -2869,7 +2907,7 @@ defineExpose({
       />
 
       <!-- Template selector (create mode only) -->
-      <div v-if="!isEdit && templates.length > 1" class="template-selector">
+      <div v-if="showTemplateSelect" class="template-selector">
         <RlSelect
           :key="templateSelectKey"
           :label="templateLabel"
@@ -3003,6 +3041,7 @@ defineExpose({
               :attachments="attachments"
               :staged-files="stagedFiles"
               :save-generation="saveGeneration"
+              :relation-defaults="parentDefaults.defaults.value"
               :get-property-def="getPropertyDef"
               :is-field-readonly="isFieldReadonly"
               :option-verdicts-for="optionVerdictsFor"
@@ -3118,12 +3157,7 @@ defineExpose({
             `embeddedAddAnother` (see the prop).
           -->
           <RlButton
-            v-if="
-              !isEdit &&
-              !workspaceReadOnly &&
-              (!embedded || embeddedAddAnother) &&
-              wizard.isLastStep.value
-            "
+            v-if="showAddAnother"
             variant="secondary"
             :loading="saving"
             :pending-label="t('common.saving')"

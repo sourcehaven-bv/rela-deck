@@ -14,6 +14,7 @@ import type {
   RelationAffordance,
   AttachmentInfo,
   TransitionOption,
+  RelationEntry,
 } from '@/types'
 import FieldRenderer from './FieldRenderer.vue'
 import RelationCards from './RelationCards.vue'
@@ -37,6 +38,9 @@ const props = defineProps<{
   // edit mode, where a pick uploads immediately.
   stagedFiles?: Record<string, File[]>
   saveGeneration: number
+  // Per incoming relation, the peers its field selects while the user has not
+  // changed it (create mode, `relation_from_parent`).
+  relationDefaults?: Record<string, RelationEntry[]>
   getPropertyDef: (name: string) => PropertyDef | undefined
   isFieldReadonly: (field: FormFieldOrRelation) => boolean
   optionVerdictsFor: (field: FormFieldOrRelation) => Record<string, boolean> | undefined
@@ -110,6 +114,7 @@ const emit = defineEmits<{
       :value="relations[field.relation] || []"
       :verdict="relationAffordances[field.relation!]"
       :scope-value="scopeValueFor(field.relation!)"
+      :default-peers="relationDefaults?.[field.relation!]"
       :error="errors[field.relation!]"
       @update="emit('update-relation', field.relation!, $event)"
       @update:types="(types) => emit('update-relation-types', field.relation!, types)"
