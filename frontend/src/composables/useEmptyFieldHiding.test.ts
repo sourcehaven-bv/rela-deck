@@ -30,7 +30,6 @@ function setup(sec: ViewSection, initial: Entity) {
   const entry = ref<Entity | null>(initial)
   const sections = shallowRef<ViewSection[]>([sec])
   const commented = ref<string[]>([])
-  const toggleOffered = ref(true)
   const hiding = useEmptyFieldHiding({
     sections: () => sections.value,
     entry: () => entry.value,
@@ -39,9 +38,8 @@ function setup(sec: ViewSection, initial: Entity) {
     comments: () => commented.value,
     getPropertyDef: () => undefined,
     getInverseName: (relation) => (relation === 'owns' ? 'has_owner' : undefined),
-    toggleOffered: () => toggleOffered.value,
   })
-  return { toggleOffered, entry, sections, commented, ...hiding }
+  return { entry, sections, commented, ...hiding }
 }
 
 describe('useEmptyFieldHiding', () => {
@@ -181,16 +179,5 @@ describe('useEmptyFieldHiding', () => {
     sections.value = [reloaded]
     await nextTick()
     expect(visibleFields(reloaded)).toHaveLength(1)
-  })
-
-  it('keeps empty fields hidden where the toggle is not offered', () => {
-    const sec = section()
-    const { hiddenKeys, setShowEmptyFields, toggleOffered } = setup(
-      sec,
-      entity('T-1', { title: 'A' })
-    )
-    setShowEmptyFields(true)
-    toggleOffered.value = false
-    expect([...hiddenKeys(sec)]).toEqual(['note'])
   })
 })

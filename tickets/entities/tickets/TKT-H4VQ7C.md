@@ -17,6 +17,8 @@ the action stay on one line, and the remove button takes no room from the name.
 - `task_sections.<source>.add_own_type` limits the add control of the section to
 the entity type of the page. One type is left, so the control opens the form
 directly instead of a menu.
+- A page with `hide_empty_fields` has one button, in a dividing line, that shows
+the empty fields. A reader with an edit form gets it too.
 
 ## Threat model
 
@@ -30,6 +32,9 @@ still create and link another type through the API or an edit form. The README
 says that the setting changes only what the page offers.
 - **T3, a file name in the new card layout runs as markup:** the name stays a
 text binding. The new symbols are fixed markup without user input.
+- **T4, the button shows that a redacted field exists:** it did before for readers
+without an edit form. A redacted field and an unset field look the same, and the
+server sends no value for either.
 
 Design review: no new endpoint, input or stored data. No finding is open.
 
@@ -40,3 +45,5 @@ Design review: no new endpoint, input or stored data. No finding is open.
 menu. The page header offers the same for that relation.
 3. Without the right to create A, there is no add control.
 4. Without `add_own_type` the control offers every type, as before.
+5. A page with an empty hidden field has one button to show them, under the last
+section that hides one. A page without an empty field has none.

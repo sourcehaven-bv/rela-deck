@@ -8,8 +8,8 @@ import { EntityPage, FormPage } from '../pages';
 // and an assignee but no note. Two sections opt in: "Task" renders read-only
 // (PropertyDisplay) and "Narrow fields" edits in place (SectionEditForm). The
 // task edit form gets the note field too, to show the form keeps every field.
-// Only a reader without an edit form gets the toggle, so its test runs under a
-// policy that lets tasks be read but not changed.
+// The page has one toggle, under the last of the two sections. Its test also runs
+// under a policy that lets tasks be read but not changed.
 
 const READ_TASKS_ACL = `roles:
   reader:
@@ -58,29 +58,30 @@ const readerTest = test.extend({
 });
 
 test.describe('Hide empty fields (TKT-80JY31)', () => {
-  readerTest('hides empty fields and the toggle shows them, remembered across a reload', async ({
-    appPage,
-  }) => {
-    const entity = new EntityPage(appPage);
-    await entity.navigateToEntity('task', SEED.tasks.writeUnitTests);
+  for (const [who, run] of [['an editor', test], ['a reader', readerTest]] as const) {
+    run(`${who} shows and hides empty fields, remembered across a reload`, async ({ appPage }) => {
+      const entity = new EntityPage(appPage);
+      await entity.navigateToEntity('task', SEED.tasks.writeUnitTests);
 
-    await entity.expectSectionProperty('Task', 'status');
-    await entity.expectSectionProperty('Task', 'assignee');
-    await entity.expectSectionLacksProperty('Task', 'note');
-    await entity.expectSectionLacksProperty('Narrow fields', 'note');
-    await entity.expectEmptyFieldsToggle('Task', 'Show 1 empty field');
+      await entity.expectSectionProperty('Task', 'status');
+      await entity.expectSectionProperty('Task', 'assignee');
+      await entity.expectSectionLacksProperty('Task', 'note');
+      await entity.expectSectionLacksProperty('Narrow fields', 'note');
+      await entity.expectNoEmptyFieldsToggle('Task');
+      await entity.expectEmptyFieldsToggle('Narrow fields', 'Show empty fields');
 
-    await entity.clickEmptyFieldsToggle('Task');
-    await entity.expectSectionProperty('Task', 'note');
-    await entity.expectSectionProperty('Narrow fields', 'note');
-    await entity.expectEmptyFieldsToggle('Task', 'Hide empty fields');
+      await entity.clickEmptyFieldsToggle('Narrow fields');
+      await entity.expectSectionProperty('Task', 'note');
+      await entity.expectSectionProperty('Narrow fields', 'note');
+      await entity.expectEmptyFieldsToggle('Narrow fields', 'Hide empty fields');
 
-    await appPage.reload();
-    await entity.expectSectionProperty('Task', 'note');
+      await appPage.reload();
+      await entity.expectSectionProperty('Task', 'note');
 
-    await entity.clickEmptyFieldsToggle('Task');
-    await entity.expectSectionLacksProperty('Task', 'note');
-  });
+      await entity.clickEmptyFieldsToggle('Narrow fields');
+      await entity.expectSectionLacksProperty('Task', 'note');
+    });
+  }
 
   test('a field cleared in place stays until the user leaves the entity', async ({ appPage }) => {
     const entity = new EntityPage(appPage);
@@ -98,7 +99,6 @@ test.describe('Hide empty fields (TKT-80JY31)', () => {
     const entity = new EntityPage(appPage);
     await entity.navigateToEntity('task', SEED.tasks.writeUnitTests);
     await entity.expectSectionLacksProperty('Task', 'note');
-    await entity.expectNoEmptyFieldsToggle('Task');
 
     await entity.clickEdit();
     await new FormPage(appPage).expectFieldVisible('note');

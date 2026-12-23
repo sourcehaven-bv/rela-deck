@@ -5,7 +5,7 @@ import { PiniaColada } from '@pinia/colada'
 import EntityDetail from './EntityDetail.vue'
 import SectionEditForm from '@/components/forms/SectionEditForm.vue'
 import { useSchemaStore } from '@/stores/schema'
-import { reloadShowEmptyFields, SHOW_EMPTY_FIELDS_KEY } from '@/composables/useShowEmptyFields'
+import { reloadShowEmptyFields } from '@/composables/useShowEmptyFields'
 import type { Entity } from '@/types'
 import type { ViewResponse, ViewSection } from '@/api'
 
@@ -101,7 +101,7 @@ describe('EntityDetail hide_empty_fields', () => {
     const w = await mountDetail(view(section('display'), { status: 'open' }))
     expect(rows(w)).toEqual(['status'])
     const toggle = w.get('[data-testid="empty-fields-toggle"]')
-    expect(toggle.text()).toBe('Show 2 empty fields')
+    expect(toggle.text()).toBe('Show empty fields')
 
     await toggle.trigger('click')
     expect(rows(w)).toEqual(['status', 'note', 'salary'])
@@ -124,31 +124,27 @@ describe('EntityDetail hide_empty_fields', () => {
     w.unmount()
   })
 
-  function editable(...fields: string[]) {
-    const form = { entity: 'task', fields: fields.map((property) => ({ property })) }
-    useSchemaStore().forms.set('edit_task', form as never)
-    return view(section('display'), { status: 'open' })
-  }
-
-  it('offers no toggle when the edit form has every hidden field', async () => {
-    const w = await mountDetail(editable('status', 'note', 'salary'))
-    expect(rows(w)).toEqual(['status'])
-    expect(w.find('[data-testid="empty-fields-toggle"]').exists()).toBe(false)
-    w.unmount()
-  })
-
-  it('ignores a stored choice to show empty fields where it offers no toggle', async () => {
-    localStorage.setItem(SHOW_EMPTY_FIELDS_KEY, 'true')
-    reloadShowEmptyFields()
-    const w = await mountDetail(editable('status', 'note', 'salary'))
-    expect(rows(w)).toEqual(['status'])
-    w.unmount()
-  })
-
-  it('keeps the toggle when the edit form lacks a hidden field', async () => {
-    const w = await mountDetail(editable('status', 'note'))
+  it('offers the toggle also when an edit form has the hidden fields', async () => {
+    const fields = ['status', 'note', 'salary'].map((property) => ({ property }))
+    useSchemaStore().forms.set('edit_task', { entity: 'task', fields } as never)
+    const w = await mountDetail(view(section('display'), { status: 'open' }))
     await w.get('[data-testid="empty-fields-toggle"]').trigger('click')
     expect(rows(w)).toEqual(['status', 'note', 'salary'])
+    w.unmount()
+  })
+
+  it('has one toggle, under the last section with an empty field', async () => {
+    const resp = view(section('display'), { status: 'open' })
+    const [first] = resp.sections
+    const full = first!.fields!.filter((f) => f.property === 'status')
+    resp.sections = [
+      first!,
+      { ...first!, sectionId: 'more', heading: 'More' },
+      { ...first!, sectionId: 'full', heading: 'Full', fields: full },
+    ]
+    const w = await mountDetail(resp)
+    expect(w.findAll('[data-testid="empty-fields-toggle"]')).toHaveLength(1)
+    expect(w.find('#more [data-testid="empty-fields-toggle"]').exists()).toBe(true)
     w.unmount()
   })
 })

@@ -152,7 +152,6 @@ import { entityKeys } from '@/queries/entities'
 import EmptyFieldsToggle from '@/components/entity/EmptyFieldsToggle.vue'
 import { useEmptyFieldHiding } from '@/composables/useEmptyFieldHiding'
 import { relationFieldKey, sectionHidesEmptyFields } from '@/utils/emptyFields'
-import { formShowsFields } from '@/utils/formFields'
 
 const {
   entityType,
@@ -573,14 +572,13 @@ const {
   comments: () => commentsByProperty.value,
   getPropertyDef,
   getInverseName: (relation) => schemaStore.getInverseName(relation),
-  toggleOffered: emptyFieldsOffered,
 })
 
-/** Whether the edit form lacks a field this section hides, or there is no form. */
-function emptyFieldsOffered(section: ViewSection): boolean {
-  const form = editTarget.value ? schemaStore.getForm(editFormId.value ?? '') : undefined
-  return !form || !formShowsFields(form, emptyKeys(section))
-}
+/** The one toggle of the page works on every section, so it is under the last with an empty field. */
+const emptyFieldsToggleSection = computed(() => {
+  const hiding = (viewData.value?.sections ?? []).filter((section) => emptyKeys(section).size > 0)
+  return hiding[hiding.length - 1]
+})
 
 // Comments go to the face on screen, not the bare id a world would re-resolve:
 // a remark on the draft is not a remark on the published version (FEAT-9CD2MX).
@@ -2117,11 +2115,7 @@ const barActions = computed<EntityAction[]>(() => {
   return [...actions.value.filter((a) => a.id !== 'edit'), ...out]
 })
 
-/**
- * The file field the attachments icon leads to: the first with a file, else
- * the first. A field the page hides for being empty counts only if the reader
- * can show it.
- */
+/** The file field the attachments icon leads to: the first with a file, else the first. */
 const attachmentField = computed(() => {
   const found: { key: string; hidden: boolean; filled: boolean }[] = []
   for (const section of viewData.value?.sections ?? []) {
@@ -2131,7 +2125,6 @@ const attachmentField = computed(() => {
       const files = entry.value?._attachments?.[property]
       if (!files && getPropertyDef(entityType, property)?.type !== 'file') continue
       const hidden = hiddenKeys(section).has(property)
-      if (hidden && !emptyFieldsOffered(section)) continue
       found.push({ key: property, hidden, filled: !!files && Object.keys(files).length > 0 })
     }
   }
@@ -3886,10 +3879,9 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
 
             <EmptyFieldsToggle
               v-if="section.display === 'properties' && sectionHidesEmptyFields(section)"
-              :count="emptyKeys(section).size"
               :showing="showEmptyFields"
               :all-empty="allEmpty(section)"
-              :offered="emptyFieldsOffered(section)"
+              :offered="section === emptyFieldsToggleSection"
               @toggle="setShowEmptyFields"
             />
           </section>

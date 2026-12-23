@@ -450,7 +450,7 @@
     "createdNotShown": "{id} aangemaakt.",
     "unknownError": "onbekende fout",
     "emptyFields": {
-      "show": "Toon {n} leeg veld | Toon {n} lege velden",
+      "show": "Toon lege velden",
       "hide": "Verberg lege velden",
       "none": "Geen waarden"
     },
