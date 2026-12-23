@@ -44,7 +44,7 @@
   },
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "^4.0.0",
-    "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "^3.2.1",
+    "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "^3.2.2",
     "@floating-ui/vue": "^2.0.1",
     "marked": "^18.4.0",
     "vue": "^3.5.47"
