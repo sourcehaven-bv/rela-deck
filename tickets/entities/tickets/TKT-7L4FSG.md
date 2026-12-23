@@ -31,4 +31,6 @@ at startup.
 5. The quick-add control has no border or background until hover or focus.
 6. Buttons do not show their keyboard shortcut. The shortcuts still work and are
 announced with `aria-keyshortcuts`.
-7. An enum list with `styles:` shows those colours while it is being edited.
+7. `lists.<id>.hide_checkboxes` turns row selection off, by mouse and keyboard.
+`plain_links` shows a table's links in the text colour, underlined on hover.
+8. An enum list with `styles:` shows those colours while it is being edited.

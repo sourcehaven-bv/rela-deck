@@ -8,7 +8,12 @@ export interface DeckSettings {
   /** By kanban id. */
   boards?: Record<string, { hide_card_ids?: boolean; add_label?: string }>
   /** By list id. */
-  lists?: Record<string, { listed_groups_only?: boolean; add_label?: string }>
+  lists?: Record<string, {
+    listed_groups_only?: boolean
+    add_label?: string
+    hide_checkboxes?: boolean
+    plain_links?: boolean
+  }>
   /** Multiplies every text size; see fontScale.ts. */
   font_scale?: number
   /** By entity type. */

@@ -563,7 +563,7 @@ const { selectedIndex, clearSelection } = useListKeyboard({
   },
   onSelect: (index) => {
     const entity = visibleRows.value[index]
-    if (entity) toggleSelection(entity.id)
+    if (entity && !deckList.value?.hide_checkboxes) toggleSelection(entity.id)
   },
   onClearSelection: () => {
     clearActionSelection()
@@ -694,7 +694,14 @@ const canAddToPile = computed(
 // Rows are selectable when there is something to do with a selection: a
 // configured bulk action, a row the principal may delete, or a pile to add
 // the rows to (TKT-K3RJLH). With none of these the list shows no checkboxes.
-const selectable = computed(() => hasActions.value || anyRowDeletable.value || canAddToPile.value)
+// `ui.deck.lists.<list>.hide_checkboxes` turns selection off altogether, the
+// keyboard's included, so no row is ever selected without showing it.
+const deckList = computed(() => schemaStore.deck.lists?.[props.listId])
+const selectable = computed(
+  () =>
+    !deckList.value?.hide_checkboxes &&
+    (hasActions.value || anyRowDeletable.value || canAddToPile.value)
+)
 
 // What "Add to pile" adds: each selected row's ADDRESS, so a pile holds the
 // face the list shows, as the bulk delete does.
@@ -1749,7 +1756,8 @@ watch(searchQuery, () => {
         :name-column="tableNameColumn"
         :show-section-header="grouping.grouped.value"
         :show-add="!!createFormTarget && canCreate()"
-        :add-label="schemaStore.deck.lists?.[listId]?.add_label"
+        :class="{ 'entity-list__table--plain-links': deckList?.plain_links }"
+        :add-label="deckList?.add_label"
         compact="compress"
         :reorderable="reorderableRow"
         @reorder="reorder.onReorder"
@@ -2099,6 +2107,17 @@ watch(searchQuery, () => {
  */
 .rl-table-row .entity-list__title-link {
   color: var(--rl-color-accent);
+}
+
+/* `plain_links`: links in the text colour, underlined on hover and focus. */
+.entity-list__table--plain-links :deep(.rl-table-row a),
+.entity-list__table--plain-links :deep(.rl-table-row .entity-list__title-link) {
+  color: var(--rl-color-text);
+}
+
+.entity-list__table--plain-links :deep(.rl-table-row a:hover),
+.entity-list__table--plain-links :deep(.rl-table-row a:focus-visible) {
+  text-decoration: underline;
 }
 
 /* The row's type, on a list with several types. */

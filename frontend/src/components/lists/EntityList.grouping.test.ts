@@ -149,6 +149,23 @@ describe('EntityList grouped by a property', () => {
     expect(sectionTitles(wrapper)).toEqual(['In progress'])
   })
 
+  it('selects no row, by mouse or keyboard, with hide_checkboxes', async () => {
+    const boxes = '.rl-table-row input[type="checkbox"]'
+    const rows = [{ ...task('T-1', 'Write docs', 'todo'), _actions: { delete: true } } as Entity]
+    const shown = await mountList({}, undefined, rows)
+    expect(shown.find(boxes).exists()).toBe(true)
+    shown.unmount()
+    useSchemaStore().deck = { lists: { [listId]: { hide_checkboxes: true, plain_links: true } } }
+    const wrapper = await mountList({}, undefined, rows)
+    expect(wrapper.find('.entity-list__table--plain-links').exists()).toBe(true)
+    expect(wrapper.find(boxes).exists()).toBe(false)
+    for (const key of ['j', 'x', ' ']) {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    }
+    await flushPromises()
+    expect(wrapper.find('.entity-list__bulk-anchor').exists()).toBe(false)
+  })
+
   it('shows the empty message without listed groups', async () => {
     const wrapper = await mountList({}, undefined, [])
     expect(wrapper.find('.empty-state').exists()).toBe(true)

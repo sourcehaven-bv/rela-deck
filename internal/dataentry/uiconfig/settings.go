@@ -28,6 +28,10 @@ type List struct {
 	ListedGroupsOnly bool `yaml:"listed_groups_only"`
 	// AddLabel is the text of the add control; empty keeps the default.
 	AddLabel string `yaml:"add_label"`
+	// HideCheckboxes turns row selection off, and the bulk actions with it.
+	HideCheckboxes bool `yaml:"hide_checkboxes"`
+	// PlainLinks shows links in the text colour instead of the accent colour.
+	PlainLinks bool `yaml:"plain_links"`
 }
 
 // The range `ui.deck.font_scale:` accepts.
@@ -71,7 +75,7 @@ var DotColorNames = []string{"grey", "red", "orange", "green", "blue", "purple"}
 // The keys each block accepts.
 var (
 	boardKeys      = []string{"hide_card_ids", "add_label"}
-	listKeys       = []string{"listed_groups_only", "add_label"}
+	listKeys       = []string{"listed_groups_only", "add_label", "hide_checkboxes", "plain_links"}
 	entityPageKeys = []string{"compact_header", "comments_open"}
 	formKeys       = []string{"template_label"}
 	checklistKeys  = []string{"dashboard", "list", "property", "done", "date"}

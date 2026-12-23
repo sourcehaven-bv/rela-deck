@@ -36,6 +36,8 @@ type boardWire struct {
 type listWire struct {
 	ListedGroupsOnly bool   `json:"listed_groups_only,omitempty"`
 	AddLabel         string `json:"add_label,omitempty"`
+	HideCheckboxes   bool   `json:"hide_checkboxes,omitempty"`
+	PlainLinks       bool   `json:"plain_links,omitempty"`
 }
 
 type entityPageWire struct {

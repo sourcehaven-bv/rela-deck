@@ -64,8 +64,10 @@ ui:
 - `boards`: per kanban, `hide_card_ids` leaves the ID off the cards.
   `add_label` is the text of the add control in each column.
 - `lists`: per list, `listed_groups_only` shows the groups of
-  `group_by.groups`, in that order, and needs a `group_by` on a choice list. Another value gets a group at the end
-  when a row has it. `add_label` is the text of the add control.
+  `group_by.groups`, in that order, and needs a `group_by` on a choice list.
+  Another value gets a group at the end when a row has it. `add_label` is the
+  text of the add control. `hide_checkboxes` turns row selection off, and the
+  bulk actions with it. `plain_links` shows links in the text colour.
 - `font_scale`: multiplies every text size, from 0.8 to 1.5.
 - `entity_pages`: per entity type, `compact_header` shows Edit as an icon and
   moves the other actions, command buttons included, into the "⋯" menu.
