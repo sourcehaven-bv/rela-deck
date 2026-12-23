@@ -513,7 +513,7 @@ function pathSegment(value: string): string {
   if (value === '' || value === '.' || value === '..') {
     throw new Error(`invalid path segment "${value}"`)
   }
-  return encodeURIComponent(value).replaceAll('%40', '@')
+  return encodeURIComponent(value).replace(/%40/g, '@')
 }
 
 export async function createRelation(
