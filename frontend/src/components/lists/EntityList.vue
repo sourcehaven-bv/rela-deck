@@ -1648,7 +1648,7 @@ watch(searchQuery, () => {
     </PageHeaderContent>
 
     <!-- eslint-disable-next-line vue/no-v-html -- sanitized by renderMarkdown -->
-    <div v-if="headerHtml" class="view-info view-info--top" v-html="headerHtml"/>
+    <div v-if="headerHtml" :class="['view-info view-info--top', { 'view-info--note': tabScope.parent.value }]" v-html="headerHtml"/>
 
     <!--
       Gated on `!loadError`: the banner ASSERTS "you are looking at world X",
