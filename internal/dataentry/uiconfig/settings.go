@@ -63,6 +63,14 @@ type EntityPage struct {
 	// BodyCommentsOnly offers new comments on the body only, not on fields or
 	// sections. The server still accepts them.
 	BodyCommentsOnly bool `yaml:"body_comments_only"`
+	// SingleColumn puts every field on a line of its own, its label at the
+	// left and its value at the right.
+	SingleColumn bool `yaml:"single_column"`
+	// SubtleBodyHeading draws the heading of the body as a label.
+	SubtleBodyHeading bool `yaml:"subtle_body_heading"`
+	// IconBar replaces the navigation bar and the header buttons with one bar
+	// of icons above the title.
+	IconBar bool `yaml:"icon_bar"`
 }
 
 // Form is `ui.deck.forms.<form>:`.
@@ -102,7 +110,7 @@ var (
 	boardKeys      = []string{"hide_card_ids", "add_label", "card_footer", "card_avatar"}
 	entityTypeKeys = []string{"marker"}
 	listKeys       = []string{"listed_groups_only", "add_label", "hide_checkboxes", "plain_links"}
-	entityPageKeys = []string{"compact_header", "comments_open", "body_comments_only"}
+	entityPageKeys = []string{"compact_header", "comments_open", "body_comments_only", "single_column", "subtle_body_heading", "icon_bar"}
 	formKeys       = []string{"template_label", "template_select", "add_another", "relation_from_parent"}
 	checklistKeys  = []string{"dashboard", "list", "property", "done", "date"}
 )

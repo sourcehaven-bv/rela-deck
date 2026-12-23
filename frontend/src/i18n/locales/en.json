@@ -497,6 +497,15 @@
     "retry": "Retry",
     "prev": "Prev",
     "removeFromPile": "Remove from pile",
+    "bar": {
+      "copyLink": "Copy link",
+      "linkCopied": "Link copied",
+      "linkCopyFailed": "Could not copy the link",
+      "attachments": "Go to attachments",
+      "collapse": "Collapse",
+      "prev": "Previous item",
+      "next": "Next item"
+    },
     "partOf": "Part of {title}",
     "addToNewPile": "Add to new pile…",
     "gitCrypt": {

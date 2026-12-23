@@ -20,10 +20,9 @@ export interface DeckSettings {
   /** Multiplies every text size; see fontScale.ts. */
   font_scale?: number
   /** By entity type. */
-  entity_pages?: Record<
-    string,
-    { compact_header?: boolean; comments_open?: boolean; body_comments_only?: boolean }
-  >
+  entity_pages?: Record<string, EntityPageSettings>
+  /** Leaves the change list off every entity page. */
+  hide_changes?: boolean
   /** By entity type. `marker` is the enum property that marks an entity; see useMarker. */
   types?: Record<string, { marker: string }>
   /** `#rrggbb` per status dot color; read by RlStatusDot, in light mode only. */
@@ -54,6 +53,19 @@ export interface FormSettings {
   add_another?: boolean
   /** Incoming form relation to the incoming relation of the parent it copies. */
   relation_from_parent?: Record<string, string>
+}
+
+interface EntityPageSettings {
+  compact_header?: boolean
+  comments_open?: boolean
+  /** New comments go on the body only. */
+  body_comments_only?: boolean
+  /** Every field on its own line, label left and value right. */
+  single_column?: boolean
+  /** The body's heading drawn as a label. */
+  subtle_body_heading?: boolean
+  /** One bar of icons in place of the navigation bar and the header buttons. */
+  icon_bar?: boolean
 }
 
 export type DotColorName = 'grey' | 'red' | 'orange' | 'green' | 'blue' | 'purple'

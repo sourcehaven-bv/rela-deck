@@ -88,6 +88,10 @@ func TestValidate_UIDeck(t *testing.T) {
 		{"type without marker", "ui: {deck: {types: {project: {}}}}", "ui.deck.types.project: marker is required"},
 		{"type unknown key", "ui: {deck: {types: {project: {marker: mark, color: x}}}}",
 			`ui.deck.types.project: unknown key "color"`},
+		{"entity page layout", "ui: {deck: {hide_changes: true, entity_pages: {crm.todo: " +
+			"{single_column: true, subtle_body_heading: true, icon_bar: true}}}}", ""},
+		{"entity page layout wrong type", "ui: {deck: {entity_pages: {crm.todo: {icon_bar: maybe}}}}", "ui.deck.entity_pages:"},
+		{"hide changes wrong type", "ui: {deck: {hide_changes: maybe}}", "ui.deck.hide_changes:"},
 		{"unknown board", "ui: {deck: {boards: {nope: {hide_card_ids: true}}}}",
 			`ui.deck.boards: references unknown kanban "nope"`},
 		{"board unknown key", "ui: {deck: {boards: {work: {hide_ids: true}}}}",

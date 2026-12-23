@@ -40,12 +40,15 @@ type Config struct {
 	Checklists []Checklist
 	// FontScale multiplies every text size; nil when not set.
 	FontScale *float64
+	// HideChanges leaves the change list off every entity page. The history
+	// itself, and the way to it in the menu, stay.
+	HideChanges bool
 }
 
 // deckKeys are the keys `ui.deck:` accepts.
 var deckKeys = []string{
 	"quick_entry", "about", "boards", "entity_pages", "dot_colors", "forms", "checklists",
-	"lists", "font_scale", "types",
+	"lists", "font_scale", "types", "hide_changes",
 }
 
 // block is `ui.deck:` with each key still raw.
@@ -60,6 +63,7 @@ type block struct {
 	Lists       uiconf.UISection `yaml:"lists"`
 	FontScale   uiconf.UISection `yaml:"font_scale"`
 	Types       uiconf.UISection `yaml:"types"`
+	HideChanges uiconf.UISection `yaml:"hide_changes"`
 }
 
 // Of decodes `ui.deck:` of cfg. The block passed validation when cfg
@@ -116,6 +120,7 @@ func decode(sec uiconf.UISection) (Config, error) {
 		{"lists", b.Lists, &out.Lists},
 		{"font_scale", b.FontScale, &out.FontScale},
 		{"types", b.Types, &out.Types},
+		{"hide_changes", b.HideChanges, &out.HideChanges},
 	} {
 		if err := part.sec.Decode(part.out); err != nil {
 			return Config{}, fmt.Errorf("%s: %w", part.key, err)

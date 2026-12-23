@@ -34,6 +34,7 @@ ui:
       feature-board: { hide_card_ids: true }
     entity_pages:
       feature: { compact_header: true, comments_open: true }
+      task: { single_column: true, icon_bar: true }
     dot_colors: { purple: "#112233", green: "#24C067" }
     forms:
       feature: { template_label: "Kind of feature" }
@@ -220,6 +221,22 @@ test.describe("ui.deck display settings", () => {
     await entity.closeCompactMenu();
     await entity.clickEditIcon();
     await expect(appPage).toHaveURL(/\/form\/feature\/FEAT-001/);
+  });
+
+  test("the icon bar replaces the buttons; collapse reopens the list with the panel", async ({
+    appPage,
+  }) => {
+    const entity = new EntityPage(appPage);
+    await appPage.setViewportSize({ width: 1300, height: 900 });
+    await entity.navigateToEntity("task", "TASK-001?from=tasks&scope=list:tasks");
+    await entity.expectIconBar(["Copy link", "Edit", "More actions", "Collapse"]);
+    expect(await entity.fieldsInOneColumn()).toBe(true);
+    await entity.openBarMenu();
+    await entity.closeCompactMenu();
+    await appPage.keyboard.press("n");
+    await expect(appPage).toHaveURL(/\/entity\/task\/TASK-002/);
+    await entity.collapse();
+    await expect(appPage).toHaveURL(/\/list\/tasks\?selected=TASK-002$/);
   });
 
   test("the page of a type that is not listed keeps its full header", async ({ appPage }) => {

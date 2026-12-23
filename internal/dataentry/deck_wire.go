@@ -27,6 +27,7 @@ type deckWire struct {
 	Lists       map[string]listWire       `json:"lists,omitempty"`
 	FontScale   *float64                  `json:"font_scale,omitempty"`
 	Types       map[string]typeWire       `json:"types,omitempty"`
+	HideChanges bool                      `json:"hide_changes,omitempty"`
 }
 
 type boardWire struct {
@@ -48,9 +49,12 @@ type listWire struct {
 }
 
 type entityPageWire struct {
-	CompactHeader    bool `json:"compact_header,omitempty"`
-	CommentsOpen     bool `json:"comments_open,omitempty"`
-	BodyCommentsOnly bool `json:"body_comments_only,omitempty"`
+	CompactHeader     bool `json:"compact_header,omitempty"`
+	CommentsOpen      bool `json:"comments_open,omitempty"`
+	BodyCommentsOnly  bool `json:"body_comments_only,omitempty"`
+	SingleColumn      bool `json:"single_column,omitempty"`
+	SubtleBodyHeading bool `json:"subtle_body_heading,omitempty"`
+	IconBar           bool `json:"icon_bar,omitempty"`
 }
 
 type formWire struct {
@@ -94,6 +98,9 @@ func newDeckWire(ui uiconfig.Config, api v1.Config, schema func() uihost.SchemaS
 	}
 	if ui.FontScale != nil {
 		out.FontScale, set = ui.FontScale, true
+	}
+	if ui.HideChanges {
+		out.HideChanges, set = true, true
 	}
 	if len(ui.EntityPages) > 0 {
 		out.EntityPages = entityPagesWire(ui, schema().EntityTypes)

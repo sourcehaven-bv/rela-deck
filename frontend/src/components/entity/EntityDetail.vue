@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, shallowRef, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, shallowRef, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { usePageTitle } from '@/composables/useDocumentTitle'
 import { I18nT, useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
@@ -106,6 +106,7 @@ import FaceMenu from '@/components/entity/FaceMenu.vue'
 import FaceToggle from '@/components/entity/FaceToggle.vue'
 import { faceToggleOptions } from '@/components/entity/faceToggleOptions'
 import EntityActionsMenu from '@/components/entity/EntityActionsMenu.vue'
+import EntityTopBar from '@/components/entity/EntityTopBar.vue'
 import type { EntityAction } from '@/components/entity/entityActions'
 import DuplicateModal from '@/components/entity/DuplicateModal.vue'
 import LLMProposalDialog from '@/components/entity/LLMProposalDialog.vue'
@@ -1647,7 +1648,7 @@ function copyRefusalOf(offer: CopyOffer, err: unknown): CopyRefusal | null {
 // refusal. The overflow menus, the side panel and the phone layout run the
 // same copy without it, and get the messages as a toast instead.
 function copyMenuShown(): boolean {
-  if (hideActions || compactActions.value) return false
+  if (hideActions || iconBar.value || compactActions.value) return false
   return !(
     typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 720px)').matches
   )
@@ -2053,6 +2054,90 @@ const compactOverflowActions = computed(() =>
     (a) => a.id !== 'edit' && (compactHeader.value || !a.id.startsWith('command:'))
   )
 )
+
+// `ui.deck.entity_pages.<type>`: the layout an operator chose for this type.
+const pageSettings = computed(() => schemaStore.deck.entity_pages?.[entityType] ?? {})
+const iconBar = computed(() => pageSettings.value.icon_bar === true && !hideActions)
+
+/**
+ * The "⋯" menu of the icon bar: every action except Edit, which has an icon,
+ * plus the create targets and the steps that otherwise have buttons.
+ */
+const barActions = computed<EntityAction[]>(() => {
+  const out: EntityAction[] = []
+  for (const create of workspaceReadOnly.value ? [] : (viewData.value?.create ?? [])) {
+    for (const target of create.targets) {
+      const heading = create.targets.length > 1 ? create.heading : undefined
+      out.push({
+        id: `create:${create.relation}:${create.linkAs}:${target.formId}:${target.entityType}`,
+        label: heading ? `${heading}: ${target.label}` : target.label,
+        group: 'command',
+        icon: 'plus',
+        run: () => startCreate(create, target),
+      })
+    }
+  }
+  if (scopeNav.value?.prev) {
+    out.push({
+      id: 'scope:prev',
+      label: t('entity.bar.prev'),
+      group: 'view',
+      icon: 'arrow-left',
+      shortcut: 'P',
+      run: () => navigateScope('prev'),
+    })
+  }
+  if (scopeNav.value?.next) {
+    out.push({
+      id: 'scope:next',
+      label: t('entity.bar.next'),
+      group: 'view',
+      icon: 'arrow-right',
+      shortcut: 'N',
+      run: () => navigateScope('next'),
+    })
+  }
+  return [...actions.value.filter((a) => a.id !== 'edit'), ...out]
+})
+
+/**
+ * The file field the attachments icon leads to: the first with a file, else
+ * the first. A field the page hides for being empty counts only if the reader
+ * can show it.
+ */
+const attachmentField = computed(() => {
+  const found: { key: string; hidden: boolean; filled: boolean }[] = []
+  for (const section of viewData.value?.sections ?? []) {
+    if (section.display !== 'properties') continue
+    for (const { property } of section.fields ?? []) {
+      if (!property) continue
+      const files = entry.value?._attachments?.[property]
+      if (!files && getPropertyDef(entityType, property)?.type !== 'file') continue
+      const hidden = hiddenKeys(section).has(property)
+      if (hidden && !emptyFieldsOffered(section)) continue
+      found.push({ key: property, hidden, filled: !!files && Object.keys(files).length > 0 })
+    }
+  }
+  return found.find((f) => f.filled) ?? found[0] ?? null
+})
+
+const sectionsEl = ref<HTMLElement | null>(null)
+
+async function showAttachments() {
+  const field = attachmentField.value
+  if (!field) return
+  if (field.hidden) {
+    setShowEmptyFields(true)
+    await nextTick()
+  }
+  const row = [
+    ...(sectionsEl.value?.querySelectorAll<HTMLElement>('.entry-fields [data-property]') ?? []),
+  ].find((el) => el.dataset.property === field.key)
+  if (!row) return
+  row.tabIndex = -1
+  row.focus({ preventScroll: true })
+  row.scrollIntoView({ block: 'center' })
+}
 
 watch(actions, (list) => emit('actions', list), { immediate: true })
 
@@ -2684,7 +2769,19 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
            renders when either a back target exists (?return_to or ?from)
            or the user is in a list-scoped context (?from drives scopeNav).
            Both can be present simultaneously. -->
-      <div v-if="backTarget || scopeNav" ref="topbarRef" class="scope-nav mobile-topbar">
+      <EntityTopBar
+        v-if="iconBar"
+        :ref="(el) => (topbarRef = (el as InstanceType<typeof EntityTopBar> | null)?.$el ?? null)"
+        :entity-type="entityType"
+        :entity-id="entityId"
+        :link="entityTarget({ id: entityId, type: entityType })"
+        :attachments="!!attachmentField"
+        :edit-target="editTarget"
+        :actions="barActions"
+        :standalone="namesTab"
+        @attachments="showAttachments"
+      />
+      <div v-else-if="backTarget || scopeNav" ref="topbarRef" class="scope-nav mobile-topbar">
         <BackButton v-if="backTarget" :target="backTarget" />
         <template v-if="scopeNav">
           <!--
@@ -2790,7 +2887,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
         <span v-for="(note, i) in bannerNotes" :key="i" class="banner-note">{{ note }}</span>
       </WorldBanner>
 
-      <header ref="headerEl" class="detail-header">
+      <header ref="headerEl" class="detail-header" :class="{ 'detail-header--plain': iconBar }">
         <div ref="headerInfoEl" class="header-info">
           <RouterLink v-if="ownerHref" :to="ownerHref" class="owner-link">
             {{ t('entity.partOf', { title: viewData?.entry?._owner?.title }) }}
@@ -2822,7 +2919,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
         </div>
         <!-- Desktop actions -->
         <div
-          v-if="!hideActions"
+          v-if="!hideActions && !iconBar"
           ref="headerActionsEl"
           class="header-actions desktop-actions"
           :class="{
@@ -2954,7 +3051,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
         </div>
 
         <!-- Mobile actions: Edit primary, delete icon, overflow menu for commands -->
-        <div v-if="!hideActions" class="header-actions mobile-actions">
+        <div v-if="!hideActions && !iconBar" class="header-actions mobile-actions">
           <RlButton v-if="editTarget" :as="RouterLink" :to="editTarget" variant="secondary">
             {{ t('common.edit') }}
           </RlButton>
@@ -3038,7 +3135,12 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
       </aside>
 
       <!-- Sections -->
-      <div v-if="viewData" class="sections">
+      <div
+        v-if="viewData"
+        ref="sectionsEl"
+        class="sections"
+        :class="{ 'sections--single-column': pageSettings.single_column }"
+      >
         <!-- A channel type placed above the relations (TKT-VXBE16H) renders
              before the first section that does not show the entry, or after
              the last section when every one does. The block is an item of
@@ -3057,6 +3159,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
             v-else
             :id="section.sectionId"
             class="view-section"
+            :class="{ 'entry-fields': section.display === 'properties' }"
             :aria-labelledby="
               sectionRendersGenericHeading(section) ? `${section.sectionId}-heading` : undefined
             "
@@ -3083,6 +3186,12 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
                 v-if="sectionRendersGenericHeading(section)"
                 :id="`${section.sectionId}-heading`"
                 class="section-heading"
+                :class="{
+                  'section-heading--subtle':
+                    pageSettings.subtle_body_heading &&
+                    section.display === 'content' &&
+                    !section.entities?.length,
+                }"
               >
                 {{ section.heading }}
                 <span v-if="section === entryContentSection && checkboxStats" class="cb-stats"
@@ -3975,6 +4084,10 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
   color: var(--rl-color-text);
 }
 
+.detail-header--plain h1 {
+  font-weight: 400;
+}
+
 .header-actions {
   display: flex;
   gap: var(--space-sm);
@@ -4070,6 +4183,20 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
   padding-bottom: 8px;
   border-bottom: 1px solid var(--rl-color-border);
   color: var(--rl-color-text);
+}
+
+.section-heading--subtle {
+  margin-bottom: 8px;
+  padding-bottom: 0;
+  border-bottom: none;
+  font-size: var(--rl-font-size-md);
+  font-weight: 400;
+  color: var(--rl-color-text-muted);
+}
+
+.section-heading--subtle .cb-stats {
+  font-size: inherit;
+  font-weight: inherit;
 }
 
 .cb-stats {
