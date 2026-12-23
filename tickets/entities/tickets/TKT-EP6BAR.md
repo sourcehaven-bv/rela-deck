@@ -12,16 +12,29 @@ status: done
 
 ## Description
 
-Four optional `ui.deck` settings for the entity page. Without them no page
+Five optional `ui.deck` settings for the entity page. Without them no page
 changes.
 
 - `entity_pages.<type>.single_column` puts every field on its own line.
 - `entity_pages.<type>.subtle_body_heading` shows the body's heading as a label.
 - `entity_pages.<type>.icon_bar` replaces the navigation bar and the header
 buttons with one bar of icons.
+- `entity_pages.<type>.body_comments_only` offers a new comment only on the body.
+The panel keeps its form, without a field picker, so it needs no text selection.
 - `hide_changes` leaves the "Changes" block off every entity page.
 `header_buttons.history` hides that block too, but also removes "History" from
 the menu.
+
+## Threat model
+
+Assets: the rights on comments, the change history, and the entity's values.
+
+| # | Threat | Measure |
+|---|--------|---------|
+| T1 | `body_comments_only` is taken for an access rule. | It only changes the page. The README says so. The server checks each comment as before, and accepts one on a field from another client. |
+| T2 | `hide_changes` is taken for a way to hide history. | "History" stays in the menu and the server records as before. |
+| T3 | An action in the "⋯" menu skips a right. | The menu uses the same offers from the server as the buttons did. |
+| T4 | A copied link reveals more than the page. | It holds only the address of the entity. The server checks the reader. |
 
 ## Acceptance criteria
 
@@ -47,3 +60,5 @@ entity open in its side panel, or to the first list of the type.
 9. With `hide_changes`, no entity page or side panel shows or requests the change
 list. "History" in the menu stays, and the server records as before.
 10. An unknown key or a value that is not a boolean is refused at startup.
+11. With `body_comments_only`, a new comment is possible with the keyboard only,
+and on an empty body.
