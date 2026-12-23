@@ -47,8 +47,7 @@ export interface AnchoredPanelOptions {
   clampHeight?: boolean
   /**
    * For a panel that never takes focus: real focus stays on the trigger the
-   * whole time, and the rows are announced through `aria-activedescendant`
-   * or are labels wrapping their own control.
+   * whole time, and the rows are announced through `aria-activedescendant`.
    *
    * Such a panel has to suppress the default action of `mousedown` on
    * itself. Pressing a row that cannot hold focus otherwise moves focus to
