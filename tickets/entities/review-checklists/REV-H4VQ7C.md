@@ -17,8 +17,8 @@ status: done
       `conversion-review` and `detail-panel` fail now and then, and do so on
       the released version too. The tests this change touches pass after the
       review fixes.
-- [x] Lint clean for the changed Go packages and the frontend; CI runs the whole
-      lint
+- [x] Frontend and text lint clean. The Go lint did not finish on a busy
+      computer; CI runs it, and a merge needs it to pass
 - [x] ~~Comment lint gate clean~~ (N/A: this repo has no `comment-lint`; `just
       comment-body` passes)
 - [x] ~~Coverage maintained~~ (N/A: this repo has no `coverage-check`)

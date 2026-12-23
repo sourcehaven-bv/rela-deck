@@ -33,9 +33,9 @@ still create and link another type through the API or an edit form. The README
 says that the setting changes only what the page offers.
 - **T3, a file name in the new card layout runs as markup:** the name stays a
 text binding. The new symbols are fixed markup without user input.
-- **T4, the button shows that a redacted field exists:** it did before for readers
-without an edit form. A redacted field and an unset field look the same, and the
-server sends no value for either.
+- **T4, the button points at a redacted field:** a reader without an edit form
+had the button before. The server sends no value for a redacted field, so the
+button cannot show one.
 
 Design review: no new endpoint, input or stored data. No finding is open.
 
