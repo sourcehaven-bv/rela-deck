@@ -6,18 +6,32 @@
  */
 export interface DeckSettings {
   /** By kanban id. */
-  boards?: Record<string, { hide_card_ids?: boolean; add_label?: string }>
+  boards?: Record<string, BoardSettings>
   /** By list id. */
   lists?: Record<string, { listed_groups_only?: boolean; add_label?: string }>
   /** Multiplies every text size; see fontScale.ts. */
   font_scale?: number
   /** By entity type. */
   entity_pages?: Record<string, { compact_header?: boolean; comments_open?: boolean }>
+  /** By entity type. `marker` is the enum property that marks an entity; see useMarker. */
+  types?: Record<string, { marker: string }>
   /** `#rrggbb` per status dot color; read by RlStatusDot, in light mode only. */
   dot_colors?: Partial<Record<DotColorName, string>>
   /** By form id. */
   forms?: Record<string, { template_label?: string }>
   checklists?: ChecklistConfig[]
+}
+
+export interface BoardSettings {
+  hide_card_ids?: boolean
+  add_label?: string
+  /**
+   * Lays the card out as labeled rows with a footer; see BoardCardLayout. The
+   * names are those of `cardFieldName`, each of exactly one card field.
+   */
+  card_footer?: string[]
+  /** The file property with the photo of the footer's person. */
+  card_avatar?: string
 }
 
 export type DotColorName = 'grey' | 'red' | 'orange' | 'green' | 'blue' | 'purple'

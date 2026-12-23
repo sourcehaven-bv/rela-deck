@@ -46,6 +46,29 @@ export function formatDate(value: string, locale?: string): string | null {
 }
 
 /**
+ * A date without its year when that is the current year: "6 aug", or
+ * "6 aug 2027" for another year. A date-only value is that day in every zone;
+ * an instant is shown in `tz`. Null when the value is not a date.
+ */
+export function formatShortDate(
+  value: string,
+  tz: string,
+  now: Date = new Date(),
+  locale?: string
+): string | null {
+  const date = parseDate(value)
+  if (isNaN(date.getTime())) return null
+  const timeZone = DATE_ONLY_RE.test(value) ? undefined : tz
+  const yearOf = (d: Date, zone?: string) =>
+    d.toLocaleDateString('en', { year: 'numeric', timeZone: zone })
+  return date.toLocaleDateString(locale ?? intlLocale(), {
+    ...DATE_FORMAT_OPTIONS,
+    year: yearOf(date, timeZone) === yearOf(now, tz) ? undefined : 'numeric',
+    timeZone,
+  })
+}
+
+/**
  * An amount in the reader's locale, as money when `currency` (an ISO 4217
  * code such as EUR) is given. Money always shows the currency's minor unit,
  * so amounts on one page line up: 3500 with EUR reads "€ 3.500,00" in nl-NL,

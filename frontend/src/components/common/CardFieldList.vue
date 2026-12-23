@@ -26,6 +26,7 @@ import RlBusyIndicator, {
 } from 'rela-components/components/feedback/RlBusyIndicator.vue'
 import type { IconName } from 'rela-components/components/common/icons'
 import { cardFieldLabel, cardFieldLabelShown, type KanbanCardField } from '@/types/config'
+import type { Entity } from '@/types'
 import { useSchemaStore } from '@/stores/schema'
 
 /**
@@ -45,6 +46,14 @@ export interface RelatedCardValue {
   text: string
 }
 
+/** One related entity of a relation field shown by title. */
+export interface CardTarget {
+  id: string
+  title: string
+  /** The entity as served to this reader; absent when it was not included. */
+  entity?: Entity
+}
+
 /** A field with its value already resolved by the caller. */
 export interface ResolvedCardField {
   field: KanbanCardField
@@ -57,6 +66,8 @@ export interface ResolvedCardField {
   /** Set for a count field (comments, `display: count`); rendered as an icon
    * and number in one row under the other fields. */
   count?: { value: number; icon: IconName }
+  /** Set for a relation field shown by title; `text` holds the same titles. */
+  targets?: CardTarget[]
   /** Set for a related-property field: one entry per distinct value, in the
    * order the related entities came. Rendered side by side. */
   values?: RelatedCardValue[]

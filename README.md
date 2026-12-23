@@ -48,7 +48,13 @@ They change what the pages show, never what a user may read or write.
 ui:
   deck:
     boards:
-      task_board: { hide_card_ids: true, add_label: Add task }
+      task_board:
+        hide_card_ids: true
+        add_label: Add task
+        card_footer: [assigned, comments, has_subtask, due]
+        card_avatar: photo
+    types:
+      project: { marker: mark }
     lists:
       task_list: { listed_groups_only: true, add_label: Add task }
     font_scale: 1.07
@@ -62,7 +68,12 @@ ui:
 ```
 
 - `boards`: per kanban, `hide_card_ids` leaves the ID off the cards.
-  `add_label` is the text of the quick-add control.
+  `add_label` is the text of the quick-add control. `card_footer` and
+  `card_avatar` lay out the card; see [Card layout](#card-layout).
+- `types`: per entity type, `marker` names the enum property that marks an
+  entity of that type. A relation tag on a card with `card_footer` takes its
+  color from that value, through `styles:`. Without a value or a style, the
+  tag is grey.
 - `lists`: per list, `listed_groups_only` shows the groups of
   `group_by.groups`, in that order. Another value gets a group at the end
   when a row has it. `add_label` is the text of the add control.
@@ -83,7 +94,36 @@ ui:
 The server refuses to start on an unknown key, board, form, dashboard
 or list, and on an invalid color. A checklist whose card, property, value or
 date does not fit is logged as an error, and its card stays a table. An
-unknown entity type is logged as an error, and its entry is ignored.
+unknown entity type, or a `marker` that is not an enum property, is logged as
+an error, and its entry is ignored.
+
+### Card layout
+
+`card_footer` shows the card's fields as labeled rows with a footer. It lists
+the fields in the footer. Every other field of the card is a row, so no field
+disappears. A board without `card_footer` keeps its cards as they are.
+
+A name is the `property` or `relation` of a card field, or `comments` for
+`comments: true`. The footer shows:
+
+- at the left, a relation shown by title: the person, as an avatar and a
+  name. At most one name may be such a relation;
+- at the right, in the order of the list, counts with an icon, and
+  properties. A date leaves out the year when it is the current year.
+
+A row shows its label unless the field has `show_label: false`. A relation in
+a row shows each entity as a tag. A count of 0 and an empty field are left out.
+
+`card_avatar` names a property of type `file` on the person, with a photo. The
+photo follows the reader's rights on that property. Without a photo, or when
+it does not load, the avatar shows initials. Photos show at 24 pixels, so
+limit their size with an `image` transform on the property.
+
+The server refuses to start on an empty `card_footer`, a repeated name, and a
+`card_avatar` without `card_footer`. It cannot compare the names with the card
+at startup. When a name is not a field of the card, or means more than one, the
+server logs an error each time the page loads the configuration, and the board
+keeps its ordinary cards.
 
 ## Incoming relation fields
 
