@@ -53,7 +53,10 @@ type entityPageWire struct {
 }
 
 type formWire struct {
-	TemplateLabel string `json:"template_label"`
+	TemplateLabel      string            `json:"template_label,omitempty"`
+	TemplateSelect     *bool             `json:"template_select,omitempty"`
+	AddAnother         *bool             `json:"add_another,omitempty"`
+	RelationFromParent map[string]string `json:"relation_from_parent,omitempty"`
 }
 
 type checklistWire struct {
@@ -67,8 +70,8 @@ type checklistWire struct {
 // newDeckWire projects the display settings of ui. A checklist that does not
 // fit its dashboard in api or the schema is logged and left out, so its card
 // stays an ordinary table. So are an entity page and a marker that do not fit
-// the schema, and card settings that do not fit their board: the load-time
-// validator cannot see those.
+// the schema, card settings that do not fit their board, and a relation default
+// that does not fit its form: the load-time validator cannot see those.
 //
 // Nil: a nil schema is not called without a setting that needs it; the result
 // is nil when ui has no display settings.
@@ -101,6 +104,9 @@ func newDeckWire(ui uiconfig.Config, api v1.Config, schema func() uihost.SchemaS
 	for id, f := range ui.Forms {
 		if out.Forms == nil {
 			out.Forms = map[string]formWire{}
+		}
+		if len(f.RelationFromParent) > 0 {
+			f.RelationFromParent = relationsFromParent(id, f, api, schema())
 		}
 		out.Forms[id], set = formWire(f), true
 	}
@@ -157,6 +163,37 @@ func propertyValues(schema uihost.SchemaSummary) map[string][]string {
 		values[p.Name] = append(values[p.Name], p.Values...)
 	}
 	return values
+}
+
+// relationsFromParent are the relation defaults of form id that fit it. api
+// may lack the form for this user, who then gets no default and no log line.
+func relationsFromParent(id string, f uiconfig.Form, api v1.Config, schema uihost.SchemaSummary) map[string]string {
+	form, ok := api.Forms[id]
+	if !ok {
+		return nil
+	}
+	var incoming []string
+	for _, r := range form.Relations {
+		if r.Direction == "incoming" {
+			incoming = append(incoming, r.Relation)
+		}
+	}
+	for _, step := range form.Steps {
+		for _, r := range step.Relations {
+			if r.Direction == "incoming" {
+				incoming = append(incoming, r.Relation)
+			}
+		}
+	}
+	names := make([]string, 0, len(schema.Relations))
+	for _, r := range schema.Relations {
+		names = append(names, r.Name)
+	}
+	fits, err := f.CheckRelations(incoming, names)
+	if err != nil {
+		slog.Error("dataentry: ui.deck.forms entry not used", "form", id, "err", err)
+	}
+	return fits
 }
 
 func entityPagesWire(ui uiconfig.Config, types []string) map[string]entityPageWire {

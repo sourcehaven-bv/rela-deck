@@ -23,7 +23,7 @@ export interface DeckSettings {
   /** `#rrggbb` per status dot color; read by RlStatusDot, in light mode only. */
   dot_colors?: Partial<Record<DotColorName, string>>
   /** By form id. */
-  forms?: Record<string, { template_label?: string }>
+  forms?: Record<string, FormSettings>
   checklists?: ChecklistConfig[]
 }
 
@@ -37,6 +37,17 @@ export interface BoardSettings {
   card_footer?: string[]
   /** The file property with the photo of the footer's person. */
   card_avatar?: string
+}
+
+/** `ui.deck.forms.<form id>`. */
+export interface FormSettings {
+  template_label?: string
+  /** False hides the template selector; the default template still applies. */
+  template_select?: boolean
+  /** False hides "Create & add another". */
+  add_another?: boolean
+  /** Incoming form relation to the incoming relation of the parent it copies. */
+  relation_from_parent?: Record<string, string>
 }
 
 export type DotColorName = 'grey' | 'red' | 'orange' | 'green' | 'blue' | 'purple'

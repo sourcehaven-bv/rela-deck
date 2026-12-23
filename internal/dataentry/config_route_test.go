@@ -176,6 +176,36 @@ func TestConfigRoute_CardLayout(t *testing.T) {
 	}
 }
 
+// TestConfigRoute_DeckForms pins the JSON of the form settings, and that a
+// relation default is served only when it fits the form and the schema.
+func TestConfigRoute_DeckForms(t *testing.T) {
+	ui := uiconfig.Config{Forms: map[string]uiconfig.Form{
+		"flat": {AddAnother: new(bool), TemplateSelect: new(bool), RelationFromParent: map[string]string{
+			"manages": "owns", "part_of": "owns", "leads": "gone",
+		}},
+		"steps":  {RelationFromParent: map[string]string{"manages": "owns"}},
+		"hidden": {RelationFromParent: map[string]string{"manages": "owns"}},
+	}}
+	var api v1.Config
+	if err := json.Unmarshal([]byte(`{"forms":{`+
+		`"flat":{"relations":[{"relation":"manages","direction":"incoming"},`+
+		`{"relation":"leads","direction":"incoming"},{"relation":"part_of"}]},`+
+		`"steps":{"steps":[{"relations":[{"relation":"manages","direction":"incoming"}]}]}}}`), &api); err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(newDeckWire(ui, api, func() uihost.SchemaSummary {
+		return uihost.SchemaSummary{Relations: []uihost.RelationSummary{{Name: "owns"}, {Name: "manages"}}}
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"forms":{"flat":{"template_select":false,"add_another":false,"relation_from_parent":{"manages":"owns"}},` +
+		`"hidden":{},"steps":{"relation_from_parent":{"manages":"owns"}}}}`
+	if string(got) != want {
+		t.Errorf("deck = %s, want %s", got, want)
+	}
+}
+
 // TestConfigRoute_NoDeck pins that a project without display settings gets
 // no `deck` key, so its response is the one it had before the key existed.
 func TestConfigRoute_NoDeck(t *testing.T) {
