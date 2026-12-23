@@ -9,6 +9,12 @@ interface ParentLink {
   as: 'from' | 'to'
 }
 
+/** The entity a new one is created under. `id` may name a face. */
+export interface FormParent {
+  type: string
+  id: string
+}
+
 // The one type the link relation allows for the parent, if it is one.
 function onlyParentType(link: ParentLink, relation?: RelationType): string | undefined {
   const types = (link.as === 'to' ? relation?.from : relation?.to) ?? []
@@ -27,6 +33,8 @@ function onlyParentType(link: ParentLink, relation?: RelationType): string | und
 export function useParentRelationDefaults(options: {
   settings: () => Record<string, string> | undefined
   link: () => ParentLink | null
+  /** The entity a host links the new one to after the save; used when there is no `link`. */
+  parent: () => FormParent | undefined
   typeOfId: (id: string) => string | undefined
   hasPrefill: (relation: string) => boolean
 }) {
@@ -36,22 +44,28 @@ export function useParentRelationDefaults(options: {
   const applied = ref(new Set<string>())
   let generation = 0
 
+  function linkedParent(link: ParentLink): FormParent | undefined {
+    const type =
+      options.typeOfId(link.peer) ??
+      onlyParentType(link, schemaStore.getRelationType(link.relation))
+    return type ? { type, id: link.peer } : undefined
+  }
+
   async function load() {
     const current = ++generation
     read.value = {}
     const link = options.link()
     const settings = Object.entries(options.settings() ?? {})
-    if (!link || settings.length === 0) return
-    const type =
-      options.typeOfId(link.peer) ??
-      onlyParentType(link, schemaStore.getRelationType(link.relation))
-    if (!type) return
+    if (settings.length === 0) return
+    const parent = link ? linkedParent(link) : options.parent()
+    if (!parent) return
+    const { type, id } = parent
     const readable = settings.filter(([, parentRelation]) =>
       schemaStore.getRelationType(parentRelation)?.to.includes(type)
     )
     await Promise.all(
       readable.map(async ([relation, parentRelation]) => {
-        const entries = await getEntityRelations(type, link.peer, parentRelation, 'incoming').catch(
+        const entries = await getEntityRelations(type, id, parentRelation, 'incoming').catch(
           (): RelationEntry[] => []
         )
         if (current === generation) read.value[relation] = entries

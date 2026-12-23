@@ -122,6 +122,15 @@ async function pick(wrapper: VueWrapper, title: string) {
 }
 
 describe('DynamicForm relation default from the parent', () => {
+  it('reads the default from a parent the host links after the save', async () => {
+    const { wrapper } = await mountForm({
+      embeddedLink: undefined,
+      embeddedParent: { type: 'initiative', id: 'INIT-1' },
+    })
+    expect(getEntityRelations).toHaveBeenCalledWith('initiative', 'INIT-1', 'owns', 'incoming')
+    expect(chips(wrapper)).toEqual(['Person P-1 (P-1)'])
+  })
+
   it('preselects the owner of the parent and saves it with the form', async () => {
     const { wrapper, create } = await mountForm()
 

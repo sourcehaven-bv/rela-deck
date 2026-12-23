@@ -28,6 +28,7 @@ vi.mock('vue-router', () => ({ useRouter: () => ({ push: pushMock }), useRoute: 
 /* The create dialog, reduced to the two events the menu listens to. */
 const ModalStub = defineComponent({
   name: 'InlineCreateFormModal',
+  props: ['parent'],
   emits: ['created', 'created-another', 'close'],
   template: '<div />',
 })
@@ -144,6 +145,15 @@ describe('SpaceCreateMenu on an entity page', () => {
     await createFromMenu(task)
     expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining(`${task.id} was created`))
     expect(pushMock).toHaveBeenCalledWith(`/entity/task/${task.id}`)
+  })
+
+  it('gives the form the page entity it reads defaults from', async () => {
+    usePageStore().current = { page: 'topic', tab: 'board', entity: 'TOPIC-1' }
+    const { wrapper } = await openTaskDialog()
+    expect(wrapper.findComponent(ModalStub).props('parent')).toEqual({
+      type: 'topic',
+      id: 'TOPIC-1',
+    })
   })
 
   it('links nothing outside an entity page', async () => {

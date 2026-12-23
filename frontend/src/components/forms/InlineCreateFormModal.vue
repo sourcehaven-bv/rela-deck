@@ -29,6 +29,7 @@ import { useModalStack } from '@/composables/modalStack'
 // `useModalStack` below stays: rela's registry is what suppresses global
 // shortcuts, and the library's overlay stack answers a different question.
 import RlModal from 'rela-components/components/overlay/RlModal.vue'
+import type { FormParent } from '@/composables/useParentRelationDefaults'
 import { provideInlineCreateDepth } from '@/composables/useInlineCreate'
 import { useConfirm } from '@/composables/useConfirm'
 import { useSchemaStore } from '@/stores'
@@ -57,6 +58,8 @@ const props = defineProps<{
    * when it can (otherwise after create), `linkAs: 'from'` after create.
    */
   link?: { relation: string; peer: string; linkAs: 'from' | 'to' }
+  /** The entity the host links the new one to after the save; see `embeddedParent`. */
+  parent?: FormParent
   /**
    * World the create is issued in. Decides which face the new entity lands in
    * (`worlds.<name>.create`); a faced type has no default row to fall back to,
@@ -160,6 +163,7 @@ function handleKeydown(e: KeyboardEvent) {
       embedded
       :embedded-template="template"
       :embedded-link="link"
+      :embedded-parent="parent"
       :embedded-world="world"
       :embedded-add-another="addAnother"
       :embedded-prefill="prefill"

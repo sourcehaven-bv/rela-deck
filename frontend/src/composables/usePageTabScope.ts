@@ -18,6 +18,11 @@ export interface AnchorLink {
   direction: 'outgoing' | 'incoming'
 }
 
+/** The anchor as the parent a create form reads its defaults from. */
+export function anchorParent(link: AnchorLink | undefined) {
+  return link && { type: link.anchorType, id: link.anchor }
+}
+
 /*
  * The edge is created from the anchor's side with the link's direction, which
  * covers both directions in one call shape. When the link fails the row still
@@ -106,7 +111,9 @@ export function usePageTabScope(scope: () => PageScope | undefined) {
     return !!s && tabIsRelationOrdered(pageStore.pages[s.page], s.tab, schemaStore.relationTypes)
   })
 
-  return { params, linkCreated, relationOrdered }
+  const parent = computed(() => anchorParent(binding.value))
+
+  return { params, linkCreated, relationOrdered, parent }
 }
 
 /**

@@ -33,7 +33,7 @@ import {
 import { isClearedForType } from '@/utils/formValue'
 import { resolveUserToken, USER_TOKEN } from '@/utils/userToken'
 import { useUserToken } from '@/composables/useUserToken'
-import { useParentRelationDefaults } from '@/composables/useParentRelationDefaults'
+import { useParentRelationDefaults, type FormParent } from '@/composables/useParentRelationDefaults'
 import { useCreateFace } from '@/composables/useCreateFace'
 import { useEntityIDControls } from '@/composables/useEntityIDControls'
 import { useConfirm } from '@/composables/useConfirm'
@@ -129,6 +129,8 @@ const props = defineProps<{
    * Read at setup time and never reactive afterwards, matching `embedded`.
    */
   embeddedLink?: { relation: string; peer: string; linkAs: 'from' | 'to' }
+  /** The entity the host links the new one to itself, after the save. Read for defaults only. */
+  embeddedParent?: FormParent
   embeddedTemplate?: string
   embeddedWorld?: string
   /**
@@ -1259,6 +1261,7 @@ const showAddAnother = computed(
 const parentDefaults = useParentRelationDefaults({
   settings: () => formSettings.value.relation_from_parent,
   link: () => linkParams.value,
+  parent: () => props.embeddedParent,
   typeOfId: getTypeFromId,
   hasPrefill: relationIsPrefilled,
 })

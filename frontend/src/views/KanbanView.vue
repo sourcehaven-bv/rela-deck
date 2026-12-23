@@ -1708,6 +1708,7 @@ async function quickAdd(
       :entity-type="kanbanConfig.entity"
       :world="worldParam"
       :prefill="createPrefill"
+      :parent="tabScope.parent.value"
       :add-another="!createPrefill"
       @close="createModal.close"
       @created="createModal.created"

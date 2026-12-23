@@ -1967,6 +1967,7 @@ watch(searchQuery, () => {
       :entity-type="createEntityType"
       :world="createWorld || undefined"
       :prefill="effectivePrefill"
+      :parent="tabScope.parent.value"
       :add-another="!createPrefill"
       @close="createModal.close"
       @created="createModal.created"
