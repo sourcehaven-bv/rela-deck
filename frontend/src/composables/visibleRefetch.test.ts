@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import type { QueryCache } from '@pinia/colada'
+import { createApp, effectScope } from 'vue'
+import { createPinia } from 'pinia'
+import { PiniaColada, useQuery, useQueryCache, type QueryCache } from '@pinia/colada'
 import {
   REFETCH_JITTER_MAX_MS,
   cancelWhenVisible,
@@ -56,6 +58,49 @@ describe('visibleRefetch', () => {
     visibility = 'hidden'
     void invalidateWhenVisible(cache, { key: ['entities'] })
     expect(invalidateQueries).toHaveBeenLastCalledWith({ key: ['entities'] }, false)
+  })
+
+  it('lets a first load finish during a run of events, then refetches once', async () => {
+    const app = createApp({ render: () => null })
+    app.use(createPinia())
+    app.use(PiniaColada, {})
+    const signals: AbortSignal[] = []
+    const settle: ((value: string) => void)[] = []
+    const host = document.createElement('div')
+    const scope = effectScope()
+    const { cache, query } = app.runWithContext(() =>
+      scope.run(() => ({
+        cache: useQueryCache(),
+        query: useQuery({
+          key: ['entities', 'task'],
+          query: ({ signal }) => {
+            signals.push(signal)
+            return new Promise<string>((resolve) => settle.push(resolve))
+          },
+        }),
+      }))!
+    )
+    app.mount(host)
+    void query.refresh()
+    await vi.advanceTimersByTimeAsync(0)
+    const started = signals.length
+
+    for (let i = 0; i < 5; i++) void invalidateWhenVisible(cache, { key: ['entities'] })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(signals).toHaveLength(started)
+    expect(signals[started - 1].aborted).toBe(false)
+
+    settle[started - 1]('first')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(query.data.value).toBe('first')
+    expect(signals).toHaveLength(started + 1)
+
+    settle[started]('second')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(query.data.value).toBe('second')
+    expect(signals).toHaveLength(started + 1)
+    scope.stop()
+    app.unmount()
   })
 
   it('refreshes active, enabled queries after a jittered delay once visible', () => {
