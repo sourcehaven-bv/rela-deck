@@ -28,7 +28,7 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRelationColumns, OTHER_COLUMN } from '@/composables/useRelationColumns'
 import type { DotColor } from 'rela-components/types'
 import { namedColor, styleSwatch } from '@/utils/styleColors'
-import { useUIStore } from '@/stores'
+import { useSchemaStore, useUIStore } from '@/stores'
 import { formatCellValue } from '@/utils/format'
 import {
   BUCKET_ORDER,
@@ -90,6 +90,11 @@ export interface GroupOptions {
    * can never hold a row, and offering to add one there contradicts the list.
    */
   filterParams?: Record<string, unknown>
+  /**
+   * Show the values `groups:` lists, in that order (`ui.deck.lists`). Any
+   * other value gets a section after them, only when a row has it.
+   */
+  listedOnly?: boolean
 }
 
 function paramValues(value: unknown): string[] {
@@ -143,8 +148,13 @@ export function groupRows(
   }
   if (groupBy.buckets) return bucketSections(rows, groupBy, options, def?.type === 'date')
 
-  const declared = def?.values ?? []
   const overrides = new Map((groupBy.groups ?? []).map((g) => [g.value, g]))
+  const values = def?.values ?? []
+  const listed = options.listedOnly
+    ? (groupBy.groups ?? []).flatMap((g) => (g.value && values.includes(g.value) ? [g.value] : []))
+    : []
+  const declared =
+    listed.length > 0 ? [...listed, ...values.filter((v) => !listed.includes(v))] : values
   const byKey = new Map<string, ListSection>()
 
   for (const value of declared) {
@@ -183,7 +193,9 @@ export function groupRows(
   const sections = [...byKey.values()].filter(
     (s) =>
       s.items.length > 0 ||
-      (includeEmpty && filtersAdmit(options.filterParams, property, s.id.slice('value:'.length)))
+      (includeEmpty &&
+        (listed.length === 0 || listed.includes(s.id.slice('value:'.length))) &&
+        filtersAdmit(options.filterParams, property, s.id.slice('value:'.length)))
   )
   if (none.items.length > 0) sections.push(none)
   return sections
@@ -345,6 +357,7 @@ export function useListGrouping(options: {
   worldParam?: () => string | undefined
 }) {
   const uiStore = useUIStore()
+  const schemaStore = useSchemaStore()
   const now = ref(new Date())
   const timer = setInterval(() => {
     if (options.groupBy()?.buckets) now.value = new Date()
@@ -410,6 +423,7 @@ export function useListGrouping(options: {
       tz: uiStore.effectiveTimezone,
       includeEmpty: options.includeEmpty,
       filterParams: options.filterParams?.(),
+      listedOnly: schemaStore.deck.lists?.[options.listId()]?.listed_groups_only === true,
     }).map((section) => ({ ...section, collapsed: collapsed.value.has(section.id) }))
   })
 

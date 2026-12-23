@@ -29,7 +29,7 @@ import RlPopover from 'rela-components/components/overlay/RlPopover.vue'
 import RlTag from 'rela-components/components/common/RlTag.vue'
 import RlStatusDot from 'rela-components/components/common/RlStatusDot.vue'
 import RlText from 'rela-components/components/common/RlText.vue'
-import RlKbd from 'rela-components/components/data/RlKbd.vue'
+import RlIcon from 'rela-components/components/common/RlIcon.vue'
 import { renderMarkdown } from '@/utils/markdown'
 import { stripSpace } from '@/stores/space'
 import { useMe } from '@/queries/me'
@@ -257,9 +257,10 @@ async function handleSync() {
       type="button"
       class="footer-row shortcuts-btn status-item"
       :title="t('footer.keyboardShortcuts')"
+      aria-keyshortcuts="?"
       @click="shortcutsModalOpen = true"
     >
-      <RlKbd keys="?" />
+      <RlIcon name="terminal" :size="18" />
       <span class="shortcuts-text">{{ t('footer.shortcuts') }}</span>
     </button>
 

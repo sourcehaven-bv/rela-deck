@@ -288,6 +288,7 @@
     "adding": "Adding…",
     "posting": "Posting…",
     "comment": "Comment",
+    "bodyOnlyHint": "This adds a comment to the whole description. To comment on part of it, select that text.",
     "allComments": "All comments",
     "openCount": "{n} open",
     "totalCount": "{n} total",
@@ -496,6 +497,15 @@
     "retry": "Retry",
     "prev": "Prev",
     "removeFromPile": "Remove from pile",
+    "bar": {
+      "copyLink": "Copy link",
+      "linkCopied": "Link copied",
+      "linkCopyFailed": "Could not copy the link",
+      "attachments": "Go to attachments",
+      "collapse": "Collapse",
+      "prev": "Previous item",
+      "next": "Next item"
+    },
     "partOf": "Part of {title}",
     "addToNewPile": "Add to new pile…",
     "gitCrypt": {
@@ -593,6 +603,10 @@
       "viewing": "Also viewing: {names}",
       "viewingAndMore": "Also viewing: {names} and {n} more",
       "viewingCount": "Also viewing: {n} people"
+    },
+    "taskSection": {
+      "late": "Overdue:",
+      "noStatus": "No status"
     },
     "reorder": {
       "move": "Move {title}",
@@ -759,9 +773,15 @@
       "deleteMessage": "'{name}' will be deleted. This cannot be undone.",
       "deleteFailed": "Delete failed.",
       "none": "No file attached",
-      "replace": "Replace file",
-      "add": "Add a file",
-      "dragHint": "or drag & drop",
+      "replace": "Replace attachment",
+      "add": "Add attachment",
+      "dropHint": "You can also drop a file here.",
+      "maxHint": "At most {n} files.",
+      "uploading": "Uploading",
+      "tooLarge": "too large",
+      "tooMany": "at the maximum number of files",
+      "refused": "not permitted",
+      "failed": "upload failed",
       "atCapacity": "Maximum of {n} files reached — remove one to add another.",
       "notPermitted": "Editing this attachment is not permitted.",
       "unavailable": "Attachment editing unavailable.",
@@ -804,13 +824,6 @@
     },
     "fileCell": {
       "count": "{n} file | {n} files"
-    },
-    "date": {
-      "natural": {
-        "label": "Date in words",
-        "placeholder": "e.g. next friday",
-        "invalid": "Not a date we understand. Try \"tomorrow\", \"next friday\" or \"5 march\"."
-      }
     }
   },
   "form": {
@@ -1001,7 +1014,9 @@
       "busy": "Busy"
     },
     "filter": {
+      "button": "Filter",
       "title": "Filters",
+      "addOther": "Filter on another property",
       "all": "All",
       "filterBy": "Filter by {label}",
       "clear": "Clear filters",
@@ -1020,7 +1035,6 @@
       "descending": "Descending"
     },
     "adhoc": {
-      "button": "+ Filter",
       "entityType": "Entity Type",
       "searchProperties": "Search properties...",
       "noMatches": "No matching properties",
@@ -1396,6 +1410,9 @@
     "otherColumn": "Other",
     "boardLabel": "{title} board",
     "boardLabelDefault": "Kanban board",
+    "comments": "Comments",
+    "commentCount": "{n} comment | {n} comments",
+    "relatedCount": "{n} {label}",
     "moveFailed": "Failed to move card",
     "moveForbidden": "You may not move this card to another column",
     "moveConflict": "This card was moved elsewhere. The board now shows its current column.",

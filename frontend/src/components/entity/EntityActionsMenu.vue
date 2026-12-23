@@ -15,14 +15,22 @@ const {
   actions,
   label,
   align = 'end',
+  hideShortcuts = false,
 } = defineProps<{
   actions: EntityAction[]
   label?: string
   align?: 'start' | 'end'
+  /** Names the shortcuts to assistive technology only. */
+  hideShortcuts?: boolean
 }>()
 
 const sections = computed(() => groupEntityActions(actions))
 const { t } = useI18n()
+
+/** The shortcut in the notation of `aria-keyshortcuts`. */
+function ariaShortcut(shortcut: string | undefined): string | undefined {
+  return shortcut === 'Del' ? 'Delete' : shortcut?.toLowerCase()
+}
 </script>
 
 <template>
@@ -44,7 +52,8 @@ const { t } = useI18n()
         :data-action="action.id"
         :icon="action.icon"
         :tone="action.tone"
-        :shortcut="action.shortcut"
+        :shortcut="hideShortcuts ? undefined : action.shortcut"
+        :aria-keyshortcuts="hideShortcuts ? ariaShortcut(action.shortcut) : undefined"
         :disabled="action.disabled"
         :href="action.href"
         @click="action.run?.()"

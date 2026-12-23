@@ -60,10 +60,38 @@ func TestValidate_UIDeck(t *testing.T) {
 		{"about link unknown key", "ui: {deck: {about: {links: [{label: x, url: /x, href: /y}]}}}",
 			`ui.deck.about.links[0]: unknown key "href"`},
 		{"settings", "ui:\n  deck:\n    boards: {work: {hide_card_ids: true}}\n" +
-			"    entity_pages: {crm.todo: {compact_header: true, comments_open: true}}\n" +
+			"    entity_pages: {crm.todo: {compact_header: true, comments_open: true, body_comments_only: true}}\n" +
 			"    dot_colors: {grey: \"#848791\", green: \"#24c067\"}\n    forms: {new_todo: {template_label: Soort}}\n" +
 			"    checklists: [{dashboard: mine, list: my_todos, property: status, done: done, date: due}]\n", ""},
 		{"checklist on the default dashboard", "ui: {deck: {checklists: [{list: my_todos, property: status, done: done}]}}", ""},
+		{"list settings", "ui: {deck: {font_scale: 1.07, boards: {work: {add_label: Add task}}, " +
+			"lists: {my_todos: {listed_groups_only: true, add_label: Add task}}}}", ""},
+		{"unknown list", "ui: {deck: {lists: {nope: {listed_groups_only: true}}}}",
+			`ui.deck.lists: references unknown list "nope"`},
+		{"list unknown key", "ui: {deck: {lists: {my_todos: {groups_only: true}}}}",
+			`ui.deck.lists.my_todos: unknown key "groups_only"`},
+		{"font scale too large", "ui: {deck: {font_scale: 3}}", "ui.deck.font_scale: must be from 0.8 to 1.5"},
+		{"font scale zero", "ui: {deck: {font_scale: 0}}", "ui.deck.font_scale: must be from 0.8 to 1.5"},
+		{"font scale not a number", "ui: {deck: {font_scale: .nan}}", "ui.deck.font_scale: must be from 0.8 to 1.5"},
+		{"font scale text", "ui: {deck: {font_scale: big}}", "ui.deck.font_scale:"},
+		{"card layout", "ui: {deck: {boards: {work: {card_footer: [assigned, comments, due], card_avatar: photo}}, " +
+			"types: {project: {marker: mark}}}}", ""},
+		{"card footer empty", "ui: {deck: {boards: {work: {card_footer: []}}}}",
+			"ui.deck.boards.work.card_footer: name at least one card field"},
+		{"card footer empty name", "ui: {deck: {boards: {work: {card_footer: [due, '']}}}}",
+			"ui.deck.boards.work.card_footer[1]: is empty"},
+		{"card footer repeated name", "ui: {deck: {boards: {work: {card_footer: [due, due]}}}}",
+			`ui.deck.boards.work.card_footer[1]: "due" is listed twice`},
+		{"card footer not a list", "ui: {deck: {boards: {work: {card_footer: {a: b}}}}}", "ui.deck.boards:"},
+		{"card avatar without footer", "ui: {deck: {boards: {work: {card_avatar: photo}}}}",
+			"ui.deck.boards.work: card_avatar needs card_footer"},
+		{"type without marker", "ui: {deck: {types: {project: {}}}}", "ui.deck.types.project: marker is required"},
+		{"type unknown key", "ui: {deck: {types: {project: {marker: mark, color: x}}}}",
+			`ui.deck.types.project: unknown key "color"`},
+		{"entity page layout", "ui: {deck: {hide_changes: true, entity_pages: {crm.todo: " +
+			"{single_column: true, subtle_body_heading: true, icon_bar: true}}}}", ""},
+		{"entity page layout wrong type", "ui: {deck: {entity_pages: {crm.todo: {icon_bar: maybe}}}}", "ui.deck.entity_pages:"},
+		{"hide changes wrong type", "ui: {deck: {hide_changes: maybe}}", "ui.deck.hide_changes:"},
 		{"unknown board", "ui: {deck: {boards: {nope: {hide_card_ids: true}}}}",
 			`ui.deck.boards: references unknown kanban "nope"`},
 		{"board unknown key", "ui: {deck: {boards: {work: {hide_ids: true}}}}",
@@ -87,9 +115,35 @@ func TestValidate_UIDeck(t *testing.T) {
 		{"unquoted color", "ui:\n  deck:\n    dot_colors:\n      red: #ff0000\n", "ui.deck.dot_colors.red:"},
 		{"unknown form", "ui: {deck: {forms: {nope: {template_label: Soort}}}}",
 			`ui.deck.forms: references unknown form "nope"`},
-		{"form without label", "ui: {deck: {forms: {new_todo: {}}}}", "ui.deck.forms.new_todo: template_label is required"},
+		{"form settings", "ui: {deck: {forms: {new_todo: {template_select: false, add_another: false, " +
+			"relation_from_parent: {manages: owns}}}}}", ""},
+		{"form without add another only", "ui: {deck: {forms: {new_todo: {add_another: false}}}}", ""},
+		{"form label with the selector on", "ui: {deck: {forms: {new_todo: {template_label: Soort, template_select: true}}}}", ""},
+		{"form that sets nothing", "ui: {deck: {forms: {new_todo: {}}}}", "ui.deck.forms.new_todo: sets nothing"},
+		{"form with an empty label", "ui: {deck: {forms: {new_todo: {template_label: ''}}}}",
+			"ui.deck.forms.new_todo: sets nothing"},
+		{"form with an empty relation map", "ui: {deck: {forms: {new_todo: {relation_from_parent: {}}}}}",
+			"ui.deck.forms.new_todo: sets nothing"},
+		{"form with a blank label", "ui: {deck: {forms: {new_todo: {template_label: ' '}}}}",
+			"ui.deck.forms.new_todo: template_label is blank"},
+		{"form label without selector", "ui: {deck: {forms: {new_todo: {template_label: Soort, template_select: false}}}}",
+			"ui.deck.forms.new_todo: template_label has no effect with template_select: false"},
+		{"form setting of the wrong type", "ui: {deck: {forms: {new_todo: {add_another: maybe}}}}", "ui.deck.forms:"},
+		{"form relation without a parent relation", "ui: {deck: {forms: {new_todo: {relation_from_parent: {manages: }}}}}",
+			`ui.deck.forms.new_todo.relation_from_parent: "manages" must name`},
+		{"form relation as a list", "ui: {deck: {forms: {new_todo: {relation_from_parent: [manages]}}}}", "ui.deck.forms:"},
 		{"form unknown key", "ui: {deck: {forms: {new_todo: {template_label: x, label: y}}}}",
 			`ui.deck.forms.new_todo: unknown key "label"`},
+		{"task section", "ui: {deck: {entity_pages: {crm.todo: {task_sections: {subs: {status: s, done: [d], " +
+			"date: due, person: owns, add_label: Add}}}}}}", ""},
+		{"task section without status", "ui: {deck: {entity_pages: {crm.todo: {task_sections: {subs: {done: [d]}}}}}}",
+			"ui.deck.entity_pages.crm.todo.task_sections.subs: status is required"},
+		{"task section without done", "ui: {deck: {entity_pages: {crm.todo: {task_sections: {subs: {status: s}}}}}}",
+			"ui.deck.entity_pages.crm.todo.task_sections.subs: done must list"},
+		{"task section with a blank done", "ui: {deck: {entity_pages: {crm.todo: {task_sections: {subs: {status: s, done: ['']}}}}}}",
+			"ui.deck.entity_pages.crm.todo.task_sections.subs: done must list"},
+		{"task section unknown key", "ui: {deck: {entity_pages: {crm.todo: {task_sections: {subs: {status: s, done: [d], due: x}}}}}}",
+			`ui.deck.entity_pages.crm.todo.task_sections.subs: unknown key "due"`},
 		{"checklist unknown dashboard", "ui: {deck: {checklists: [{dashboard: nope, list: my_todos, property: s, done: d}]}}",
 			`ui.deck.checklists[0]: references unknown dashboard "nope"`},
 		{"checklist unknown list", "ui: {deck: {checklists: [{list: nope, property: s, done: d}]}}",
@@ -131,6 +185,73 @@ func TestConfig_CheckEntityTypes(t *testing.T) {
 	}
 	if err := cfg.CheckEntityTypes([]string{"gone", "nope", "todo"}); err != nil {
 		t.Errorf("known types refused: %v", err)
+	}
+}
+
+func TestForm_CheckRelations(t *testing.T) {
+	f := Form{RelationFromParent: map[string]string{"manages": "owns", "reviews": "owns", "leads": "gone"}}
+	got, err := f.CheckRelations([]string{"manages", "leads"}, []string{"owns"})
+	if want := map[string]string{"manages": "owns"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("CheckRelations = %v, want %v", got, want)
+	}
+	want := "relation_from_parent.leads: references unknown relation \"gone\"\n" +
+		"relation_from_parent: the form has no incoming relation field \"reviews\""
+	if err == nil || err.Error() != want {
+		t.Errorf("err = %v, want %s", err, want)
+	}
+	if _, err := f.CheckRelations([]string{"leads", "manages", "reviews"}, []string{"gone", "owns"}); err != nil {
+		t.Errorf("fitting entries refused: %v", err)
+	}
+}
+
+func TestTaskSection_Check(t *testing.T) {
+	section := TaskSection{Status: "status", Done: []string{"done"}, Date: "due", Person: "assigned"}
+	title, status := uiconf.ListColumn{Property: "title"}, uiconf.ListColumn{Property: "status"}
+	due, person := uiconf.ListColumn{Property: "due"}, uiconf.ListColumn{Relation: "assigned", Direction: "incoming"}
+	values := map[string][]string{"status": {"open", "done"}}
+	for _, tc := range []struct {
+		name    string
+		section TaskSection
+		columns []uiconf.ListColumn
+		want    string
+	}{
+		{"fits", section, []uiconf.ListColumn{title, status, due, person}, ""},
+		{"status and done only", TaskSection{Status: "status", Done: []string{"done"}}, []uiconf.ListColumn{status, title}, ""},
+		{"no status column", section, []uiconf.ListColumn{title, due, person}, `"status" is not a column`},
+		{"no date column", section, []uiconf.ListColumn{title, status, person}, `"due" is not a column`},
+		{"no person column", section, []uiconf.ListColumn{title, status, due}, `relation "assigned" is not a column`},
+		{"no title column", section, []uiconf.ListColumn{status, due, person}, "no other column"},
+		{"editable column", section, []uiconf.ListColumn{title, {Property: "status", Render: "input"}, due, person}, "is editable"},
+		{"unknown done value", TaskSection{Status: "status", Done: []string{"done", "nope"}},
+			[]uiconf.ListColumn{title, status}, `"nope" is not a value of property "status"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.section.Check(tc.columns, values)
+			if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+				t.Errorf("Check = %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestList_CheckGroups(t *testing.T) {
+	values := map[string][]string{"status": {"open", "done"}, "title": nil}
+	for _, tc := range []struct {
+		name    string
+		groupBy *uiconf.ListGroupBy
+		want    string
+	}{
+		{"fits", &uiconf.ListGroupBy{Property: "status", Groups: []uiconf.ListGroup{{Value: "done"}}}, ""},
+		{"no grouping", nil, "no group_by"},
+		{"no groups", &uiconf.ListGroupBy{Property: "status"}, "no groups"},
+		{"no choice list", &uiconf.ListGroupBy{Property: "title", Groups: []uiconf.ListGroup{{Value: "x"}}},
+			`"title" is not a property with a choice list`},
+		{"unknown value", &uiconf.ListGroupBy{Property: "status", Groups: []uiconf.ListGroup{{Value: "nope"}}},
+			`"nope" is not a value of property "status"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			wantErr(t, List{ListedGroupsOnly: true}.CheckGroups(tc.groupBy, values), tc.want)
+		})
 	}
 }
 

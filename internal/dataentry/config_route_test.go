@@ -103,8 +103,9 @@ func TestConfigRoute_Errors(t *testing.T) {
 // the schema does not support, and an entity page of an unknown type, are left
 // out while the rest is served.
 func TestConfigRoute_Deck(t *testing.T) {
-	cfg := configFrom(t, "ui:\n  deck:\n    boards: {work: {hide_card_ids: true}}\n"+
-		"    entity_pages: {crm.todo: {compact_header: true}, gone: {compact_header: true}}\n    dot_colors: {red: \"#F64644\"}\n"+
+	cfg := configFrom(t, "ui:\n  deck:\n    boards: {work: {hide_card_ids: true, add_label: Add task}}\n"+
+		"    lists: {todos: {listed_groups_only: true, hide_checkboxes: true, plain_links: true}}\n    font_scale: 1.07\n    hide_changes: true\n"+
+		"    entity_pages: {crm.todo: {compact_header: true, single_column: true, subtle_body_heading: true, icon_bar: true}, gone: {compact_header: true}}\n    dot_colors: {red: \"#F64644\"}\n"+
 		"    forms: {new_todo: {template_label: Soort}}\n    checklists:\n"+
 		"      - {dashboard: mine, list: todos, property: status, done: done, date: due}\n"+
 		"      - {list: todos, property: status, done: done}\n"+
@@ -112,7 +113,8 @@ func TestConfigRoute_Deck(t *testing.T) {
 		"      - {dashboard: gone, list: todos, property: status, done: done}\n")
 	var api v1.Config
 	if err := json.Unmarshal([]byte(`{"dashboards":{"mine":{"cards":[`+
-		`{"list":"todos","display":"table","columns":[{"property":"due"}]}]}}}`), &api); err != nil {
+		`{"list":"todos","display":"table","columns":[{"property":"due"}]}]}},`+
+		`"lists":{"todos":{"group_by":{"property":"status","groups":[{"value":"done"}]}}}}`), &api); err != nil {
 		t.Fatal(err)
 	}
 	c := configRoute{state: func() uihost.Snapshot {
@@ -134,11 +136,125 @@ func TestConfigRoute_Deck(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	want := `{"boards":{"work":{"hide_card_ids":true}},"entity_pages":{"crm.todo":{"compact_header":true}},` +
+	want := `{"boards":{"work":{"hide_card_ids":true,"add_label":"Add task"}},"entity_pages":{"crm.todo":{"compact_header":true,"single_column":true,"subtle_body_heading":true,"icon_bar":true}},` +
 		`"dot_colors":{"red":"#F64644"},"forms":{"new_todo":{"template_label":"Soort"}},` +
-		`"checklists":[{"dashboard":"mine","list":"todos","property":"status","done":"done","date":"due"}]}`
+		`"checklists":[{"dashboard":"mine","list":"todos","property":"status","done":"done","date":"due"}],` +
+		`"lists":{"todos":{"listed_groups_only":true,"hide_checkboxes":true,"plain_links":true}},"font_scale":1.07,"hide_changes":true}`
 	if string(got.Deck) != want {
 		t.Errorf("deck = %s, want %s", got.Deck, want)
+	}
+}
+
+// TestConfigRoute_CardLayout pins the JSON of the card layout and the markers,
+// and that an entry that does not fit the board or the schema is left out
+// while the board keeps its other settings.
+func TestConfigRoute_CardLayout(t *testing.T) {
+	cfg := configFrom(t, "ui:\n  deck:\n    boards:\n"+
+		"      good: {card_footer: [assigned, comments], card_avatar: photo}\n"+
+		"      bad: {hide_card_ids: true, card_footer: [gone], card_avatar: photo}\n"+
+		"    types: {project: {marker: mark}, gone: {marker: mark}, task: {marker: photo}}\n")
+	var api v1.Config
+	card := `{"card":{"fields":[{"relation":"assigned"},{"comments":true}]}}`
+	if err := json.Unmarshal([]byte(`{"kanbans":{"good":`+card+`,"bad":`+card+`}}`), &api); err != nil {
+		t.Fatal(err)
+	}
+	ui, err := uiconfig.Of(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(newDeckWire(ui, api, func() uihost.SchemaSummary {
+		return uihost.SchemaSummary{EntityTypes: []string{"project", "task"}, Properties: []uihost.PropertySummary{
+			{Name: "mark", Values: []string{"mark_1"}},
+			// As when another entity type has a text property named photo.
+			{Name: "photo", Type: "string"},
+		}}
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"boards":{"bad":{"hide_card_ids":true},"good":{"card_footer":["assigned","comments"],"card_avatar":"photo"}},` +
+		`"types":{"project":{"marker":"mark"}}}`
+	if string(got) != want {
+		t.Errorf("deck = %s, want %s", got, want)
+	}
+}
+
+// TestConfigRoute_DeckForms pins the JSON of the form settings, and that a
+// relation default is served only when it fits the form and the schema.
+func TestConfigRoute_DeckForms(t *testing.T) {
+	ui := uiconfig.Config{Forms: map[string]uiconfig.Form{
+		"flat": {AddAnother: new(bool), TemplateSelect: new(bool), RelationFromParent: map[string]string{
+			"manages": "owns", "part_of": "owns", "leads": "gone",
+		}},
+		"steps":  {RelationFromParent: map[string]string{"manages": "owns"}},
+		"hidden": {RelationFromParent: map[string]string{"manages": "owns"}},
+	}}
+	var api v1.Config
+	if err := json.Unmarshal([]byte(`{"forms":{`+
+		`"flat":{"relations":[{"relation":"manages","direction":"incoming"},`+
+		`{"relation":"leads","direction":"incoming"},{"relation":"part_of"}]},`+
+		`"steps":{"steps":[{"relations":[{"relation":"manages","direction":"incoming"}]}]}}}`), &api); err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(newDeckWire(ui, api, func() uihost.SchemaSummary {
+		return uihost.SchemaSummary{Relations: []uihost.RelationSummary{{Name: "owns"}, {Name: "manages"}}}
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"forms":{"flat":{"template_select":false,"add_another":false,"relation_from_parent":{"manages":"owns"}},` +
+		`"hidden":{},"steps":{"relation_from_parent":{"manages":"owns"}}}}`
+	if string(got) != want {
+		t.Errorf("deck = %s, want %s", got, want)
+	}
+}
+
+// TestConfigRoute_DeckTaskSections pins the JSON of the task sections, and
+// that one is served only when it fits a table section of a view of its type.
+func TestConfigRoute_DeckTaskSections(t *testing.T) {
+	tasks := uiconfig.TaskSection{Status: "status", Done: []string{"done"}, Date: "due", Person: "assigned", AddLabel: "Add"}
+	plain := uiconfig.TaskSection{Status: "status", Done: []string{"done"}}
+	ui := uiconfig.Config{EntityPages: map[string]uiconfig.EntityPage{"todo": {
+		TaskSections: map[string]uiconfig.TaskSection{
+			"subs": tasks, "grouped": plain, "cards": plain, "by_type": plain, "other": plain, "gone": plain,
+		},
+	}}}
+	var api v1.Config
+	columns := `"columns":[{"property":"title"},{"property":"status"},{"property":"due"},{"relation":"assigned"}]`
+	if err := json.Unmarshal([]byte(`{"views":{`+
+		`"short":{"entry":{"type":"todo"},"sections":[{"source":"subs","display":"table","columns":[{"property":"title"}]}]},`+
+		`"todo":{"entry":{"type":"todo"},"sections":[{"source":"subs","display":"table",`+columns+`},`+
+		`{"source":"grouped","display":"table","group_by":"status",`+columns+`},`+
+		`{"source":"by_type","display":"table","columns_by_type":{"todo":[{"property":"title"}]},`+columns+`},`+
+		`{"source":"cards","display":"cards"}]},`+
+		`"crm":{"entry":{"type":"crm.todo"},"sections":[{"source":"other","display":"table",`+columns+`}]}}}`), &api); err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(newDeckWire(ui, api, func() uihost.SchemaSummary {
+		return uihost.SchemaSummary{EntityTypes: []string{"todo", "crm.todo"}, Properties: []uihost.PropertySummary{
+			{Name: "status", Values: []string{"open", "done"}},
+			// As when another entity type has a text property named due.
+			{Name: "due", Type: "string"},
+		}}
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"entity_pages":{"todo":{"task_sections":{"subs":` +
+		`{"status":"status","done":["done"],"date":"due","person":"assigned","add_label":"Add"}}}}}`
+	if string(got) != want {
+		t.Errorf("deck = %s, want %s", got, want)
+	}
+}
+
+func TestOtherType(t *testing.T) {
+	schema := uihost.SchemaSummary{Properties: []uihost.PropertySummary{
+		{Name: "due", Type: "datetime"}, {Name: "note", Type: "string"},
+	}}
+	for name, want := range map[string]string{"": "", "gone": "", "due": "", "note": "string"} {
+		if got := otherType(schema, name, []string{"date", "datetime"}); got != want {
+			t.Errorf("otherType(%q) = %q, want %q", name, got, want)
+		}
 	}
 }
 

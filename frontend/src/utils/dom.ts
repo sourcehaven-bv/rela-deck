@@ -26,3 +26,12 @@ export function isTextEntryFocused(): boolean {
   if (el instanceof HTMLInputElement) return !NON_TEXT_INPUTS.has(el.type)
   return isInputFocused()
 }
+
+/**
+ * Whether the page shows a search input of its own. It is matched on its own
+ * classes, because the shell draws a view's header outside the view element.
+ */
+export function hasVisibleSearchBox(): boolean {
+  const boxes = document.querySelectorAll<HTMLElement>('.search-box input, .search-form input')
+  return Array.from(boxes).some((el) => el.getClientRects().length > 0)
+}

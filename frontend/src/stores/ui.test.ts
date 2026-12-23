@@ -17,6 +17,14 @@ describe('UI Store', () => {
     vi.useRealTimers()
   })
 
+  it('sets and clears the font scale', () => {
+    const scale = () => document.documentElement.style.getPropertyValue('--rela-font-scale')
+    store.applyFontScale(1.07)
+    expect(scale()).toBe('1.07')
+    store.applyFontScale(undefined)
+    expect(scale()).toBe('')
+  })
+
   describe('dot colors', () => {
     const dot = (name: string) =>
       document.documentElement.style.getPropertyValue(`--rl-dot-${name}`)

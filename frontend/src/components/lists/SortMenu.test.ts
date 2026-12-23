@@ -51,6 +51,18 @@ describe('SortMenu', () => {
     wrapper.unmount()
   })
 
+  it('stands out only while a sort is chosen', () => {
+    const plain = mountMenu()
+    const idle = plain.find('[data-testid="sort-menu-button"]')
+    expect(idle.text()).toBe('Sort')
+    expect(idle.classes()).not.toContain('toolbar-button--active')
+    plain.unmount()
+
+    const sorted = mountMenu([{ property: 'due', direction: 'desc' }])
+    expect(sorted.find('[data-testid="sort-menu-button"]').classes()).toContain('toolbar-button--active')
+    sorted.unmount()
+  })
+
   it('choosing a property sorts it ascending', async () => {
     const wrapper = mountMenu()
     await openMenu(wrapper)

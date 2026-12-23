@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import type { QueryCache } from '@pinia/colada'
+import { createApp, effectScope } from 'vue'
+import { createPinia } from 'pinia'
+import { PiniaColada, useQuery, useQueryCache, type QueryCache } from '@pinia/colada'
 import {
   REFETCH_JITTER_MAX_MS,
   cancelWhenVisible,
@@ -56,6 +58,99 @@ describe('visibleRefetch', () => {
     visibility = 'hidden'
     void invalidateWhenVisible(cache, { key: ['entities'] })
     expect(invalidateQueries).toHaveBeenLastCalledWith({ key: ['entities'] }, false)
+  })
+
+  function mountQuery() {
+    const app = createApp({ render: () => null })
+    app.use(createPinia())
+    app.use(PiniaColada, {})
+    const signals: AbortSignal[] = []
+    const settle: { ok: (value: string) => void; fail: (e: Error) => void }[] = []
+    const scope = effectScope()
+    const { cache, query } = app.runWithContext(() =>
+      scope.run(() => ({
+        cache: useQueryCache(),
+        query: useQuery({
+          key: ['entities', 'task'],
+          query: ({ signal }) => {
+            signals.push(signal)
+            return new Promise<string>((ok, fail) => settle.push({ ok, fail }))
+          },
+        }),
+      }))!
+    )
+    app.mount(document.createElement('div'))
+    const events = async () => {
+      for (let i = 0; i < 5; i++) void invalidateWhenVisible(cache, { key: ['entities'] })
+      await vi.advanceTimersByTimeAsync(0)
+    }
+    const stop = () => {
+      scope.stop()
+      app.unmount()
+    }
+    return { query, signals, settle, events, stop }
+  }
+
+  it('lets a first load finish during a run of events, then refetches once', async () => {
+    const { query, signals, settle, events, stop } = mountQuery()
+    void query.refresh()
+    await vi.advanceTimersByTimeAsync(0)
+    const started = signals.length
+
+    await events()
+    expect(signals).toHaveLength(started)
+    expect(signals[started - 1].aborted).toBe(false)
+
+    settle[started - 1].ok('first')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(query.data.value).toBe('first')
+    expect(signals).toHaveLength(started + 1)
+
+    settle[started].ok('second')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(query.data.value).toBe('second')
+    expect(signals).toHaveLength(started + 1)
+    stop()
+  })
+
+  it('lets a first load finish in a hidden tab, and marks it stale after that', async () => {
+    const { query, signals, settle, events, stop } = mountQuery()
+    void query.refresh()
+    await vi.advanceTimersByTimeAsync(0)
+    const started = signals.length
+    visibility = 'hidden'
+
+    await events()
+    expect(signals[started - 1].aborted).toBe(false)
+    settle[started - 1].ok('first')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(query.data.value).toBe('first')
+    expect(signals).toHaveLength(started)
+
+    void query.refresh()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(signals).toHaveLength(started + 1)
+    stop()
+  })
+
+  it('lets the retry of a failed first load finish', async () => {
+    const { query, signals, settle, events, stop } = mountQuery()
+    void query.refresh().catch(() => {})
+    await vi.advanceTimersByTimeAsync(0)
+    settle[signals.length - 1].fail(new Error('503'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(query.status.value).toBe('error')
+
+    void query.refetch().catch(() => {})
+    await vi.advanceTimersByTimeAsync(0)
+    const retry = signals.length
+    await events()
+    expect(signals).toHaveLength(retry)
+    expect(signals[retry - 1].aborted).toBe(false)
+    settle[retry - 1].ok('first')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(query.data.value).toBe('first')
+    stop()
   })
 
   it('refreshes active, enabled queries after a jittered delay once visible', () => {

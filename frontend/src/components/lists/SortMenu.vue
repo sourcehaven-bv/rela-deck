@@ -14,12 +14,11 @@
  */
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import RlButton from 'rela-components/components/common/RlButton.vue'
-import RlIcon from 'rela-components/components/common/RlIcon.vue'
 import RlMenu from 'rela-components/components/overlay/RlMenu.vue'
 import RlMenuItem from 'rela-components/components/overlay/RlMenuItem.vue'
 import RlMenuSection from 'rela-components/components/overlay/RlMenuSection.vue'
 import RlMenuSeparator from 'rela-components/components/overlay/RlMenuSeparator.vue'
+import ToolbarButton from './ToolbarButton.vue'
 import type { SortSpec } from '@/types'
 
 export interface SortOption {
@@ -39,6 +38,10 @@ const active = computed(() => model.value[0])
 function labelOf(property: string): string {
   return props.options.find((o) => o.property === property)?.label ?? property
 }
+const triggerIcon = computed(() => {
+  if (!active.value) return 'chevrons-up-down'
+  return active.value.direction === 'desc' ? 'arrow-down' : 'arrow-up'
+})
 const activeLabel = computed(() => (active.value ? labelOf(active.value.property) : ''))
 const extraKeys = computed(() => model.value.length - 1)
 const multi = computed(() => model.value.length > 1)
@@ -65,18 +68,13 @@ function cycleKey(index: number) {
 <template>
   <RlMenu v-if="options.length" class="sort-menu" align="start">
     <template #trigger="{ toggle, attrs }">
-      <RlButton variant="secondary" data-testid="sort-menu-button" v-bind="attrs" @click="toggle">
-        <!-- In the icon slot, beside the label: inside the label the block
-             icon took a line of its own, above the word. -->
-        <template #icon>
-          <RlIcon
-            :name="
-              active?.direction === 'desc' ? 'arrow-down' : active ? 'arrow-up' : 'arrow-up-down'
-            "
-            :size="14"
-            aria-hidden="true"
-          />
-        </template>
+      <ToolbarButton
+        :icon="triggerIcon"
+        :active="!!active"
+        data-testid="sort-menu-button"
+        v-bind="attrs"
+        @click="toggle"
+      >
         {{
           multi
             ? t('list.sort.buttonMulti', { property: activeLabel, count: extraKeys })
@@ -84,7 +82,7 @@ function cycleKey(index: number) {
               ? t('list.sort.buttonActive', { property: activeLabel })
               : t('list.sort.button')
         }}
-      </RlButton>
+      </ToolbarButton>
     </template>
 
     <RlMenuSection :label="t('list.sort.menuLabel')" />

@@ -89,14 +89,15 @@ describe('EntityList grouped by a property', () => {
 
   async function mountList(
     response: Partial<ListResponse<Entity>['meta']> = {},
-    pageScope?: { page: string; tab: string; entity: string }
+    pageScope?: { page: string; tab: string; entity: string },
+    rows?: Entity[]
   ) {
     seedSchema({
       property: 'status',
       groups: [{ value: 'doing', label: 'In progress' }],
       max_rows: 300,
     })
-    const data = [
+    const data = rows ?? [
       task('T-1', 'Write docs', 'todo'),
       task('T-2', 'Ship it', 'done'),
       task('T-3', 'Triage'),
@@ -140,6 +141,34 @@ describe('EntityList grouped by a property', () => {
     expect(sectionTitles(wrapper)).toEqual(['To do', 'In progress', 'done', '(none)'])
     expect(wrapper.find('[data-testid="group-truncated"]').exists()).toBe(false)
     expect(wrapper.findComponent({ name: 'Pagination' }).exists()).toBe(false)
+  })
+
+  it('keeps the listed groups and their Add when the list is empty', async () => {
+    useSchemaStore().deck = { lists: { [listId]: { listed_groups_only: true } } }
+    const wrapper = await mountList({}, undefined, [])
+    expect(sectionTitles(wrapper)).toEqual(['In progress'])
+  })
+
+  it('selects no row, by mouse or keyboard, with hide_checkboxes', async () => {
+    const boxes = '.rl-table-row input[type="checkbox"]'
+    const rows = [{ ...task('T-1', 'Write docs', 'todo'), _actions: { delete: true } } as Entity]
+    const shown = await mountList({}, undefined, rows)
+    expect(shown.find(boxes).exists()).toBe(true)
+    shown.unmount()
+    useSchemaStore().deck = { lists: { [listId]: { hide_checkboxes: true, plain_links: true } } }
+    const wrapper = await mountList({}, undefined, rows)
+    expect(wrapper.find('.entity-list__table--plain-links').exists()).toBe(true)
+    expect(wrapper.find(boxes).exists()).toBe(false)
+    for (const key of ['j', 'x', ' ']) {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    }
+    await flushPromises()
+    expect(wrapper.find('.entity-list__bulk-anchor').exists()).toBe(false)
+  })
+
+  it('shows the empty message without listed groups', async () => {
+    const wrapper = await mountList({}, undefined, [])
+    expect(wrapper.find('.empty-state').exists()).toBe(true)
   })
 
   it('leaves out the column the list is grouped by', async () => {

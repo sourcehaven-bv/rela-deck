@@ -3,6 +3,9 @@ import { expect, userEvent, waitFor } from 'storybook/test'
 import { ref } from 'vue'
 import RlMultiSelect from './RlMultiSelect.vue'
 import RlTag from '../common/RlTag.vue'
+import RlButton from '../common/RlButton.vue'
+import RlModal from '../overlay/RlModal.vue'
+import RlPopover from '../overlay/RlPopover.vue'
 
 const options = [
   { value: 'design', label: 'Design' },
@@ -28,7 +31,7 @@ const meta: Meta<typeof RlMultiSelect> = {
 export default meta
 type Story = StoryObj<typeof RlMultiSelect>
 
-/** Click the field to open the list. Tabbing past the last option closes it. */
+/** Opening moves focus into the list. Escape and Tab close it and go back to the field. */
 export const Playground: Story = {}
 
 /** Chosen values stay visible as chips, so the field reports its own state. */
@@ -263,4 +266,109 @@ export const NarrowTrigger: Story = {
       <RlMultiSelect v-model="value" label="All" :options="opts" />
     </div>`,
   }),
+}
+
+const focusedValue = () => (document.activeElement as HTMLElement | null)?.closest('label')?.textContent?.trim()
+
+/** Opens the focused field, then walks and toggles its options with keys only. */
+async function chooseByKeyboard(trigger: HTMLElement) {
+  await expect(trigger).toHaveFocus()
+  await userEvent.keyboard('{Enter}')
+  await waitFor(() => expect(focusedValue()).toBe('Frontend'))
+  await userEvent.keyboard('{ArrowDown} ')
+  await userEvent.keyboard('{End}{Enter}')
+  await expect(focusedValue()).toBe('Infrastructure')
+  await userEvent.keyboard('{ArrowDown}')
+  await expect(focusedValue()).toBe('Design')
+  await userEvent.keyboard('{ArrowUp}{Home}')
+  await expect(focusedValue()).toBe('Design')
+}
+
+const chosen = (trigger: HTMLElement) =>
+  [...trigger.querySelectorAll('.rl-multi__chip')].map((chip) => chip.textContent)
+
+/** The whole field by keyboard, in both variants. Focus starts on the chosen option. */
+export const KeyboardOnly: Story = {
+  render: () => ({
+    components: { RlMultiSelect },
+    setup: () => ({ options, first: ref(['frontend']), second: ref(['frontend']) }),
+    template: `<div style="max-width:320px; padding-bottom:260px">
+      <RlMultiSelect v-model="first" label="Labels" :options="options" />
+      <RlMultiSelect v-model="second" label="Inline labels" :options="options" variant="inline" />
+    </div>`,
+  }),
+  play: async ({ canvasElement }) => {
+    for (const trigger of canvasElement.querySelectorAll<HTMLElement>('.rl-multi__trigger')) {
+      await userEvent.tab()
+      await chooseByKeyboard(trigger)
+      await expect(chosen(trigger)).toEqual(['Frontend', 'Backend', 'Infrastructure'])
+      await userEvent.tab()
+      await expect(document.querySelector('.rl-panel--options')).toBeNull()
+      await expect(trigger).toHaveFocus()
+    }
+  },
+}
+
+/** Inside a dialog, Escape closes the list first and the dialog second. */
+export const InsideDialog: Story = {
+  render: () => ({
+    components: { RlButton, RlModal, RlMultiSelect },
+    setup: () => ({ options, open: ref(false), value: ref(['frontend']) }),
+    template: `<div>
+      <RlButton @click="open = true">Open dialog</RlButton>
+      <RlModal :open="open" title="Edit" :show-close="false" @close="open = false">
+        <RlMultiSelect v-model="value" label="Labels" :options="options" />
+      </RlModal>
+    </div>`,
+  }),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(canvasElement.querySelector('button')!)
+    const trigger = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.rl-modal .rl-multi__trigger')
+      if (!found) throw new Error('dialog did not open')
+      return found
+    })
+    await waitFor(() => expect(trigger).toHaveFocus())
+    await chooseByKeyboard(trigger)
+    await expect(chosen(trigger)).toEqual(['Frontend', 'Backend', 'Infrastructure'])
+    await userEvent.keyboard('{Escape}')
+    await expect(document.querySelector('.rl-panel--options')).toBeNull()
+    await expect(trigger).toHaveFocus()
+    await expect(document.querySelector('.rl-modal')).not.toBeNull()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(document.querySelector('.rl-modal')).toBeNull())
+  },
+}
+
+/** In a popover, such as a filter menu, picking a value leaves the popover open. */
+export const InPopover: Story = {
+  render: () => ({
+    components: { RlButton, RlMultiSelect, RlPopover },
+    setup: () => ({ options, value: ref<string[]>([]) }),
+    template: `
+      <div style="padding-bottom:320px">
+        <RlPopover title="Filters" align="start">
+          <template #trigger="{ toggle, attrs }">
+            <RlButton v-bind="attrs" @click="toggle">Filter</RlButton>
+          </template>
+          <RlMultiSelect v-model="value" label="Labels" :options="options" />
+        </RlPopover>
+      </div>`,
+  }),
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Filter' }))
+    const popover = await waitFor(() => document.querySelector<HTMLElement>('.rl-panel--popover')!)
+    await waitFor(() => expect(popover).toBeVisible())
+    await userEvent.click(popover.querySelector('.rl-multi__trigger')!)
+    const list = () => document.querySelector<HTMLElement>('.rl-panel--options')
+    await waitFor(() => expect(list()).toBeVisible())
+    await userEvent.click(list()!.querySelectorAll('label')[1])
+    await waitFor(() => expect(popover.querySelector('.rl-multi__trigger')).toHaveTextContent('Frontend'))
+    await expect(popover).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(list()).toBeNull())
+    await expect(popover).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(document.querySelector('.rl-panel--popover')).toBeNull())
+  },
 }

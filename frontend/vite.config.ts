@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import type { Plugin } from 'vite'
 import { wrapCss } from './relaCssLayer'
+import { fontScale } from './fontScale'
 import { fileURLToPath, URL } from 'node:url'
 import { randomBytes } from 'node:crypto'
 
@@ -84,6 +85,7 @@ export default defineConfig(({ mode, command }) => {
       relaBuildId(buildId),
     ],
     base: '/',
+    css: { postcss: { plugins: [fontScale()] } },
     define: {
       __E2E_TEST_HOOKS__: JSON.stringify(e2eTestHooks),
       __RELA_BUILD_ID__: JSON.stringify(buildId),

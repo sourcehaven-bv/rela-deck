@@ -319,13 +319,13 @@ function handleKeydown(e: KeyboardEvent) {
     <!-- The form phase carries DynamicForm's own buttons. -->
     <template v-if="phase !== 'form'" #actions>
       <RlButtonGroup>
-        <RlButton variant="secondary" @click="requestClose">{{ t('common.cancel') }}</RlButton>
         <RlButton v-if="phase === 'failed'" variant="primary" @click="loadRelations">
           {{ t('common.retry') }}
         </RlButton>
         <RlButton v-else-if="phase === 'choosing'" variant="primary" @click="confirmChoices">
           {{ t('entity.duplicate.continue') }}
         </RlButton>
+        <RlButton variant="secondary" @click="requestClose">{{ t('common.cancel') }}</RlButton>
       </RlButtonGroup>
     </template>
   </RlModal>

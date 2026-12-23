@@ -112,9 +112,15 @@ const control = computed(() => ({
 }
 
 .form-field label {
-  font-size: 14px;
+  font-size: var(--rl-field-label-size, 14px);
   font-weight: 500;
-  color: var(--rl-color-text);
+  color: var(--rl-field-label-color, var(--rl-color-text));
+}
+
+/* The heading above file cards (utils/fileField). */
+.form-field--files label {
+  font-weight: 400;
+  color: var(--rl-color-text-muted);
 }
 
 .required {
@@ -135,7 +141,10 @@ const control = computed(() => ({
   cursor: pointer;
 }
 
-.checkbox-wrapper label {
+/* The label of a checkbox is its text, not a caption above it. */
+.form-field .checkbox-wrapper label {
+  font-size: 14px;
+  color: var(--rl-color-text);
   cursor: pointer;
 }
 

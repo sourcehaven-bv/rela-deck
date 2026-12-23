@@ -386,9 +386,6 @@ defineExpose({ start, panels })
     <p v-if="error" role="alert">{{ error }}</p>
     <template #actions>
       <RlButtonGroup>
-        <RlButton variant="secondary" :disabled="busy" @click="close">{{
-          t('common.cancel')
-        }}</RlButton>
         <RlButton
           v-if="step === 'fields'"
           variant="primary"
@@ -398,6 +395,9 @@ defineExpose({ start, panels })
           :pending-label="t('common.creating')"
           >{{ t('common.create') }}</RlButton
         >
+        <RlButton variant="secondary" :disabled="busy" @click="close">{{
+          t('common.cancel')
+        }}</RlButton>
       </RlButtonGroup>
     </template>
   </RlModal>

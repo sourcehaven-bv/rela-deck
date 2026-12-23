@@ -120,6 +120,20 @@
   overflow-wrap: anywhere;
 }
 
+/* File cards (utils/fileField): the label is a heading above the cards, also
+ * where a page puts its other labels beside their values. */
+.properties-list .property-item.property-item--files,
+.properties-list .property-row.property-row--files.rl-detail-field--stacked {
+  display: block;
+}
+
+.properties-list .property-item--files dt,
+.properties-list .property-row.property-row--files .rl-detail-field__label {
+  margin-bottom: var(--rl-space-2);
+  font-weight: 400;
+  color: var(--rl-color-text-muted);
+}
+
 /* Compact variant for narrow rails (the form side panel). Always one column:
  * the rail is a few hundred px wide, so a `span: 4` there would be ~60px and
  * the layout model simply doesn't apply. Typography still comes from the rules
@@ -148,4 +162,49 @@
   .property-row {
     grid-column: span 1;
   }
+}
+
+/* `ui.deck.entity_pages.<type>.single_column`: every field on its own line,
+ * label left and value right, whatever span or length it has. `.entry-fields`
+ * leaves the fields of related entities in a list or card alone. Below 640px the
+ * rules above still decide, as on every other page. */
+@media (min-width: 641px) {
+  .sections--single-column .entry-fields .property-item,
+  .sections--single-column .entry-fields .property-item.property-long,
+  .sections--single-column .entry-fields .property-row {
+    grid-column: 1 / -1;
+  }
+
+  .sections--single-column .entry-fields .property-item,
+  .sections--single-column .entry-fields .property-row.rl-detail-field--stacked {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: var(--rl-space-1) var(--rl-space-4);
+  }
+
+  .sections--single-column .entry-fields .property-item dt,
+  .sections--single-column .entry-fields .property-row.property-row .rl-detail-field__label {
+    flex: 0 0 calc(160px * var(--rela-font-scale, 1));
+    font-size: var(--rl-font-size-md);
+    font-weight: 400;
+  }
+
+  /* A value that needs more than what is left beside the label, in a narrow
+   * panel, goes below it. */
+  .sections--single-column .entry-fields .property-item dd,
+  .sections--single-column
+    .entry-fields
+    .property-row.rl-detail-field--stacked
+    .rl-detail-field__value {
+    flex: 999 1 0;
+    min-width: min(220px, 100%);
+  }
+}
+
+/* The attachments icon moves focus to a whole row. */
+.sections [data-property]:focus {
+  outline: 2px solid var(--rl-color-focus);
+  outline-offset: 4px;
+  border-radius: var(--rl-radius-sm);
 }

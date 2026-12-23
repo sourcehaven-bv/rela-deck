@@ -456,6 +456,7 @@ describe('SectionEditForm', () => {
     expect(widget.props('attachments')).toEqual([att])
     expect(widget.props('entityType')).toBe('ticket')
     expect(widget.props('entityId')).toBe('TKT-001')
+    expect(wrapper.find('.property-row--files .rl-detail-field__label').text()).toMatch(/ · 1$/)
     // The preview renders from the forwarded metadata.
     expect(wrapper.find('img.rl-attachment-card__preview').exists()).toBe(true)
   })

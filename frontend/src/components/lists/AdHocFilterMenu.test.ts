@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import AdHocFilterMenu from './AdHocFilterMenu.vue'
@@ -189,5 +189,52 @@ describe('AdHocFilterMenu', () => {
     expect(wrapper.find('.filter-empty').exists()).toBe(true)
 
     wrapper.unmount()
+  })
+
+  it('one arrow press moves one option', async () => {
+    const wrapper = mount(AdHocFilterMenu, {
+      props: { mode: 'list', entityType: ticketType as never },
+      attachTo: document.body,
+    })
+    await wrapper.find('.filter-btn').trigger('click')
+    await flushPromises()
+
+    await wrapper.find('.filter-search').trigger('keydown', { key: 'ArrowDown' })
+    const highlighted = wrapper
+      .findAll('.filter-option')
+      .findIndex((n) => n.classes().includes('highlighted'))
+    expect(highlighted).toBe(1)
+    wrapper.unmount()
+  })
+
+  it('keeps the keys of the value step away from the view, and Escape returns to the button', async () => {
+    const onDocument = vi.fn()
+    document.addEventListener('keydown', onDocument)
+    const wrapper = mount(AdHocFilterMenu, {
+      props: { mode: 'list', entityType: ticketType as never },
+      attachTo: document.body,
+    })
+    await wrapper.find('.filter-btn').trigger('click')
+    await flushPromises()
+    await wrapper
+      .findAll('.filter-option')
+      .find((n) => n.text().includes('status'))!
+      .trigger('click')
+    await flushPromises()
+
+    await wrapper.find('.filter-menu').trigger('keydown', { key: 'n' })
+    await wrapper.find('.filter-menu').trigger('keydown', { key: 'Escape' })
+    expect(onDocument).not.toHaveBeenCalled()
+
+    await wrapper.find('.filter-menu').trigger('keydown', { key: 'Escape' })
+    expect(document.activeElement).toBe(wrapper.find('.filter-btn').element)
+    document.removeEventListener('keydown', onDocument)
+    wrapper.unmount()
+  })
+
+  it('shows how many filters are active on the button', async () => {
+    const wrapper = mount(AdHocFilterMenu, { props: { mode: 'search', activeCount: 3 } })
+    expect(wrapper.find('.filter-btn').text()).toContain('Filter')
+    expect(wrapper.find('[data-testid="filter-menu-count"]').text()).toBe('3')
   })
 })

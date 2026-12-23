@@ -51,6 +51,28 @@ describe('groupRows by an enum', () => {
     ])
   })
 
+  it('shows only the listed groups, and any other value a row has', () => {
+    const listed = {
+      ...groupBy,
+      groups: [
+        { value: 'done', label: 'Ready' },
+        { value: 'doing', label: 'In progress' },
+      ],
+    }
+    const options = { now, tz, listedOnly: true }
+    const empty = groupRows([], listed, taskType, options)
+    expect(ids(empty)).toEqual([
+      ['value:done', []],
+      ['value:doing', []],
+    ])
+    expect(empty[1].prefill).toEqual({ status: 'doing' })
+    expect(ids(groupRows([task('T-1', { status: 'todo' })], listed, taskType, options))).toEqual([
+      ['value:done', []],
+      ['value:doing', []],
+      ['value:todo', ['T-1']],
+    ])
+  })
+
   it('drops an empty section the filters rule out', () => {
     const sections = groupRows([task('T-1', { status: 'todo' })], groupBy, taskType, {
       now,
@@ -329,7 +351,9 @@ describe('groupRows by condition', () => {
   })
 
   it('puts a row without _group under Other', () => {
-    expect(ids(groupRows([task('a', {})], groupBy, taskType, { now, tz }))).toEqual([['other', ['a']]])
+    expect(ids(groupRows([task('a', {})], groupBy, taskType, { now, tz }))).toEqual([
+      ['other', ['a']],
+    ])
   })
 
   it('puts a row with an undeclared _group under Other', () => {

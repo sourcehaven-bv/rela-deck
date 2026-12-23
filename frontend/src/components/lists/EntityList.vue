@@ -24,6 +24,7 @@ import { liveListPath, liveListRowsPath } from '@/api/live'
 import { toBusyEntries } from '@/utils/busy'
 import { isToggleColumn } from '@/utils/toggleCell'
 import ListToggleCell from './ListToggleCell.vue'
+import { invalidateWhenVisible } from '@/composables/visibleRefetch'
 import { useLiveSubscription } from '@/composables/useLiveSubscription'
 import { beginOptimisticRemove } from '@/queries/optimisticList'
 import { filterStateToApiParams, toApiOperator } from '@/utils/filters'
@@ -69,7 +70,6 @@ import RlButton from 'rela-components/components/common/RlButton.vue'
 import RlBanner from 'rela-components/components/feedback/RlBanner.vue'
 import RlEmptyState from 'rela-components/components/feedback/RlEmptyState.vue'
 import RlStatusRegion from 'rela-components/components/feedback/RlStatusRegion.vue'
-import RlKbd from 'rela-components/components/data/RlKbd.vue'
 import RlTable from 'rela-components/components/table/RlTable.vue'
 import RlBusyIndicator, {
   type BusyIndicatorEntry,
@@ -516,6 +516,7 @@ const worldBanner = computed<string>(
 )
 const searchBoxRef = ref<InstanceType<typeof SearchBox> | null>(null)
 const filterMenuRef = ref<InstanceType<typeof AdHocFilterMenu> | null>(null)
+const filterBarRef = ref<InstanceType<typeof FilterBar> | null>(null)
 
 // Sort specs: array of { property, direction } for multi-field sorting
 interface SortSpec {
@@ -564,7 +565,7 @@ const { selectedIndex, clearSelection } = useListKeyboard({
   },
   onSelect: (index) => {
     const entity = visibleRows.value[index]
-    if (entity) toggleSelection(entity.id)
+    if (entity && !deckList.value?.hide_checkboxes) toggleSelection(entity.id)
   },
   onClearSelection: () => {
     clearActionSelection()
@@ -583,7 +584,7 @@ const { selectedIndex, clearSelection } = useListKeyboard({
     searchBoxRef.value?.focus()
   },
   onOpenFilter: () => {
-    filterMenuRef.value?.open()
+    ;(filterBarRef.value ?? filterMenuRef.value)?.open()
   },
 })
 
@@ -636,6 +637,17 @@ const grouping = useListGrouping({
   worldParam: () => worldParam.value,
 })
 
+// With only the listed groups shown, an empty list still shows them, so each
+// keeps its Add. A search or filter that matches nothing keeps its message.
+const showEmptyGroups = computed(
+  () =>
+    !!schemaStore.deck.lists?.[props.listId]?.listed_groups_only &&
+    grouping.grouped.value &&
+    grouping.sections.value.length > 0 &&
+    !searchQuery.value &&
+    Object.keys(filters.value).length === 0
+)
+
 // listExportUrlFor builds the export URL for the current list view + chosen
 // transform, forwarding the active filter[...] and q params from the URL so the
 // export matches what the user is looking at (the backend re-applies the same
@@ -684,7 +696,14 @@ const canAddToPile = computed(
 // Rows are selectable when there is something to do with a selection: a
 // configured bulk action, a row the principal may delete, or a pile to add
 // the rows to (TKT-K3RJLH). With none of these the list shows no checkboxes.
-const selectable = computed(() => hasActions.value || anyRowDeletable.value || canAddToPile.value)
+// `ui.deck.lists.<list>.hide_checkboxes` turns selection off altogether, the
+// keyboard's included, so no row is ever selected without showing it.
+const deckList = computed(() => schemaStore.deck.lists?.[props.listId])
+const selectable = computed(
+  () =>
+    !deckList.value?.hide_checkboxes &&
+    (hasActions.value || anyRowDeletable.value || canAddToPile.value)
+)
 
 // What "Add to pile" adds: each selected row's ADDRESS, so a pile holds the
 // face the list shows, as the bulk delete does.
@@ -817,7 +836,7 @@ useLiveSubscription(
     const params = config.group_by ? { ...queryParams.value, page: 1, per_page: 100 } : queryParams.value
     return liveListPath(config.entity, params)
   },
-  () => void queryCache.invalidateQueries({ key: listKey.value, exact: true })
+  () => void invalidateWhenVisible(queryCache, { key: listKey.value, exact: true })
 )
 watch(
   () => listQuery.data.value,
@@ -1104,7 +1123,7 @@ function handleSearchUpdate(value: string) {
   writeToQuery(filters.value, value)
 }
 
-// Properties hidden from the AdHocFilterMenu — already covered by the
+// Properties hidden from the ad-hoc picker — already covered by the
 // FilterBar's static widgets (filter_controls), already pinned by the list's
 // `filters:` config, or already active as an ad-hoc chip. Including all three
 // in one set so the menu never offers a duplicate.
@@ -1131,17 +1150,22 @@ function removeAdHocFilter(property: string) {
 // Filters added via the ad-hoc menu are rendered as chips. We treat any
 // active filter that isn't covered by FilterBar (filter_controls) and isn't
 // a static-pinned config filter as ad-hoc.
-const adHocFilterChips = computed(() => {
+const adHocFilters = computed((): FilterState => {
   const filterControlKeys = new Set<string>()
   for (const fc of listConfig.value?.filter_controls || []) {
     if (fc.property) filterControlKeys.add(fc.property)
     if (fc.relation) filterControlKeys.add(fc.relation)
   }
   const pinned = staticFilterProperties()
-  return Object.entries(filters.value)
-    .filter(([prop]) => !filterControlKeys.has(prop) && !pinned.has(prop))
-    .map(([property, fv]) => ({ property, value: fv.value }))
+  return Object.fromEntries(
+    Object.entries(filters.value).filter(
+      ([prop]) => !filterControlKeys.has(prop) && !pinned.has(prop),
+    ),
+  )
 })
+const adHocFilterChips = computed(() =>
+  Object.entries(adHocFilters.value).map(([property, fv]) => ({ property, value: fv.value })),
+)
 
 function handlePageChange(newPage: number) {
   page.value = newPage
@@ -1567,10 +1591,10 @@ watch(searchQuery, () => {
           :to="createFormTarget"
           variant="primary"
           icon="plus"
+          aria-keyshortcuts="n"
           @click.capture="createModal.onClick"
         >
           {{ t('common.new') }}
-          <template #trailing><RlKbd keys="N" /></template>
         </RlButton>
         <RlButton
           v-for="c in multiCreates"
@@ -1599,26 +1623,33 @@ watch(searchQuery, () => {
           :placeholder="searchPlaceholder"
           @update:model-value="handleSearchUpdate"
         />
+        <!-- One Filter button. With configured controls its panel holds those
+             and the picker for any other property; without, the picker only. -->
         <FilterBar
           v-if="listConfig.filter_controls?.length"
+          ref="filterBarRef"
           :config="listConfig"
           :entity-type="entityType"
           :filters="filters"
+          :ad-hoc="{ locked: lockedAdHocProperties, filters: adHocFilters }"
           @filter="handleFilter"
+          @apply="handleAdHocApply"
         />
-        <SortMenu :options="sortOptions" :model-value="sortSpecs" @update:model-value="handleSortMenu" />
         <AdHocFilterMenu
+          v-else
           ref="filterMenuRef"
           mode="list"
           :entity-type="entityType"
           :locked-properties="lockedAdHocProperties"
+          :active-count="adHocFilterChips.length"
           @apply="handleAdHocApply"
         />
+        <SortMenu :options="sortOptions" :model-value="sortSpecs" @update:model-value="handleSortMenu" />
       </template>
     </PageHeaderContent>
 
     <!-- eslint-disable-next-line vue/no-v-html -- sanitized by renderMarkdown -->
-    <div v-if="headerHtml" class="view-info view-info--top" v-html="headerHtml"/>
+    <div v-if="headerHtml" :class="['view-info view-info--top', { 'view-info--note': tabScope.parent.value }]" v-html="headerHtml"/>
 
     <!--
       Gated on `!loadError`: the banner ASSERTS "you are looking at world X",
@@ -1691,7 +1722,7 @@ watch(searchQuery, () => {
         wants widening, or nothing exists yet and wants creating.
       -->
       <RlEmptyState
-        v-else-if="entities.length === 0"
+        v-else-if="entities.length === 0 && !showEmptyGroups"
         class="empty-state"
         :icon="searchQuery ? 'search' : 'inbox'"
         :title="
@@ -1739,6 +1770,8 @@ watch(searchQuery, () => {
         :name-column="tableNameColumn"
         :show-section-header="grouping.grouped.value"
         :show-add="!!createFormTarget && canCreate()"
+        :class="{ 'entity-list__table--plain-links': deckList?.plain_links }"
+        :add-label="deckList?.add_label"
         compact="compress"
         :reorderable="reorderableRow"
         @reorder="reorder.onReorder"
@@ -1882,9 +1915,9 @@ watch(searchQuery, () => {
             :loading="isBatchAction(config) && batchAction.pending.value"
             :pending-label="t('entity.llmBatch.running')"
             data-testid="bulk-action"
+            :aria-keyshortcuts="config.key || undefined"
             @click="(e: MouseEvent) => triggerAction(id, config, e)"
           >
-            <RlKbd v-if="config.key" :keys="config.key" />
             {{ config.label }}
           </RlButton>
           <!--
@@ -1935,6 +1968,7 @@ watch(searchQuery, () => {
       :entity-type="createEntityType"
       :world="createWorld || undefined"
       :prefill="effectivePrefill"
+      :parent="tabScope.parent.value"
       :add-another="!createPrefill"
       @close="createModal.close"
       @created="createModal.created"
@@ -2088,6 +2122,17 @@ watch(searchQuery, () => {
  */
 .rl-table-row .entity-list__title-link {
   color: var(--rl-color-accent);
+}
+
+/* `plain_links`: links in the text colour, underlined on hover and focus. */
+.entity-list__table--plain-links :deep(.rl-table-row a),
+.entity-list__table--plain-links :deep(.rl-table-row .entity-list__title-link) {
+  color: var(--rl-color-text);
+}
+
+.entity-list__table--plain-links :deep(.rl-table-row a:hover),
+.entity-list__table--plain-links :deep(.rl-table-row a:focus-visible) {
+  text-decoration: underline;
 }
 
 /* The row's type, on a list with several types. */

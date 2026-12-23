@@ -5,6 +5,7 @@ import InaccessibleField from './InaccessibleField.vue'
 import type { IncomingRights } from '@/utils/incomingRelation'
 import InlineRelationValue, { type RelationTarget } from '@/components/forms/InlineRelationValue.vue'
 import { defaultRegistry } from '@/widgets/registry'
+import { fileFieldLabel, showsFileCards } from '@/utils/fileField'
 import { fieldSpanStyle } from '@/utils/fieldSpan'
 import type { AttachmentInfo, PropertyDef } from '@/types'
 
@@ -59,6 +60,8 @@ interface PropertyRow {
   // consumer can reason about a field's place in the grid row (the comment
   // popover flips its alignment near the right edge).
   index: number
+  // File cards under a label that counts the files.
+  isFiles: boolean
 }
 
 // Precompute rows once per properties array change instead of recomputing
@@ -78,6 +81,7 @@ const rows = computed<PropertyRow[]>(() =>
         propertyName,
         propertyDef: prop.propertyDef,
         index,
+        isFiles: !prop.inaccessible && showsFileCards(prop.propertyDef),
       }
     }
     // No schema def -- use a routing hint. Mirrors EntityDetail's
@@ -90,11 +94,17 @@ const rows = computed<PropertyRow[]>(() =>
       widget: defaultRegistry.resolveFromHint({ kind, propertyName }),
       propertyName,
       index,
+      isFiles: false,
     }
   })
 )
 
-function isLong(prop: PropertyItem): boolean {
+function rowLabel({ prop, isFiles }: PropertyRow): string {
+  return isFiles ? fileFieldLabel(prop.label, prop.attachments?.length ?? 0) : prop.label
+}
+
+function isLong({ prop, isFiles }: PropertyRow): boolean {
+  if (isFiles) return false
   if (prop.isLongText) return true
   const val = String(prop.value || '')
   return val.length > 60
@@ -108,11 +118,11 @@ function isLong(prop: PropertyItem): boolean {
       :key="row.prop.name"
       class="property-item"
       :data-property="row.prop.name"
-      :class="{ 'property-long': isLong(row.prop) }"
-      :style="isLong(row.prop) ? undefined : fieldSpanStyle(row.prop.span)"
+      :class="{ 'property-long': isLong(row), 'property-item--files': row.isFiles }"
+      :style="isLong(row) ? undefined : fieldSpanStyle(row.prop.span)"
     >
       <dt>
-        {{ row.prop.label }}
+        {{ rowLabel(row) }}
         <!-- Per-field affordances (the comment indicator, TKT-FIO205). A slot
              rather than a prop because PropertyDisplay is shared with dense
              surfaces — list cells, kanban cards — where a comment control

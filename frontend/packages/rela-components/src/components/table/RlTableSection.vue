@@ -582,8 +582,9 @@ function sortHint(column: TableColumn) {
   z-index: var(--rl-z-sticky);
   display: flex;
   align-items: center;
-  background: var(--rl-color-bg-sunken);
-  border-block: 1px solid var(--rl-color-border);
+  background: var(--rl-color-bg-hover);
+  /* Transparent rather than none: the header keeps its height and columns. */
+  border-block: 1px solid transparent;
   font-size: var(--rl-font-size-sm);
   color: var(--rl-color-text-subtle);
 }
@@ -696,7 +697,7 @@ function sortHint(column: TableColumn) {
   display: flex;
   align-items: center;
   padding: var(--rl-space-1) var(--rl-space-4);
-  border-left: 1px solid var(--rl-color-border);
+  border-left: 1px solid transparent;
 }
 
 /*

@@ -51,6 +51,43 @@ export class EntityPage extends BasePage {
     await this.page.getByTestId('edit-icon').click();
   }
 
+  /** The page with `ui.deck.entity_pages.<type>.icon_bar`: icons in one bar, and
+   *  no navigation bar or header buttons. */
+  async expectIconBar(names: string[]) {
+    const bar = this.page.getByTestId('entity-top-bar');
+    await expect(bar).toBeVisible();
+    await expect(bar).toHaveText('');
+    const labels = await bar
+      .locator('a, button')
+      .evaluateAll((all) => all.map((el) => el.getAttribute('aria-label')));
+    expect(labels).toEqual(names);
+    await expect(this.page.locator('.scope-nav, .header-actions')).toHaveCount(0);
+  }
+
+  async openBarMenu() {
+    await this.page.getByTestId('entity-top-bar').getByTestId('entity-actions-menu').click();
+    await expect(this.page.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
+  }
+
+  async collapse() {
+    await this.page.getByTestId('bar-collapse').click();
+  }
+
+  /** Whether each field has its label left of its value, on a line of its own. */
+  async fieldsInOneColumn(): Promise<boolean> {
+    return this.page.locator('.entry-fields [data-property]').evaluateAll((rows) => {
+      const boxes = rows.map((row) => ({
+        top: row.getBoundingClientRect().top,
+        label: row.children[0].getBoundingClientRect(),
+        value: row.children[1].getBoundingClientRect(),
+      }));
+      const beside = boxes.every(
+        (b) => b.value.left === boxes[0].value.left && b.label.left < b.value.left,
+      );
+      return beside && new Set(boxes.map((b) => b.top)).size === boxes.length;
+    });
+  }
+
   /** Wait for the documents panel to render (the body becomes visible
    *  once the server responds with HTML). If the entity has no
    *  applicable docs, this waits in vain — callers should only invoke
@@ -73,21 +110,6 @@ export class EntityPage extends BasePage {
   }
 
   /** Assert the document body contains the given text. */
-  /**
-   * The Edit control still reads as "Edit" to assistive tech.
-   *
-   * The shortcut hint sits INSIDE the button, so it contributes to the
-   * accessible name. Were it to lead rather than trail, every `name: /^Edit/`
-   * locator in this suite would start matching "E Edit" instead.
-   */
-  async expectEditNameStartsWithEdit() {
-    const byRole = this.page
-      .getByRole('button', { name: /^Edit/ })
-      .or(this.page.getByRole('link', { name: /^Edit/ }))
-      .first();
-    await expect(byRole).toBeVisible();
-  }
-
   async expectDocumentBodyContains(text: string) {
     await expect(this.documentBody).toContainText(text);
   }

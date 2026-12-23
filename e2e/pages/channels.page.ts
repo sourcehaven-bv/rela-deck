@@ -274,7 +274,7 @@ export class ChannelsPage extends BasePage {
     const dialog = this.page.locator('[role=dialog], [role=alertdialog]').last();
     await expect(dialog).toBeVisible({ timeout: 15_000 });
     const buttons = dialog.getByRole('button');
-    await (label ? buttons.filter({ hasText: new RegExp(`^${label}$`) }) : buttons).last().click();
+    await (label ? buttons.filter({ hasText: new RegExp(`^${label}$`) }) : buttons).first().click();
   }
 
   // --- Quiet messages (TKT-LKIVLR2) -----------------------------------------

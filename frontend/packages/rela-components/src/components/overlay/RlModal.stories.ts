@@ -35,8 +35,8 @@ export const Playground: Story = {
           <RlTextField v-model="name" label="Task name" placeholder="Name this task" />
           <template #actions>
             <RlButtonGroup>
-              <RlButton variant="secondary" @click="open = false">Cancel</RlButton>
               <RlButton variant="primary" @click="open = false">Create</RlButton>
+              <RlButton variant="secondary" @click="open = false">Cancel</RlButton>
             </RlButtonGroup>
           </template>
         </RlModal>
@@ -70,8 +70,8 @@ export const Stacked: Story = {
           <RlText as="p" size="md">Press Escape and only this one's child closes.</RlText>
           <template #actions>
             <RlButtonGroup>
-              <RlButton variant="secondary" @click="first = false">Close</RlButton>
               <RlButton variant="primary" @click="second = true">Open second</RlButton>
+              <RlButton variant="secondary" @click="first = false">Close</RlButton>
             </RlButtonGroup>
           </template>
         </RlModal>
@@ -134,8 +134,8 @@ export const Layered: Story = {
           <RlText as="p" size="md">Discarding asks first, and the question sits on top.</RlText>
           <template #actions>
             <RlButtonGroup>
-              <RlButton variant="secondary" @click="confirm = true">Discard</RlButton>
               <RlButton variant="primary" @click="form = false">Save</RlButton>
+              <RlButton variant="secondary" @click="confirm = true">Discard</RlButton>
             </RlButtonGroup>
           </template>
         </RlModal>
@@ -151,8 +151,8 @@ export const Layered: Story = {
           <RlText as="p" size="md">The edits you made will not be kept.</RlText>
           <template #actions>
             <RlButtonGroup>
-              <RlButton variant="secondary" @click="confirm = false">Keep editing</RlButton>
               <RlButton variant="primary" tone="danger" @click="confirm = false; form = false">Discard</RlButton>
+              <RlButton variant="secondary" @click="confirm = false">Keep editing</RlButton>
             </RlButtonGroup>
           </template>
         </RlModal>
@@ -171,8 +171,8 @@ export const Open: Story = {
         <RlText as="p" size="md">The body scrolls; the title and actions stay put.</RlText>
         <template #actions>
           <RlButtonGroup>
-            <RlButton variant="secondary">Cancel</RlButton>
             <RlButton variant="primary">Save</RlButton>
+            <RlButton variant="secondary">Cancel</RlButton>
           </RlButtonGroup>
         </template>
       </RlModal>

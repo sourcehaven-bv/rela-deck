@@ -8,10 +8,28 @@ describe('RlAttachmentCard', () => {
     const w = mount(RlAttachmentCard, {
       props: { attachment: { id: 'a', name: 'Plan.pdf', kind: 'pdf', href: '/files/a' } },
     })
-    const link = w.find('a.rl-attachment-card__main')
+    const link = w.find('a')
     expect(link.attributes('href')).toBe('/files/a')
     expect(link.attributes('download')).toBe('Plan.pdf')
+    expect(link.text().replace(/\s/g, ' ')).toBe('Download Plan.pdf')
+    expect(w.find('.rl-attachment-card__main').attributes('title')).toBe('Plan.pdf')
     expect(w.text()).toContain('PDF · Download')
+  })
+
+  it('shows a file name as text, never as markup', () => {
+    const name = '<img src=x onerror=alert(1)>.pdf'
+    const w = mount(RlAttachmentCard, {
+      props: { attachment: { id: 'a', name, kind: 'pdf', href: '/files/a' } },
+    })
+    expect(w.find('.rl-attachment-card__name').text()).toBe(name)
+    expect(w.find('img').exists()).toBe(false)
+  })
+
+  it('has nothing to press when static', () => {
+    const w = mount(RlAttachmentCard, {
+      props: { attachment: { id: 'a', name: 'Plan.pdf', kind: 'pdf' }, static: true },
+    })
+    expect(w.find('button, a').exists()).toBe(false)
   })
 
   it('is a button that emits click without an href', async () => {
@@ -49,7 +67,10 @@ describe('attachmentKind', () => {
     ['photo.bin', 'image/png', 'image'],
     ['Notes.DOCX', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'doc'],
     ['budget.xlsx', undefined, 'sheet'],
-    ['archive.zip', 'application/zip', 'other'],
+    ['archive.zip', 'application/zip', 'archive'],
+    ['notes.txt', 'text/plain', 'text'],
+    ['data.bin', undefined, 'other'],
+    ['x.constructor', undefined, 'other'],
     ['README', undefined, 'other'],
   ])('%s (%s) is %s', (name, type, kind) => {
     expect(attachmentKind(name, type)).toBe(kind)

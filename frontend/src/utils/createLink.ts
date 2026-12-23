@@ -65,3 +65,12 @@ export function buildCreateLinkQuery(params: CreateLinkParams): Record<string, s
   if (params.world) query[LINK_QUERY_KEYS.world] = params.world
   return query
 }
+
+/**
+ * Whether a `link_peer` from the page address can name an entity. An entity ID
+ * never is a dot segment and never holds a path or query separator, so such a
+ * value is not a peer and the form opens without a link.
+ */
+export function isLinkPeer(peer: unknown): peer is string {
+  return typeof peer === 'string' && !/^\.{0,2}$|[/\\?#]/.test(peer)
+}

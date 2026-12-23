@@ -8,7 +8,6 @@ import { setActivePinia, createPinia } from 'pinia'
 import InlinePropertyValue from './InlinePropertyValue.vue'
 import SelectWidget from '@/widgets/SelectWidget.vue'
 import MultiSelectWidget from '@/widgets/MultiSelectWidget.vue'
-import DateWidget from '@/widgets/DateWidget.vue'
 import TextWidget from '@/widgets/TextWidget.vue'
 import CheckboxWidget from '@/widgets/CheckboxWidget.vue'
 import type { PropertyDef } from '@/types'
@@ -234,12 +233,12 @@ describe('InlinePropertyValue', () => {
       expect(wrapper.emitted('update')).toEqual([['b']])
     })
 
-    it('keeps the edit open when the date phrase box refuses Enter (TKT-ICADEGW)', async () => {
-      const def = { type: 'date' } as PropertyDef
-      const wrapper = mountValue({ widget: DateWidget, value: '2026-11-24', propertyDef: def })
+    it('keeps the edit open when the control handles Enter itself', async () => {
+      const wrapper = mountValue({ widget: TextWidget, value: 'a', propertyDef: TEXT_DEF })
       await openEdit(wrapper)
       const box = wrapper.find('input[type="text"]')
-      await box.setValue('next banana')
+      box.element.addEventListener('keydown', (e) => e.preventDefault())
+      await box.setValue('b')
       await box.trigger('keydown', { key: 'Enter' })
       expect(wrapper.find('input[type="text"]').exists()).toBe(true)
       expect(wrapper.emitted('update')).toBeUndefined()

@@ -65,7 +65,7 @@ export class PageTabsPage extends BasePage {
   /** Leave the entity form a tab opened. An autosaving form labels its
    *  Cancel button "Back". */
   async cancelForm() {
-    await this.page.getByRole("button", { name: /^(Cancel|Back) Esc$/ }).click();
+    await this.page.getByRole("button", { name: /^(Cancel|Back)$/ }).click();
   }
 
   // Steps pages (TKT-35BY3PE).

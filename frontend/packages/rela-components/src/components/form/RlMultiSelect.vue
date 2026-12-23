@@ -16,9 +16,14 @@
  * `inline` is the form for a value sitting in a record rather than a form,
  * matching `RlOptionSelect`: the values alone until hovered, and one click to
  * open. See the prop.
+ *
+ * Opening moves focus to an option. Arrows, Home and End move between the
+ * options, Space and Enter toggle, and Escape and Tab close the list and
+ * return focus to the trigger.
  */
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useAnchoredPanel } from '../../composables/useAnchoredPanel'
+import { useOverlayStack } from '../../composables/useOverlayStack'
 import RlFieldShell from './RlFieldShell.vue'
 import RlIcon from '../common/RlIcon.vue'
 import RlText from '../common/RlText.vue'
@@ -92,15 +97,16 @@ const panel = ref<HTMLElement | null>(null)
  * it would size the list by how much happens to be chosen and squeeze the
  * labels being chosen between.
  */
-const { floatingStyles, containsTarget, panelHandlers } = useAnchoredPanel(root, panel, {
+const { floatingStyles, containsTarget } = useAnchoredPanel(root, panel, {
   placement: 'bottom-start',
-  // Focus stays on the trigger: a row is a label wrapping its own checkbox,
-  // so a press must not move focus off the trigger and tear the panel down.
-  keepFocusOnTrigger: true,
   // A plain read, not a computed: the composable takes this once, and a
   // variant does not change over a component's life.
   matchWidth: variant === 'control',
 })
+
+// On the stack, so a surrounding dialog leaves Escape and Tab to this list.
+const { push, pop } = useOverlayStack({ scrollLock: false })
+const panelId = useId()
 
 const placeholderText = computed(
   () => placeholder ?? messages.chromeText({ key: 'selectOptions' }),
@@ -125,23 +131,104 @@ function toggle(value: string) {
   model.value = next
 }
 
+/** The checkboxes that can take focus, in list order. */
+function choices(): HTMLInputElement[] {
+  return Array.from(panel.value?.querySelectorAll<HTMLInputElement>('input:not(:disabled)') ?? [])
+}
+
+/** Focuses the first chosen option, else the first one, else the panel. */
+function focusStart() {
+  const list = choices()
+  ;(list.find((input) => input.checked) ?? list[0] ?? panel.value)?.focus()
+}
+
+async function show() {
+  if (disabled || open.value) return
+  open.value = true
+  push()
+  await nextTick()
+  focusStart()
+}
+
 /*
  * Every way the panel closes goes through here, so a caller listening for
  * `close` hears the end of an edit however it ended.
  */
-function hide() {
+function hide(restoreFocus = true) {
   if (!open.value) return
   open.value = false
+  pop()
+  if (restoreFocus) root.value?.querySelector<HTMLElement>('.rl-multi__trigger')?.focus()
   emit('close')
 }
 
-/**
- * Closing on focusout rather than on a document click keeps the keyboard and
- * the pointer in step: tabbing past the last checkbox closes the list too.
+/*
+ * A focused option can become disabled, for instance when a value may be
+ * removed but not added back. A disabled checkbox gets no key presses, so
+ * focus moves on to an option that does.
  */
+watch(
+  () => options.map(isDisabled),
+  () => {
+    const active = document.activeElement
+    if (open.value && panel.value?.contains(active) && active?.matches(':disabled')) focusStart()
+  },
+  { flush: 'post' },
+)
+
+function onTriggerKeydown(event: KeyboardEvent) {
+  if (event.key !== 'ArrowDown') return
+  event.preventDefault()
+  show()
+}
+
+function onPanelKeydown(event: KeyboardEvent) {
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+  const list = choices()
+  const current = list.indexOf(document.activeElement as HTMLInputElement)
+
+  switch (event.key) {
+    case 'ArrowDown':
+      event.preventDefault()
+      list[(current + 1) % list.length]?.focus()
+      break
+    case 'ArrowUp':
+      event.preventDefault()
+      list[current > 0 ? current - 1 : list.length - 1]?.focus()
+      break
+    case 'Home':
+      event.preventDefault()
+      list[0]?.focus()
+      break
+    case 'End':
+      event.preventDefault()
+      list[list.length - 1]?.focus()
+      break
+    case 'Enter':
+      // A checkbox handles Space itself, but not Enter. A held key repeats.
+      event.preventDefault()
+      if (!event.repeat) list[current]?.click()
+      break
+    case 'Escape':
+      event.stopPropagation()
+      hide()
+      break
+    case 'Tab':
+      /*
+       * Stops on the trigger. Letting the same press move on from there would
+       * leave a dialog whose last control is this field, because the dialog's
+       * own trap has already passed this key by.
+       */
+      event.preventDefault()
+      hide()
+      break
+  }
+}
+
+/** Focus going elsewhere closes the list and is left where it went. */
 function onFocusout(event: FocusEvent) {
   // The panel is teleported out of `root`, so the composable answers for both.
-  if (!containsTarget(root.value, event.relatedTarget as Node | null)) hide()
+  if (!containsTarget(root.value, event.relatedTarget as Node | null)) hide(false)
 }
 </script>
 
@@ -160,17 +247,19 @@ function onFocusout(event: FocusEvent) {
     :error="error"
     :required="required"
   >
-    <div ref="root" class="rl-multi" @focusout="onFocusout" @keydown.escape="hide">
+    <div ref="root" class="rl-multi" @focusout="onFocusout">
       <button
         :id="control.id"
         type="button"
         class="rl-control rl-multi__trigger"
         :disabled="disabled"
         :aria-expanded="open"
-        aria-haspopup="true"
+        :aria-controls="open ? panelId : undefined"
         :aria-describedby="control.describedBy"
         :aria-invalid="control.invalid || undefined"
-        @click="open ? hide() : (open = true)"
+        @mousedown="open && $event.preventDefault()"
+        @keydown="onTriggerKeydown"
+        @click="open ? hide() : show()"
       >
         <span class="rl-multi__value">
           <template v-if="selected.length">
@@ -192,7 +281,6 @@ function onFocusout(event: FocusEvent) {
     ref="root"
     class="rl-multi rl-multi--inline"
     @focusout="onFocusout"
-    @keydown.escape="hide"
   >
     <button
       type="button"
@@ -200,8 +288,10 @@ function onFocusout(event: FocusEvent) {
       :aria-label="label"
       :disabled="disabled"
       :aria-expanded="open"
-      aria-haspopup="true"
-      @click="open ? hide() : (open = true)"
+      :aria-controls="open ? panelId : undefined"
+      @mousedown="open && $event.preventDefault()"
+      @keydown="onTriggerKeydown"
+      @click="open ? hide() : show()"
     >
       <span class="rl-multi__value">
         <template v-if="selected.length">
@@ -224,22 +314,24 @@ function onFocusout(event: FocusEvent) {
 
     One panel for both variants, so the two cannot drift apart.
 
-    `keepFocusOnTrigger` is what keeps a press on a row's drawn label — a
-    tag, a badge — from moving focus and tearing the panel down before the
-    click reaches the checkbox. The checkbox is still reached by click and by
-    keyboard; only the focus move is suppressed.
+    mousedown is cancelled, here and on the trigger of an open list, so a
+    press keeps focus on the current option. Safari does not focus a checkbox
+    or a button on press, so focus would leave and close the list before the
+    click arrives.
   -->
   <Teleport to="body">
     <div
       v-if="open"
+      :id="panelId"
       ref="panel"
       class="rl-panel rl-panel--options"
       :style="floatingStyles"
       role="group"
       :aria-label="label"
+      tabindex="-1"
       @focusout="onFocusout"
-      @keydown.escape="hide"
-      v-bind="panelHandlers"
+      @keydown="onPanelKeydown"
+      @mousedown.prevent
     >
       <label
         v-for="option in options"
@@ -342,6 +434,8 @@ function onFocusout(event: FocusEvent) {
   width: max-content;
   max-width: 100%;
   padding: var(--rl-space-1) var(--rl-space-2);
+  /* Lines the values up with the fields around it, whose text has no box. */
+  margin-left: calc(-1 * var(--rl-space-2) - 1px);
   /* Transparent rather than absent, so the box does not change size when the
      border appears and shift the values under the pointer. */
   border: 1px solid transparent;

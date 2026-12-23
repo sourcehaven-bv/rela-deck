@@ -288,6 +288,7 @@
     "adding": "Toevoegen…",
     "posting": "Plaatsen…",
     "comment": "Reageren",
+    "bodyOnlyHint": "Deze reactie komt bij de hele beschrijving. Selecteer tekst om op een deel te reageren.",
     "allComments": "Alle reacties",
     "openCount": "{n} open",
     "totalCount": "{n} in totaal",
@@ -496,6 +497,15 @@
     "retry": "Opnieuw proberen",
     "prev": "Vorige rij",
     "removeFromPile": "Weghalen uit stapel",
+    "bar": {
+      "copyLink": "Link kopiëren",
+      "linkCopied": "Link gekopieerd",
+      "linkCopyFailed": "Link kopiëren mislukt",
+      "attachments": "Naar bijlagen",
+      "collapse": "Inklappen",
+      "prev": "Vorige rij",
+      "next": "Volgende rij"
+    },
     "partOf": "Onderdeel van {title}",
     "addToNewPile": "Toevoegen aan nieuwe stapel…",
     "gitCrypt": {
@@ -593,6 +603,10 @@
       "viewing": "Ook open bij: {names}",
       "viewingAndMore": "Ook open bij: {names} en {n} anderen",
       "viewingCount": "Ook open bij: {n} personen"
+    },
+    "taskSection": {
+      "late": "Te laat:",
+      "noStatus": "Geen status"
     },
     "reorder": {
       "move": "{title} verplaatsen",
@@ -759,9 +773,15 @@
       "deleteMessage": "'{name}' wordt verwijderd. Dit kun je niet ongedaan maken.",
       "deleteFailed": "Verwijderen mislukt.",
       "none": "Geen bestand bijgevoegd",
-      "replace": "Bestand vervangen",
-      "add": "Bestand toevoegen",
-      "dragHint": "of sleep het hierheen",
+      "replace": "Bijlage vervangen",
+      "add": "Bijlage toevoegen",
+      "dropHint": "Je kunt een bestand ook hierheen slepen.",
+      "maxHint": "Maximaal {n} bestanden.",
+      "uploading": "Bezig met uploaden",
+      "tooLarge": "te groot",
+      "tooMany": "het maximum aantal bestanden is bereikt",
+      "refused": "niet toegestaan",
+      "failed": "uploaden mislukt",
       "atCapacity": "Maximum van {n} bestanden bereikt. Haal er een weg om een ander toe te voegen.",
       "notPermitted": "Je mag deze bijlage niet bewerken.",
       "unavailable": "Bijlagen bewerken is niet beschikbaar.",
@@ -804,13 +824,6 @@
     },
     "fileCell": {
       "count": "{n} bestand | {n} bestanden"
-    },
-    "date": {
-      "natural": {
-        "label": "Datum in woorden",
-        "placeholder": "bijv. volgende vrijdag",
-        "invalid": "Deze datum begrijpen we niet. Probeer \"morgen\", \"volgende vrijdag\" of \"5 maart\"."
-      }
     }
   },
   "form": {
@@ -963,7 +976,7 @@
     },
     "prevStep": "← Vorige stap",
     "nextStep": "Volgende stap →",
-    "createAndAddAnother": "Aanmaken en nog een toevoegen",
+    "createAndAddAnother": "Aanmaken en volgende",
     "autosave": {
       "fieldConflict": "Iemand anders heeft dit veld gewijzigd terwijl jij aan het bewerken was. Jouw wijziging is niet opgeslagen. Bewerk het opnieuw om hun waarde te overschrijven.",
       "rowsChanged": "Iemand anders heeft deze rijen gewijzigd terwijl jij aan het bewerken was, dus jouw wijziging kon niet worden toegepast. De lijst toont nu de huidige rijen; voer je wijziging opnieuw uit.",
@@ -1001,7 +1014,9 @@
       "busy": "Bezig"
     },
     "filter": {
+      "button": "Filter",
       "title": "Filters",
+      "addOther": "Filteren op een andere eigenschap",
       "all": "Alle",
       "filterBy": "Filteren op {label}",
       "clear": "Filters wissen",
@@ -1020,7 +1035,6 @@
       "descending": "Aflopend"
     },
     "adhoc": {
-      "button": "+ Filter",
       "entityType": "Itemtype",
       "searchProperties": "Eigenschappen zoeken...",
       "noMatches": "Geen eigenschappen gevonden",
@@ -1396,6 +1410,9 @@
     "otherColumn": "Overig",
     "boardLabel": "Bord {title}",
     "boardLabelDefault": "Kanbanbord",
+    "comments": "Reacties",
+    "commentCount": "{n} reactie | {n} reacties",
+    "relatedCount": "{n} {label}",
     "moveFailed": "De kaart kon niet worden verplaatst",
     "moveForbidden": "Je mag deze kaart niet naar een andere kolom verplaatsen",
     "moveConflict": "Deze kaart is elders verplaatst. Het bord toont nu de huidige kolom.",

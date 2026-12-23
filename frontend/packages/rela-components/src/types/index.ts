@@ -227,7 +227,7 @@ export interface NavGroup {
   subgroups?: NavSubgroup[]
 }
 
-export type AttachmentKind = 'pdf' | 'doc' | 'sheet' | 'image' | 'other'
+export type AttachmentKind = 'pdf' | 'doc' | 'sheet' | 'image' | 'text' | 'archive' | 'other'
 
 export interface Attachment {
   id: string

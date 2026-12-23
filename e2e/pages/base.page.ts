@@ -108,7 +108,7 @@ export class BasePage {
       await native.selectOption(value as never);
       return;
     }
-    await control.locator('button[aria-haspopup="true"]').click();
+    await control.locator('button[aria-expanded]').click();
     const boxes = this.page.locator(".rl-panel--options").getByRole("checkbox");
     for (const box of await boxes.all()) {
       if (await box.isChecked()) await box.uncheck();

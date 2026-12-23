@@ -7,6 +7,7 @@ import { useEntitiesStore, useSchemaStore, useUIStore } from '@/stores'
 import { listAllEntities, getEntity, getErrorMessage } from '@/api'
 import { entityKeys } from '@/queries/entities'
 import { liveListPath } from '@/api/live'
+import { invalidateWhenVisible } from '@/composables/visibleRefetch'
 import { useLiveSubscription } from '@/composables/useLiveSubscription'
 import { beginOptimistic, rollbackOptimistic, settleOptimistic } from '@/queries/optimisticList'
 import type {
@@ -66,7 +67,11 @@ import { formatSummary } from '@/utils/summary'
 import { styleStatusColor } from '@/utils/styleColors'
 import { cellTone } from '@/utils/kanbanCellTone'
 import { densePropertyRoutingHint } from '@/widgets/viewRouting'
-import CardFieldList, { type ResolvedCardField } from '@/components/common/CardFieldList.vue'
+import CardFieldList, {
+  type CardTarget,
+  type ResolvedCardField,
+} from '@/components/common/CardFieldList.vue'
+import BoardCardLayout from '@/components/kanban/BoardCardLayout.vue'
 import { useRelatedCardValues } from '@/composables/useRelatedCardValues'
 import WorldBadge from '@/components/ui/WorldBadge.vue'
 import LeaseBadge from '@/components/common/LeaseBadge.vue'
@@ -168,7 +173,11 @@ const searchPlaceholder = computed(() => {
 // `relation:` control. Properties pinned by the board's static `filters:`
 // cannot be overridden from the URL, as on a list. Declared after
 // kanbanConfig: useUrlFilterSync reads staticFilterProperties during setup.
-const { filters, q: searchQuery, writeToQuery } = useUrlFilterSync({
+const {
+  filters,
+  q: searchQuery,
+  writeToQuery,
+} = useUrlFilterSync({
   staticFilterProperties: () => new Set((kanbanConfig.value?.filters ?? []).map((f) => f.property)),
 })
 
@@ -243,6 +252,13 @@ const isPlainWall = computed(
 const isGrouping = computed(() => isWall.value && !!columnsFrom.value)
 const isNotes = computed(() => kanbanConfig.value?.card.style === 'note')
 const hideCardIds = computed(() => schemaStore.deck.boards?.[props.id]?.hide_card_ids === true)
+const cardFooter = computed(() => schemaStore.deck.boards?.[props.id]?.card_footer)
+const cardAvatar = computed(() => schemaStore.deck.boards?.[props.id]?.card_avatar)
+
+/** The id of a card's laid-out fields, which describe the card's link. */
+function cardDetailsId(entity: Entity): string | undefined {
+  return cardFooter.value ? `card-details-${entity.id}` : undefined
+}
 
 // A tab of an entity page narrows the board to the anchor's cards.
 const tabScope = usePageTabScope(() => props.pageScope)
@@ -326,7 +342,7 @@ useLiveSubscription(
     return liveListPath(config.entity, { ...boardParams.value, page: 1, per_page: 100 })
   },
   () =>
-    void queryCache.invalidateQueries({
+    void invalidateWhenVisible(queryCache, {
       key: entityKeys.listParams(kanbanConfig.value?.entity ?? '', boardParams.value),
       exact: true,
     })
@@ -652,7 +668,8 @@ const batchAction = useBatchAction()
 const boardActions = computed(() =>
   (kanbanConfig.value?.actions ?? []).flatMap((id) => {
     const action = schemaStore.getAction(id)
-    if (!action || !isBatchAction(action) || collectionActions.value?.[`action:${id}`] !== true) return []
+    if (!action || !isBatchAction(action) || collectionActions.value?.[`action:${id}`] !== true)
+      return []
     return [{ id, action }]
   })
 )
@@ -790,7 +807,11 @@ async function writeRelationMove(
   relation: NonNullable<MoveCardVars['relation']>
 ): Promise<Entity> {
   const ref = entityRef(entity)
-  const current = await getEntity(type, ref, worldParam.value ? { world: worldParam.value } : undefined)
+  const current = await getEntity(
+    type,
+    ref,
+    worldParam.value ? { world: worldParam.value } : undefined
+  )
   if (!sameTargets(current.relations?.[relation.name], entity.relations?.[relation.name])) {
     throw new Error(t('kanban.moveConflict'))
   }
@@ -841,23 +862,20 @@ function relationCardKey(field: KanbanCardField): string {
   return rel
 }
 
+/**
+ * The related entities of a relation field shown by title. The server leaves
+ * the ids a reader may not see out of `relations` (TKT-ODHV2D), so none shows
+ * here. An id without an included entity keeps its id as title, the fallback
+ * list cells use too (RR-XM5ZEB).
+ */
+function cardTargets(entity: Entity, field: KanbanCardField): CardTarget[] {
+  return (entity.relations?.[relationCardKey(field)] ?? []).map((id) => {
+    const included = includedEntities.value[id]
+    return { id, title: included ? entityDisplayTitle(included) : id, entity: included }
+  })
+}
+
 function getCardFieldValue(entity: Entity, field: KanbanCardField): string {
-  if (field.relation && !field.property) {
-    const ids = entity.relations?.[relationCardKey(field)] || []
-    return ids
-      .map((id) => {
-        const included = includedEntities.value[id]
-        // Unresolved target → raw ID fallback, matching EntityList.vue's
-        // getFormattedCellValue (`included ? title : id`). Intentionally NOT
-        // divergent: kanban and the list share one relation-cell contract
-        // (RR-XM5ZEB). ACL-hidden targets do not leak their IDs here because
-        // TKT-ODHV2D's server gate (`visibleRelationIDs`) removes hidden
-        // neighbour IDs from the `relations` map before it reaches this
-        // fallback — the SPA never sees a hidden ID to fall back to.
-        return included ? entityDisplayTitle(included) : id
-      })
-      .join(', ')
-  }
   if (!field.property) return ''
   // Formatted via the shared cell formatter so cards agree with list cells
   // (dates render human-readably, booleans as Yes/No, rrules as text). This
@@ -884,7 +902,7 @@ function cardFieldCount(entity: Entity, field: KanbanCardField): ResolvedCardFie
 }
 
 // The stored property value, unformatted. PROPERTY fields only -- a relation
-// field has no stored property and callers must use getCardFieldValue for it.
+// field has no stored property and callers must use cardTargets for it.
 // (An earlier version returned the joined relation string from here, which
 // made a function named "raw" hand pre-formatted text to a widget the moment
 // anyone added a relation widget.)
@@ -960,13 +978,16 @@ function resolvedCardFields(entity: Entity): ResolvedCardField[] {
       }
       continue
     }
+    if (field.relation) {
+      const targets = cardTargets(entity, field)
+      const text = targets.map((target) => target.title).join(', ')
+      if (text !== '') out.push({ field, text, targets })
+      continue
+    }
     const text = getCardFieldValue(entity, field)
     if (text === '') continue
 
-    // Relation fields have no PropertyDef and so no widget: they render as
-    // joined target titles, the contract shared with list relation columns.
-    const entry =
-      field.property && !field.relation ? cardFieldWidgets.value.get(field.property) : undefined
+    const entry = field.property ? cardFieldWidgets.value.get(field.property) : undefined
 
     out.push({
       field,
@@ -1354,6 +1375,9 @@ const quickAddTitleProperty = computed(
 )
 
 function quickAddLabel(section: Section<BoardCard>, lane?: Swimlane<BoardCard>): string {
+  // The name starts with the text on screen, so voice control finds the field.
+  const own = schemaStore.deck.boards?.[props.id]?.add_label
+  if (own) return [own, lane?.title, section.title].filter(Boolean).join(', ')
   return lane
     ? t('kanban.quickAddLaneLabel', { column: section.title, lane: lane.title })
     : t('kanban.quickAddLabel', { column: section.title })
@@ -1532,6 +1556,7 @@ async function quickAdd(
           class="kanban-card"
           :to="cardTarget(item.entity)"
           :aria-label="item.title"
+          :aria-describedby="cardDetailsId(item.entity)"
           @click.capture="onCardClick(item.entity, $event)"
         >
           <div v-if="!hideCardIds" class="card-id">{{ item.id }}</div>
@@ -1546,7 +1571,16 @@ async function quickAdd(
               :lease="item.entity._lease"
             />
           </div>
+          <BoardCardLayout
+            v-if="cardFooter"
+            :id="cardDetailsId(item.entity)"
+            :fields="resolvedCardFields(item.entity)"
+            :entity-type="item.entity.type"
+            :footer="cardFooter"
+            :avatar="cardAvatar"
+          />
           <CardFieldList
+            v-else
             :fields="resolvedCardFields(item.entity)"
             :entity-type="kanbanConfig?.entity"
           />
@@ -1557,6 +1591,7 @@ async function quickAdd(
       </template>
       <template v-if="quickAddEnabled" #footer="{ section, lane }">
         <KanbanQuickAdd
+          :placeholder="schemaStore.deck.boards?.[id]?.add_label"
           :label="quickAddLabel(section, lane)"
           :submit="(title: string) => quickAdd(title, section, lane)"
         />
@@ -1577,6 +1612,7 @@ async function quickAdd(
       :aria-label="boardLabel"
       :sections="boardSections"
       :show-add="showColumnAdd"
+      :add-label="schemaStore.deck.boards?.[id]?.add_label"
       :show-add-section="!!addColumnTarget"
       :can-move="boardCanMove"
       :reorder="reorder.reorderable.value"
@@ -1618,6 +1654,7 @@ async function quickAdd(
           :style="noteStyle(item.entity)"
           :to="cardTarget(item.entity)"
           :aria-label="item.title"
+          :aria-describedby="cardDetailsId(item.entity)"
           @click.capture="onCardClick(item.entity, $event)"
         >
           <div v-if="!isNotes && !hideCardIds" class="card-id">{{ item.id }}</div>
@@ -1632,7 +1669,16 @@ async function quickAdd(
               :lease="item.entity._lease"
             />
           </div>
+          <BoardCardLayout
+            v-if="cardFooter"
+            :id="cardDetailsId(item.entity)"
+            :fields="resolvedCardFields(item.entity)"
+            :entity-type="item.entity.type"
+            :footer="cardFooter"
+            :avatar="cardAvatar"
+          />
           <CardFieldList
+            v-else
             :fields="resolvedCardFields(item.entity)"
             :entity-type="kanbanConfig?.entity"
           />
@@ -1640,6 +1686,7 @@ async function quickAdd(
       </template>
       <template v-if="quickAddEnabled" #footer="{ section }">
         <KanbanQuickAdd
+          :placeholder="schemaStore.deck.boards?.[id]?.add_label"
           :label="quickAddLabel(section)"
           :submit="(title: string) => quickAdd(title, section)"
         />
@@ -1662,6 +1709,7 @@ async function quickAdd(
       :entity-type="kanbanConfig.entity"
       :world="worldParam"
       :prefill="createPrefill"
+      :parent="tabScope.parent.value"
       :add-another="!createPrefill"
       @close="createModal.close"
       @created="createModal.created"

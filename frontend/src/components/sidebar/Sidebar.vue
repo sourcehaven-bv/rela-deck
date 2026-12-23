@@ -19,7 +19,7 @@ import type { NavGroup, NavItem } from 'rela-components/types'
 import type { ThemeChoice } from 'rela-components/components/layout/RlThemeToggle.vue'
 import RlThemeToggle from 'rela-components/components/layout/RlThemeToggle.vue'
 import SidebarFooter from './SidebarFooter.vue'
-import { isInputFocused } from '@/utils/dom'
+import { hasVisibleSearchBox, isInputFocused } from '@/utils/dom'
 import RlSidebar from 'rela-components/components/layout/RlSidebar.vue'
 import RlSidebarGroup from 'rela-components/components/layout/RlSidebarGroup.vue'
 import ProjectSwitcher from './ProjectSwitcher.vue'
@@ -60,6 +60,7 @@ import { shouldDeferToBrowser } from '@/utils/openIntent'
 import { usePhoneScreen } from '@/composables/usePhoneScreen'
 import { useI18n } from 'vue-i18n'
 import { apiUrl } from '@/api/base'
+import { bootMeta } from '@/i18n/bootMeta'
 import { createPile } from '@/api/piles'
 import { workspaceReadOnly } from '@/api/workspaceReadOnly'
 
@@ -83,7 +84,10 @@ const appName = computed(() => sidebarAppName.value || schemaStore.app.name)
 
 // Logo lives on the schema store so SettingsView can update it after
 // upload/remove without a sidebar refetch.
-const logoUrl = computed(() => schemaStore.logoUrl)
+// Without an upload, the configured `app.logo`.
+const logoUrl = computed(() =>
+  schemaStore.logoUrl ? apiUrl(schemaStore.logoUrl) : bootMeta('rela-app-logo')
+)
 
 /*
  * The pinned entries, the config groups and the custom apps, as one nav model.
@@ -436,11 +440,6 @@ function handleKeydown(e: KeyboardEvent) {
   router.push('/search')
 }
 
-function hasVisibleSearchBox(): boolean {
-  const boxes = document.querySelectorAll<HTMLElement>('.search-box input, .search-form input')
-  return Array.from(boxes).some((el) => el.getClientRects().length > 0)
-}
-
 // A different space has a different navigation and Create menu.
 watch(
   () => spaceOf(route.path),
@@ -583,7 +582,7 @@ async function handleAction(item: SidebarItem, ev?: Event) {
       <ProjectSwitcher />
       <SpaceSwitcher :app-name="appName">
         <template v-if="logoUrl" #logo>
-          <img :src="apiUrl(logoUrl)" :alt="appName" class="logo-img" />
+          <img :src="logoUrl" :alt="appName" class="logo-img" />
         </template>
       </SpaceSwitcher>
       <WorldSwitcher />

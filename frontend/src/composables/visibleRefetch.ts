@@ -1,5 +1,5 @@
 import { toValue } from 'vue'
-import type { QueryCache } from '@pinia/colada'
+import type { QueryCache, UseQueryEntry } from '@pinia/colada'
 
 /**
  * Background refetches wait for a visible tab, then start after a random
@@ -36,6 +36,8 @@ let timer: ReturnType<typeof setTimeout> | null = null
 // times runs it once when shown.
 const waiting = new Map<unknown, () => void>()
 let installed: (() => void) | null = null
+// First loads that an invalidation waits for.
+const awaited = new WeakSet<UseQueryEntry>()
 
 /** True when the page is hidden (a background tab or a minimized window). */
 export function isPageHidden(): boolean {
@@ -51,12 +53,38 @@ export function refetchJitter(): number {
  * Invalidates queries matching `filter`. A visible tab refetches the active
  * ones now; a hidden tab only marks them stale, and the refresh runs when
  * the tab is visible again.
+ *
+ * A query that is loading for the first time finishes, also in a hidden tab,
+ * and is invalidated once after that. Restarting it on each event would keep
+ * the page empty for as long as events follow each other faster than the load
+ * takes.
  */
 export function invalidateWhenVisible(
   queryCache: QueryCache,
   filter: Parameters<QueryCache['invalidateQueries']>[0]
 ): Promise<unknown> {
-  return queryCache.invalidateQueries(filter, !isPageHidden())
+  const refetch = !isPageHidden()
+  const loading = queryCache.getEntries(filter).filter(isFirstLoad)
+  if (loading.length === 0) return queryCache.invalidateQueries(filter, refetch)
+  for (const entry of loading) invalidateAfterLoad(queryCache, entry)
+  const predicate = (entry: UseQueryEntry) =>
+    !loading.includes(entry) && (filter?.predicate?.(entry) ?? true)
+  return queryCache.invalidateQueries({ ...filter, predicate }, refetch)
+}
+
+/** True while entry loads and has no data yet, also when an earlier try failed. */
+function isFirstLoad(entry: UseQueryEntry): boolean {
+  return entry.active && !!entry.pending && entry.state.value.data === undefined
+}
+
+function invalidateAfterLoad(queryCache: QueryCache, entry: UseQueryEntry) {
+  if (awaited.has(entry)) return
+  awaited.add(entry)
+  const invalidate = () => {
+    awaited.delete(entry)
+    invalidateWhenVisible(queryCache, { key: entry.key, exact: true }).catch(() => {})
+  }
+  entry.pending?.refreshCall.then(invalidate, invalidate)
 }
 
 /**

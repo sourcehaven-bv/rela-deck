@@ -6,7 +6,7 @@
  * is the same colour everywhere without anyone having to assign one. It is
  * decorative: the name is what carries the meaning.
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import RlIcon from '../common/RlIcon.vue'
 
 const { name, src, size = 'md', decorative = false } = defineProps<{
@@ -19,6 +19,10 @@ const { name, src, size = 'md', decorative = false } = defineProps<{
    */
   decorative?: boolean
 }>()
+
+/** The photo that did not load, so the initials show instead of an empty circle. */
+const failedSrc = ref<string>()
+const photo = computed(() => (src === failedSrc.value ? undefined : src))
 
 /** At most two letters: more does not fit and stops reading as initials. */
 const initials = computed(() =>
@@ -43,12 +47,20 @@ const swatch = computed(() => {
 <template>
   <span
     class="rl-avatar"
-    :class="[`rl-avatar--${size}`, !src && `rl-avatar--${swatch}`]"
+    :class="[`rl-avatar--${size}`, !photo && `rl-avatar--${swatch}`]"
     :role="decorative || !name ? undefined : 'img'"
     :aria-label="decorative || !name ? undefined : name"
     :aria-hidden="decorative || !name || undefined"
   >
-    <img v-if="src" :src="src" alt="" class="rl-avatar__image" />
+    <img
+      v-if="photo"
+      :src="photo"
+      alt=""
+      loading="lazy"
+      decoding="async"
+      class="rl-avatar__image"
+      @error="failedSrc = photo"
+    />
     <template v-else-if="initials">{{ initials }}</template>
     <RlIcon v-else name="user" :size="14" aria-hidden="true" />
   </span>

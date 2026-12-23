@@ -15,6 +15,7 @@ import { useSchemaStore, useEntitiesStore, useUIStore } from '@/stores'
 import { isCancelledFetch } from '@/api/errors'
 import { propertyOfPointer, rowIssuesByProperty } from '@/widgets/rowIssues'
 import type { RowIssue } from '@/widgets/types'
+import { isLinkPeer } from '@/utils/createLink'
 import { readReturnTo } from '@/utils/returnPath'
 import { pageTabPath, readFromPage } from '@/utils/pageContext'
 import { useWorld } from '@/composables/useWorld'
@@ -32,6 +33,7 @@ import {
 import { isClearedForType } from '@/utils/formValue'
 import { resolveUserToken, USER_TOKEN } from '@/utils/userToken'
 import { useUserToken } from '@/composables/useUserToken'
+import { useParentRelationDefaults, type FormParent } from '@/composables/useParentRelationDefaults'
 import { useCreateFace } from '@/composables/useCreateFace'
 import { useEntityIDControls } from '@/composables/useEntityIDControls'
 import { useConfirm } from '@/composables/useConfirm'
@@ -87,7 +89,6 @@ import { PENDING_TIMINGS } from '@/composables/pendingTimings'
 import RlButton from 'rela-components/components/common/RlButton.vue'
 import RlSelect from 'rela-components/components/form/RlSelect.vue'
 import RlStatusRegion from 'rela-components/components/feedback/RlStatusRegion.vue'
-import RlKbd from 'rela-components/components/data/RlKbd.vue'
 import { parseDecimal } from '@/utils/decimal'
 import MarkdownHelp from './MarkdownHelp.vue'
 import TypeNotice from '@/components/common/TypeNotice.vue'
@@ -128,6 +129,8 @@ const props = defineProps<{
    * Read at setup time and never reactive afterwards, matching `embedded`.
    */
   embeddedLink?: { relation: string; peer: string; linkAs: 'from' | 'to' }
+  /** The entity the host links the new one to itself, after the save. Read for defaults only. */
+  embeddedParent?: FormParent
   embeddedTemplate?: string
   embeddedWorld?: string
   /**
@@ -777,7 +780,7 @@ function initializeDefaults() {
         queryRels[relType] = []
       }
       queryRels[relType].push(value)
-    } else if (key === 'link_relation' && typeof query.link_peer === 'string') {
+    } else if (key === 'link_relation' && isLinkPeer(query.link_peer)) {
       linkParams.value = {
         relation: value,
         peer: query.link_peer,
@@ -1241,9 +1244,38 @@ function getTemplateLabel(name: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-const templateLabel = computed(
-  () => schemaStore.deck.forms?.[props.formId]?.template_label || t('form.template.label')
+const formSettings = computed(() => schemaStore.deck.forms?.[props.formId] ?? {})
+const templateLabel = computed(() => formSettings.value.template_label || t('form.template.label'))
+const showTemplateSelect = computed(
+  () => !isEdit.value && templates.value.length > 1 && formSettings.value.template_select !== false
 )
+const showAddAnother = computed(
+  () =>
+    !isEdit.value &&
+    !workspaceReadOnly.value &&
+    (!props.embedded || props.embeddedAddAnother) &&
+    formSettings.value.add_another !== false &&
+    wizard.isLastStep.value
+)
+
+const parentDefaults = useParentRelationDefaults({
+  settings: () => formSettings.value.relation_from_parent,
+  link: () => linkParams.value,
+  parent: () => props.embeddedParent,
+  typeOfId: getTypeFromId,
+  hasPrefill: relationIsPrefilled,
+})
+
+// Whether something other than the parent default gave `relation` a value: a
+// field default, a template, a `rel.*` parameter, or the link of this create.
+function relationIsPrefilled(relation: string): boolean {
+  const inverse = schemaStore.getInverseName(relation)
+  return (
+    (relations.value[relation]?.length ?? 0) > 0 ||
+    (!!inverse && (relations.value[inverse]?.length ?? 0) > 0) ||
+    (linkParams.value?.as === 'to' && linkParams.value.relation === relation)
+  )
+}
 const templateOptions = computed(() =>
   templates.value.map((t) => ({ value: t.name, label: getTemplateLabel(t.name) }))
 )
@@ -1315,6 +1347,7 @@ async function resetCreateForm() {
   // touched nothing. RelationCards genuinely never render in create mode (they
   // need an entityId), but the picker does — the two share this map.
   pendingCardChanges.value.clear()
+  parentDefaults.reset()
 
   // Staged-affordance verdicts describe the PREVIOUS record. Leaving them
   // would render record N+1 against record N's dry-run — and the dry-run fails
@@ -2517,6 +2550,7 @@ function updateIncomingPicker(relation: string, state: RelationPickerIncomingSta
     removed: state.removed,
     updated: [],
   })
+  parentDefaults.record(relation, state.isDefault === true)
   checkDirty()
   autoSave.value?.scheduleRelationsChange()
 }
@@ -2538,13 +2572,18 @@ function updateContent(value: string) {
   autoSave.value?.scheduleContentSave(value)
 }
 
+// A parent default the user has not changed is not an unsaved change.
 function checkDirty() {
   const currentData = JSON.stringify({
     formData: formData.value,
     relations: relations.value,
     content: content.value,
   })
-  const hasCardChanges = pendingCardChanges.value.size > 0
+  const hasCardChanges = [...pendingCardChanges.value.keys()].some(
+    (key) =>
+      !key.endsWith(INCOMING_SUFFIX) ||
+      !parentDefaults.isApplied(key.slice(0, -INCOMING_SUFFIX.length))
+  )
   // RR-EUX4BX: staged files live outside formData by design, so they are
   // invisible to the serialized comparison above. Without this term, attaching
   // a file and navigating away discards it with no prompt from either guard —
@@ -2636,6 +2675,7 @@ onMounted(async () => {
     await loadEntity()
   } else {
     initializeDefaults()
+    void parentDefaults.load()
     await loadTemplates()
     // After templates, so a duplicate's copied values win over the template's
     // defaults: the user asked for a copy of THIS entity, not for a fresh one.
@@ -2733,6 +2773,7 @@ onBeforeUnmount(() => {
   // is awaiting the microtask queue) doesn't write to dead refs
   // (RR-2PZB).
   stagedUnmounted = true
+  parentDefaults.cancel()
   if (stagedDryRunTimer) clearTimeout(stagedDryRunTimer)
   stagedDryRunController?.abort()
   // Supersede any proposal still awaiting a dialog. `useConfirm` resolves its
@@ -2869,7 +2910,7 @@ defineExpose({
       />
 
       <!-- Template selector (create mode only) -->
-      <div v-if="!isEdit && templates.length > 1" class="template-selector">
+      <div v-if="showTemplateSelect" class="template-selector">
         <RlSelect
           :key="templateSelectKey"
           :label="templateLabel"
@@ -3003,6 +3044,7 @@ defineExpose({
               :attachments="attachments"
               :staged-files="stagedFiles"
               :save-generation="saveGeneration"
+              :relation-defaults="parentDefaults.defaults.value"
               :get-property-def="getPropertyDef"
               :is-field-readonly="isFieldReadonly"
               :option-verdicts-for="optionVerdictsFor"
@@ -3080,15 +3122,27 @@ defineExpose({
           - CREATE: Cancel + Back/Next (when multi-step) + Create on the last step.
         -->
         <div v-if="wizard.currentStepDef.value" class="form-actions mobile-actionbar">
-          <!-- Leave-the-form control (autosave Back in edit, Cancel in create). -->
-          <RlButton variant="secondary" :disabled="!autoSave && saving" @click="handleCancel">
+          <!-- Leave-the-form control (autosave Back in edit, Cancel in create).
+               In a dialog the confirming button comes first, so it and the
+               previous-step button follow below. -->
+          <RlButton
+            v-if="!embedded"
+            variant="secondary"
+            :disabled="!autoSave && saving"
+            aria-keyshortcuts="Escape"
+            @click="handleCancel"
+          >
             {{ autoSave ? t('common.back') : t('common.cancel') }}
-            <template #trailing><RlKbd keys="Esc" /></template>
           </RlButton>
 
           <!-- Step navigation (multi-step only). -->
           <template v-if="wizard.isMultiStep.value">
-            <RlButton variant="secondary" :disabled="wizard.isFirstStep.value" @click="handleBack">
+            <RlButton
+              v-if="!embedded"
+              variant="secondary"
+              :disabled="wizard.isFirstStep.value"
+              @click="handleBack"
+            >
               {{ t('form.prevStep') }}
             </RlButton>
             <RlButton v-if="!wizard.isLastStep.value" variant="primary" @click="handleNext">
@@ -3103,9 +3157,9 @@ defineExpose({
             variant="primary"
             :loading="saving"
             :pending-label="t('common.saving')"
+            aria-keyshortcuts="Meta+Enter Control+Enter"
           >
             {{ t('common.create') }}
-            <template #trailing><RlKbd keys="&#8984;+&#8629;" /></template>
           </RlButton>
 
           <!--
@@ -3118,12 +3172,7 @@ defineExpose({
             `embeddedAddAnother` (see the prop).
           -->
           <RlButton
-            v-if="
-              !isEdit &&
-              !workspaceReadOnly &&
-              (!embedded || embeddedAddAnother) &&
-              wizard.isLastStep.value
-            "
+            v-if="showAddAnother"
             variant="secondary"
             :loading="saving"
             :pending-label="t('common.saving')"
@@ -3131,6 +3180,26 @@ defineExpose({
           >
             {{ t('form.createAndAddAnother') }}
           </RlButton>
+
+          <template v-if="embedded">
+            <RlButton
+              v-if="wizard.isMultiStep.value"
+              variant="secondary"
+              :disabled="wizard.isFirstStep.value"
+              @click="handleBack"
+            >
+              {{ t('form.prevStep') }}
+            </RlButton>
+            <RlButton
+              class="form-cancel"
+              variant="secondary"
+              :disabled="saving"
+              aria-keyshortcuts="Escape"
+              @click="handleCancel"
+            >
+              {{ t('common.cancel') }}
+            </RlButton>
+          </template>
 
           <!-- Edit: ambient autosave status stands in for a Save button. -->
           <AutoSaveIndicator
@@ -3426,9 +3495,9 @@ defineExpose({
 }
 
 .form-field label {
-  font-size: 14px;
+  font-size: var(--rl-field-label-size, 14px);
   font-weight: 500;
-  color: var(--rl-color-text);
+  color: var(--rl-field-label-color, var(--rl-color-text));
 }
 
 .id-field {
@@ -3547,5 +3616,47 @@ defineExpose({
   .template-selector {
     max-width: none;
   }
+}
+
+/* The buttons of a form in a dialog are the dialog's footer bar. They stay in
+   the form, so Enter still submits it. The bar sticks to the bottom of the
+   dialog's scrolling body and reaches its edges; the flex chain keeps it down
+   there when the form is shorter than the dialog. */
+:global(.rl-modal__body:has(.dynamic-form.embedded .form-actions)) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+  scroll-padding-bottom: 88px;
+}
+
+:global(.rl-modal__body > .form-layout) {
+  flex: 1 0 auto;
+}
+
+.dynamic-form.embedded,
+.dynamic-form.embedded > form {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.dynamic-form.embedded .content-field {
+  margin-top: 0;
+}
+
+.dynamic-form.embedded .form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--rl-space-2);
+  margin: auto calc(-1 * var(--rl-modal-inset-right, 0px)) 0
+    calc(-1 * var(--rl-modal-inset-left, 0px));
+  padding: var(--rl-space-4) var(--rl-modal-inset-right, 0px)
+    calc(var(--rl-space-4) + env(safe-area-inset-bottom, 0px)) var(--rl-modal-inset-left, 0px);
+  border-top: 1px solid var(--rl-color-border);
+  background: var(--rl-modal-footer-bg, var(--rl-color-bg-hover));
+  box-shadow: none;
 }
 </style>

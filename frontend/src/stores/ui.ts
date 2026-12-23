@@ -253,6 +253,12 @@ export const useUIStore = defineStore('ui', () => {
     }
   }
 
+  function applyFontScale(scale?: number) {
+    const style = document.documentElement.style
+    if (scale === undefined) style.removeProperty('--rela-font-scale')
+    else style.setProperty('--rela-font-scale', String(scale))
+  }
+
   // Apply dark mode class and persist.
   //
   // `.dark` is rela's own switch: tokens.css keys its dark palette off
@@ -326,5 +332,6 @@ export const useUIStore = defineStore('ui', () => {
     applyPalette,
     clearPalette,
     applyDotColors,
+    applyFontScale,
   }
 })

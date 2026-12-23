@@ -716,5 +716,14 @@ describe('KanbanView $user filter', () => {
       const modal = wrapper.findComponent({ name: 'InlineCreateFormModal' })
       expect(modal.props('prefill')).toEqual({ properties: { status: 'todo' } })
     })
+
+    it('takes the button text from the deck config', async () => {
+      const wrapper = await mountBoard([], [makeTicket('T-1')], {}, { create_form: 'ticket-form' })
+      const board = wrapper.findComponent({ name: 'RlBoard' })
+      expect(board.props('addLabel')).toBeUndefined()
+      useSchemaStore().deck = { boards: { [KANBAN_ID]: { add_label: 'Add task' } } }
+      await flushPromises()
+      expect(board.props('addLabel')).toBe('Add task')
+    })
   })
 })

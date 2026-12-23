@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { ref, shallowRef, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, shallowRef, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { usePageTitle } from '@/composables/useDocumentTitle'
 import { I18nT, useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import RlButton from 'rela-components/components/common/RlButton.vue'
 import RlIcon from 'rela-components/components/common/RlIcon.vue'
 import RlIconButton from 'rela-components/components/common/RlIconButton.vue'
-import RlKbd from 'rela-components/components/data/RlKbd.vue'
 import { useSchemaStore, useUIStore } from '@/stores'
 import { useScopeNavigation } from '@/composables'
 import { useEvents, type EntityEventData } from '@/composables/useEvents'
@@ -95,6 +94,8 @@ import PileToggles from '@/components/piles/PileToggles.vue'
 import NewPileDialog from '@/components/piles/NewPileDialog.vue'
 import { useEntityPileActions } from '@/components/piles/useEntityPileActions'
 import SectionCreateButton from '@/components/entity/SectionCreateButton.vue'
+import TaskSection from '@/components/entity/TaskSection.vue'
+import { taskSectionLayout } from '@/components/entity/taskSection'
 import InlineCreateFormModal from '@/components/forms/InlineCreateFormModal.vue'
 import { buildCreateLinkQuery } from '@/utils/createLink'
 import type { ViewSectionCreate, ViewSectionCreateTarget } from '@/api/views'
@@ -107,6 +108,7 @@ import FaceMenu from '@/components/entity/FaceMenu.vue'
 import FaceToggle from '@/components/entity/FaceToggle.vue'
 import { faceToggleOptions } from '@/components/entity/faceToggleOptions'
 import EntityActionsMenu from '@/components/entity/EntityActionsMenu.vue'
+import EntityTopBar from '@/components/entity/EntityTopBar.vue'
 import type { EntityAction } from '@/components/entity/entityActions'
 import DuplicateModal from '@/components/entity/DuplicateModal.vue'
 import LLMProposalDialog from '@/components/entity/LLMProposalDialog.vue'
@@ -517,6 +519,13 @@ const commentSectionIds = computed(
   () => viewData.value?.sections?.map((s) => s.sectionId).filter(Boolean) ?? []
 )
 
+// Unlike entryContentSection this also finds the section of an empty body.
+const bodySectionId = computed(
+  () =>
+    viewData.value?.sections?.find((s) => s.display === 'content' && s.source === 'entry')
+      ?.sectionId
+)
+
 // ─── Per-field comments (TKT-FIO205) ─────────────────────────────────────
 //
 // Fetched ONCE per entity and grouped by anchor ref, not once per field: a
@@ -525,6 +534,13 @@ const commentSectionIds = computed(
 const comments = ref<Comment[]>([])
 
 const commentsEnabled = computed(() => schemaStore.getEntityType(entityType)?.commentable === true)
+
+// New comments go on the body only; the panel still lists those on a field.
+const fieldCommentsEnabled = computed(
+  () =>
+    commentsEnabled.value &&
+    schemaStore.deck.entity_pages?.[entityType]?.body_comments_only !== true
+)
 
 const commentsByProperty = computed(() => {
   const byRef = new Map<string, Comment[]>()
@@ -1641,7 +1657,7 @@ function copyRefusalOf(offer: CopyOffer, err: unknown): CopyRefusal | null {
 // refusal. The overflow menus, the side panel and the phone layout run the
 // same copy without it, and get the messages as a toast instead.
 function copyMenuShown(): boolean {
-  if (hideActions || compactActions.value) return false
+  if (hideActions || iconBar.value || compactActions.value) return false
   return !(
     typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 720px)').matches
   )
@@ -2047,6 +2063,98 @@ const compactOverflowActions = computed(() =>
     (a) => a.id !== 'edit' && (compactHeader.value || !a.id.startsWith('command:'))
   )
 )
+
+// `ui.deck.entity_pages.<type>`: the layout an operator chose for this type.
+const pageSettings = computed(() => schemaStore.deck.entity_pages?.[entityType] ?? {})
+/** Whether the body's first line is the heading that is drawn subtly above it. */
+const bodyRepeatsHeading = computed(() => {
+  const section = entryContentSection.value
+  if (!section?.heading || !pageSettings.value.subtle_body_heading) return false
+  const first = (section.content ?? '').split(/\r?\n/).find((line) => line.trim() !== '')
+  const heading = /^ {0,3}#{1,6}[ \t]+(.+)$/.exec(first ?? '')?.[1]
+  return heading?.replace(/[ \t]+#+[ \t]*$/, '').trim() === section.heading.trim()
+})
+const iconBar = computed(() => pageSettings.value.icon_bar === true && !hideActions)
+
+/**
+ * The "⋯" menu of the icon bar: every action except Edit, which has an icon,
+ * plus the create targets and the steps that otherwise have buttons.
+ */
+const barActions = computed<EntityAction[]>(() => {
+  const out: EntityAction[] = []
+  for (const create of workspaceReadOnly.value ? [] : (viewData.value?.create ?? [])) {
+    for (const target of create.targets) {
+      const heading = create.targets.length > 1 ? create.heading : undefined
+      out.push({
+        id: `create:${create.relation}:${create.linkAs}:${target.formId}:${target.entityType}`,
+        label: heading ? `${heading}: ${target.label}` : target.label,
+        group: 'command',
+        icon: 'plus',
+        run: () => startCreate(create, target),
+      })
+    }
+  }
+  if (scopeNav.value?.prev) {
+    out.push({
+      id: 'scope:prev',
+      label: t('entity.bar.prev'),
+      group: 'view',
+      icon: 'arrow-left',
+      shortcut: 'P',
+      run: () => navigateScope('prev'),
+    })
+  }
+  if (scopeNav.value?.next) {
+    out.push({
+      id: 'scope:next',
+      label: t('entity.bar.next'),
+      group: 'view',
+      icon: 'arrow-right',
+      shortcut: 'N',
+      run: () => navigateScope('next'),
+    })
+  }
+  return [...actions.value.filter((a) => a.id !== 'edit'), ...out]
+})
+
+/**
+ * The file field the attachments icon leads to: the first with a file, else
+ * the first. A field the page hides for being empty counts only if the reader
+ * can show it.
+ */
+const attachmentField = computed(() => {
+  const found: { key: string; hidden: boolean; filled: boolean }[] = []
+  for (const section of viewData.value?.sections ?? []) {
+    if (section.display !== 'properties') continue
+    for (const { property } of section.fields ?? []) {
+      if (!property) continue
+      const files = entry.value?._attachments?.[property]
+      if (!files && getPropertyDef(entityType, property)?.type !== 'file') continue
+      const hidden = hiddenKeys(section).has(property)
+      if (hidden && !emptyFieldsOffered(section)) continue
+      found.push({ key: property, hidden, filled: !!files && Object.keys(files).length > 0 })
+    }
+  }
+  return found.find((f) => f.filled) ?? found[0] ?? null
+})
+
+const sectionsEl = ref<HTMLElement | null>(null)
+
+async function showAttachments() {
+  const field = attachmentField.value
+  if (!field) return
+  if (field.hidden) {
+    setShowEmptyFields(true)
+    await nextTick()
+  }
+  const row = [
+    ...(sectionsEl.value?.querySelectorAll<HTMLElement>('.entry-fields [data-property]') ?? []),
+  ].find((el) => el.dataset.property === field.key)
+  if (!row) return
+  row.tabIndex = -1
+  row.focus({ preventScroll: true })
+  row.scrollIntoView({ block: 'center' })
+}
 
 watch(actions, (list) => emit('actions', list), { immediate: true })
 
@@ -2474,6 +2582,12 @@ function handleTableRowApplied(
   if (section.totals?.length) session.invalidate()
 }
 
+/** The layout of a section that `ui.deck` shows as a list of tasks. */
+function taskLayout(section: ViewSection) {
+  const settings = schemaStore.deck.entity_pages?.[entityType]?.task_sections
+  return taskSectionLayout(section, settings?.[section.source ?? ''])
+}
+
 function totalRowsFor(section: ViewSection): TotalRow[] {
   const ent = entry.value
   return sectionTotalRows(
@@ -2678,7 +2792,19 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
            renders when either a back target exists (?return_to or ?from)
            or the user is in a list-scoped context (?from drives scopeNav).
            Both can be present simultaneously. -->
-      <div v-if="backTarget || scopeNav" ref="topbarRef" class="scope-nav mobile-topbar">
+      <EntityTopBar
+        v-if="iconBar"
+        :ref="(el) => (topbarRef = (el as InstanceType<typeof EntityTopBar> | null)?.$el ?? null)"
+        :entity-type="entityType"
+        :entity-id="entityId"
+        :link="entityTarget({ id: entityId, type: entityType })"
+        :attachments="!!attachmentField"
+        :edit-target="editTarget"
+        :actions="barActions"
+        :standalone="namesTab"
+        @attachments="showAttachments"
+      />
+      <div v-else-if="backTarget || scopeNav" ref="topbarRef" class="scope-nav mobile-topbar">
         <BackButton v-if="backTarget" :target="backTarget" />
         <template v-if="scopeNav">
           <!--
@@ -2694,8 +2820,9 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
             variant="secondary"
             size="sm"
             icon="arrow-left"
+            aria-keyshortcuts="p"
           >
-            {{ t('entity.prev') }} <RlKbd keys="P" />
+            {{ t('entity.prev') }}
           </RlButton>
           <RlButton v-else variant="secondary" size="sm" icon="arrow-left" disabled>{{
             t('entity.prev')
@@ -2708,8 +2835,9 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
             :to="scopeTarget('next')!"
             variant="secondary"
             size="sm"
+            aria-keyshortcuts="n"
           >
-            {{ t('common.next') }} <RlKbd keys="N" />
+            {{ t('common.next') }}
           </RlButton>
           <RlButton v-else variant="secondary" size="sm" disabled>{{ t('common.next') }}</RlButton>
           <RlButton
@@ -2782,7 +2910,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
         <span v-for="(note, i) in bannerNotes" :key="i" class="banner-note">{{ note }}</span>
       </WorldBanner>
 
-      <header ref="headerEl" class="detail-header">
+      <header ref="headerEl" class="detail-header" :class="{ 'detail-header--plain': iconBar }">
         <div ref="headerInfoEl" class="header-info">
           <RouterLink v-if="ownerHref" :to="ownerHref" class="owner-link">
             {{ t('entity.partOf', { title: viewData?.entry?._owner?.title }) }}
@@ -2814,7 +2942,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
         </div>
         <!-- Desktop actions -->
         <div
-          v-if="!hideActions"
+          v-if="!hideActions && !iconBar"
           ref="headerActionsEl"
           class="header-actions desktop-actions"
           :class="{
@@ -2882,9 +3010,14 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
           >
             <RlIcon name="edit" :size="18" />
           </RlButton>
-          <RlButton v-else-if="editTarget" :as="RouterLink" :to="editTarget" variant="secondary">
+          <RlButton
+            v-else-if="editTarget"
+            :as="RouterLink"
+            :to="editTarget"
+            variant="secondary"
+            aria-keyshortcuts="e"
+          >
             {{ t('common.edit') }}
-            <template #trailing><RlKbd keys="E" /></template>
           </RlButton>
           <!--
             Gated on a DEPLOYMENT capability, not a permission: version history
@@ -2927,16 +3060,21 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
             <RlButton v-if="canDuplicate" variant="secondary" @click="showDuplicateModal = true">
               {{ t('entity.duplicateAction') }}
             </RlButton>
-            <RlButton v-if="canDelete" variant="secondary" tone="danger" @click="requestDelete">
+            <RlButton
+              v-if="canDelete"
+              variant="secondary"
+              tone="danger"
+              aria-keyshortcuts="Delete"
+              @click="requestDelete"
+            >
               {{ t('common.delete') }}
-              <template #trailing><RlKbd keys="Del" /></template>
             </RlButton>
           </template>
           <EntityActionsMenu v-else :actions="compactOverflowActions" class="desktop-overflow" />
         </div>
 
         <!-- Mobile actions: Edit primary, delete icon, overflow menu for commands -->
-        <div v-if="!hideActions" class="header-actions mobile-actions">
+        <div v-if="!hideActions && !iconBar" class="header-actions mobile-actions">
           <RlButton v-if="editTarget" :as="RouterLink" :to="editTarget" variant="secondary">
             {{ t('common.edit') }}
           </RlButton>
@@ -3020,7 +3158,12 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
       </aside>
 
       <!-- Sections -->
-      <div v-if="viewData" class="sections">
+      <div
+        v-if="viewData"
+        ref="sectionsEl"
+        class="sections"
+        :class="{ 'sections--single-column': pageSettings.single_column }"
+      >
         <!-- A channel type placed above the relations (TKT-VXBE16H) renders
              before the first section that does not show the entry, or after
              the last section when every one does. The block is an item of
@@ -3035,10 +3178,25 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
             :entity-id="entityRef(entry)"
             :world="worldParam"
           />
+          <TaskSection
+            v-else-if="taskLayout(section)"
+            :section="section"
+            :layout="taskLayout(section)!"
+            :totals="totalRowsFor(section)"
+            :anchor="(id: string) => anchorId(section.sectionId, id)"
+            :movable="sectionReorder.movable(section)"
+            :move-status="sectionReorder.statusOf(sectionIndex)"
+            :order-group="`section-${sectionIndex}`"
+            @reorder="(move: RowMove) => sectionReorder.onReorder(sectionIndex, move)"
+            @link-click="onCellLinkClick"
+            @edit="navigateToEdit"
+            @create="startCreate"
+          />
           <section
             v-else
             :id="section.sectionId"
             class="view-section"
+            :class="{ 'entry-fields': section.display === 'properties' }"
             :aria-labelledby="
               sectionRendersGenericHeading(section) ? `${section.sectionId}-heading` : undefined
             "
@@ -3065,6 +3223,12 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
                 v-if="sectionRendersGenericHeading(section)"
                 :id="`${section.sectionId}-heading`"
                 class="section-heading"
+                :class="{
+                  'section-heading--subtle':
+                    pageSettings.subtle_body_heading &&
+                    section.display === 'content' &&
+                    !section.entities?.length,
+                }"
               >
                 {{ section.heading }}
                 <span v-if="section === entryContentSection && checkboxStats" class="cb-stats"
@@ -3113,7 +3277,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
               :on-attachment-changed="() => loadView()"
               :on-relation-changed="() => loadView()"
             >
-              <template v-if="commentsEnabled" #label-affordance="{ property, index }">
+              <template v-if="fieldCommentsEnabled" #label-affordance="{ property, index }">
                 <!-- A relation row's key is not a property a comment can anchor to. -->
                 <CommentIndicator
                   v-if="!property.startsWith('relation:')"
@@ -3134,7 +3298,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
               <!-- Comment affordance per field (TKT-FIO205). Filled only here:
                  the same component renders list cells and kanban cards, where
                  a comment control would be noise. -->
-              <template v-if="commentsEnabled" #label-affordance="{ property, index }">
+              <template v-if="fieldCommentsEnabled" #label-affordance="{ property, index }">
                 <CommentIndicator
                   v-if="!property.relation?.incoming"
                   :entity-type="entityType"
@@ -3182,6 +3346,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
                       }
                     "
                     class="content-body md-body"
+                    :class="{ 'content-body--repeats-heading': bodyRepeatsHeading }"
                     :data-comment-source="entryContentSection.content || ''"
                     @click="contentClick"
                     v-html="renderedEntryContent"
@@ -3746,6 +3911,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
           :entity-id="entityRef(entry)"
           :comments="comments"
           :section-ids="commentSectionIds"
+          :body-section-id="bodySectionId"
           :can-accept="canAccept"
           @changed="onCommentsChanged"
           @accept="acceptSuggestion"
@@ -3957,6 +4123,10 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
   color: var(--rl-color-text);
 }
 
+.detail-header--plain h1 {
+  font-weight: 400;
+}
+
 .header-actions {
   display: flex;
   gap: var(--space-sm);
@@ -4052,6 +4222,25 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
   padding-bottom: 8px;
   border-bottom: 1px solid var(--rl-color-border);
   color: var(--rl-color-text);
+}
+
+.section-heading--subtle {
+  margin-bottom: 8px;
+  padding-bottom: 0;
+  border-bottom: none;
+  font-size: var(--rl-font-size-md);
+  font-weight: 400;
+  color: var(--rl-color-text-muted);
+}
+
+/* The body opens with the heading that is already drawn above it. */
+.content-body--repeats-heading > :deep(:is(h1, h2, h3, h4, h5, h6):first-child) {
+  display: none;
+}
+
+.section-heading--subtle .cb-stats {
+  font-size: inherit;
+  font-weight: inherit;
 }
 
 .cb-stats {

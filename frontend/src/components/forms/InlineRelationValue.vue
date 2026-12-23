@@ -409,6 +409,16 @@ const triggerLabel = computed(() => `${props.label}: ${shownTitles.value}`)
   border-color: var(--rl-color-border);
 }
 
+.inline-relation-value a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.inline-relation-value a:hover,
+.inline-relation-value a:focus-visible {
+  text-decoration: underline;
+}
+
 .inline-relation-change {
   margin-left: var(--rl-space-1);
 }

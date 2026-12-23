@@ -96,3 +96,39 @@ describe('PropertyDisplay enum labels', () => {
     expect(wrapper.find('.badge').text()).toBe('Urgent')
   })
 })
+
+describe('PropertyDisplay files', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  function render(display?: PropertyDef['display']) {
+    const files = ['a.pdf', 'b.docx'].map((name) => ({
+      id: name,
+      filename: name,
+      size: 1,
+      contentType: '',
+      href: `/files/${name}?as_of=2026-01-01`,
+    }))
+    const def: PropertyDef = { type: 'file', max: 3, display }
+    return mount(PropertyDisplay, {
+      props: {
+        properties: [
+          { name: 'docs', label: 'Attachments', value: 'x', propertyDef: def, attachments: files },
+        ],
+      },
+    })
+  }
+
+  it('counts the files in the label and only offers to download them', () => {
+    const w = render()
+    expect(w.find('dt').text()).toBe('Attachments · 2')
+    expect(w.findAll('.rl-attachment-card a').map((a) => a.attributes('href'))).toEqual([
+      '/files/a.pdf?as_of=2026-01-01',
+      '/files/b.docx?as_of=2026-01-01',
+    ])
+    expect(w.find('button, input').exists()).toBe(false)
+  })
+
+  it('leaves the label of an image property alone', () => {
+    expect(render({ image: true }).find('dt').text()).toBe('Attachments')
+  })
+})

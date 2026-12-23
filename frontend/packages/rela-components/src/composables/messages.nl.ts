@@ -149,6 +149,8 @@ const CHROME_TEXT_NL: Record<ChromeTextKey, string> = {
   download: 'Downloaden',
   fileKindSheet: 'REKENBLAD',
   fileKindImage: 'AFBEELDING',
+  fileKindText: 'TEKST',
+  fileKindArchive: 'ARCHIEF',
   fileKindOther: 'BESTAND',
   formatting: 'Opmaak',
   table: 'Tabel',

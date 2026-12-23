@@ -185,7 +185,7 @@ describe('EntityDetail header actions', () => {
     store.forms.set('edit_topic', { entity: 'topic' } as never)
     store.deck = { entity_pages: { task: { compact_header: true } } }
     const other = await mountDetail()
-    expect(desktopLabels(other)).toEqual(expect.arrayContaining(['Adopt', 'Edit E']))
+    expect(desktopLabels(other)).toEqual(expect.arrayContaining(['Adopt', 'Edit']))
     expect(other.find('[data-testid="edit-icon"]').exists()).toBe(false)
     other.unmount()
 

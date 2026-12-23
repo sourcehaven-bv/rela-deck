@@ -8,7 +8,7 @@ import RlButton from 'rela-components/components/common/RlButton.vue'
 import RlIcon from 'rela-components/components/common/RlIcon.vue'
 import InlineCreateFormModal from '@/components/forms/InlineCreateFormModal.vue'
 import { workspaceReadOnly } from '@/api/workspaceReadOnly'
-import { usePageCreateLink, type AnchorLink } from '@/composables/usePageTabScope'
+import { anchorParent, usePageCreateLink, type AnchorLink } from '@/composables/usePageTabScope'
 import { useAfterSpaceCreate } from '@/composables/useAfterSpaceCreate'
 import { leadWith, useViewEntityTypes } from '@/composables/useViewEntityTypes'
 import { usePageStore } from '@/stores/pages'
@@ -110,6 +110,7 @@ function onCreatedAnother(entity: Entity) {
       :show="true"
       :form-id="creating.form"
       :entity-type="creating.type"
+      :parent="anchorParent(linkTo)"
       add-another
       @close="creating = null"
       @created="onCreated"

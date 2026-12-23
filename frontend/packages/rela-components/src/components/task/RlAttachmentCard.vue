@@ -3,9 +3,11 @@
  * One attached file: a kind-coloured icon (or a thumbnail), the name, and a
  * line with the kind and what a click does.
  *
- * With an `href` the card is a download link; without one it is a button that
- * emits `click`. The remove button sits beside that link rather than inside
- * it, since a control inside a link is invalid and unreachable by keyboard.
+ * With an `href` the card has a download link, which stretches over the card
+ * so a click anywhere on it downloads. Without one the card is a button that
+ * emits `click`, or plain content when `static`. The remove button sits
+ * beside that area rather than inside it, since a control inside a link is
+ * invalid and unreachable by keyboard.
  */
 import { computed } from 'vue'
 import type { Attachment, AttachmentKind } from '../../types'
@@ -16,12 +18,14 @@ import { useMessages } from '../../composables/useMessages'
 
 const messages = useMessages()
 
-const { attachment, removable = false, busy = false } = defineProps<{
+const { attachment, removable = false, busy = false, static: isStatic = false } = defineProps<{
   attachment: Attachment
   /** Shows a remove button. */
   removable?: boolean
   /** Disables the remove button, for example while a write is running. */
   busy?: boolean
+  /** Nothing to open: a card without an `href` is then not a button. */
+  static?: boolean
 }>()
 const emit = defineEmits<{ click: [attachment: Attachment]; remove: [attachment: Attachment] }>()
 
@@ -30,6 +34,8 @@ const kindLabel = computed<Record<AttachmentKind, string>>(() => ({
   doc: 'DOC',
   sheet: messages.chromeText({ key: 'fileKindSheet' }),
   image: messages.chromeText({ key: 'fileKindImage' }),
+  text: messages.chromeText({ key: 'fileKindText' }),
+  archive: messages.chromeText({ key: 'fileKindArchive' }),
   other: messages.chromeText({ key: 'fileKindOther' }),
 }))
 
@@ -38,9 +44,12 @@ const kindIcon: Record<AttachmentKind, IconName> = {
   doc: 'document',
   sheet: 'spreadsheet',
   image: 'image',
+  text: 'document',
+  archive: 'archive',
   other: 'file',
 }
 
+const isButton = computed(() => !attachment.href && !isStatic)
 const action = computed(
   () => attachment.action ?? (attachment.href ? messages.chromeText({ key: 'download' }) : undefined),
 )
@@ -49,10 +58,12 @@ const action = computed(
 <template>
   <div class="rl-attachment-card">
     <component
-      :is="attachment.href ? 'a' : 'button'"
+      :is="isButton ? 'button' : 'div'"
       class="rl-attachment-card__main"
-      v-bind="attachment.href ? { href: attachment.href, download: attachment.name } : { type: 'button' }"
-      @click="!attachment.href && emit('click', attachment)"
+      :class="{ 'rl-attachment-card__main--clickable': !isStatic || attachment.href }"
+      :type="isButton ? 'button' : undefined"
+      :title="attachment.name"
+      @click="isButton && emit('click', attachment)"
     >
       <img
         v-if="attachment.preview"
@@ -61,12 +72,18 @@ const action = computed(
         class="rl-attachment-card__icon rl-attachment-card__preview"
       />
       <span v-else class="rl-attachment-card__icon" :class="`rl-attachment-card__icon--${attachment.kind}`">
-        <RlIcon :name="kindIcon[attachment.kind]" :size="22" />
+        <span v-if="attachment.kind === 'pdf'" class="rl-attachment-card__letters" aria-hidden="true">PDF</span>
+        <RlIcon v-else :name="kindIcon[attachment.kind]" :size="22" />
       </span>
       <span class="rl-attachment-card__body">
-        <span class="rl-attachment-card__name" :title="attachment.name">{{ attachment.name }}</span>
+        <span class="rl-attachment-card__name">{{ attachment.name }}</span>
         <span class="rl-attachment-card__meta">
-          {{ kindLabel[attachment.kind] }}<template v-if="action"> &middot; {{ action }}</template>
+          {{ kindLabel[attachment.kind] }}<template v-if="action"> &middot; <a
+            v-if="attachment.href"
+            class="rl-attachment-card__link"
+            :href="attachment.href"
+            :download="attachment.name"
+          >{{ action }}<span class="rl-visually-hidden">&nbsp;{{ attachment.name }}</span></a><template v-else>{{ action }}</template></template>
         </span>
         <span
           v-if="attachment.checksum"
@@ -95,9 +112,7 @@ const action = computed(
   display: flex;
   align-items: center;
   gap: var(--rl-space-1);
-  min-width: min(240px, 100%);
-  flex: 1 1 240px;
-  max-width: 100%;
+  min-width: 0;
   padding-right: var(--rl-space-2);
   border: 1px solid var(--rl-color-border);
   border-radius: var(--rl-radius-md);
@@ -120,8 +135,25 @@ const action = computed(
   color: inherit;
   font-family: inherit;
   text-align: left;
+  position: relative;
+}
+.rl-attachment-card__main--clickable { cursor: pointer; }
+
+.rl-attachment-card__link {
+  color: inherit;
   text-decoration: none;
-  cursor: pointer;
+}
+.rl-attachment-card__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--rl-radius-md);
+}
+.rl-attachment-card:hover .rl-attachment-card__link { text-decoration: underline; }
+.rl-attachment-card__link:focus-visible { outline: none; }
+.rl-attachment-card__link:focus-visible::after {
+  outline: 2px solid var(--rl-color-focus);
+  outline-offset: 1px;
 }
 
 /*
@@ -151,12 +183,19 @@ const action = computed(
   color: var(--rl-color-text-inverse);
 }
 
+.rl-attachment-card__letters {
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .rl-attachment-card__preview { object-fit: cover; }
 
 .rl-attachment-card__icon--pdf   { background: var(--rl-color-file-pdf); }
 .rl-attachment-card__icon--doc   { background: var(--rl-color-file-doc); }
 .rl-attachment-card__icon--sheet { background: var(--rl-color-file-sheet); }
 .rl-attachment-card__icon--image { background: var(--rl-color-file-image); }
+.rl-attachment-card__icon--text,
+.rl-attachment-card__icon--archive,
 .rl-attachment-card__icon--other { background: var(--rl-color-file-other); }
 
 .rl-attachment-card__body {
@@ -176,7 +215,7 @@ const action = computed(
 
 .rl-attachment-card__meta {
   font-size: var(--rl-font-size-xs);
-  color: var(--rl-color-text-subtle);
+  color: var(--rl-color-text-muted);
 }
 
 .rl-attachment-card__checksum {

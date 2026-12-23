@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { useSchemaStore } from '@/stores/schema'
 import MultiSelectWidget from './MultiSelectWidget.vue'
 import RruleWidget from './RruleWidget.vue'
 
@@ -37,6 +38,30 @@ describe('MultiSelectWidget', () => {
       global: { stubs },
     })
     expect(w.findComponent({ name: 'TagSelect' }).props('modelValue')).toEqual([])
+  })
+
+  it('picks a property with styles in its own colours', async () => {
+    useSchemaStore().styles = { tags: { bug: 'badge-red' } }
+    const w = mount(MultiSelectWidget, {
+      props: {
+        modelValue: ['bug'],
+        mode: 'edit' as const,
+        propertyName: 'tags',
+        label: 'Tags',
+        optionVerdicts: { bug: false, web: false },
+        propertyDef: { type: 'enum', values: ['bug', 'web'] },
+      },
+      global: { stubs },
+    })
+    expect(w.findComponent({ name: 'TagSelect' }).exists()).toBe(false)
+    expect(w.find('.badge--red').text()).toBe('bug')
+    const picker = w.findComponent({ name: 'RlMultiSelect' })
+    // A denied value can be removed, not added.
+    expect(picker.props('isOptionDisabled')('bug')).toBe(false)
+    expect(picker.props('isOptionDisabled')('web')).toBe(true)
+    picker.vm.$emit('update:modelValue', [])
+    await w.vm.$nextTick()
+    expect(w.emitted('update:modelValue')?.[0]).toEqual([[]])
   })
 
   it('re-emits TagSelect updates as update:modelValue', async () => {

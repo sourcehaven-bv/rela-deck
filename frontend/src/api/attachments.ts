@@ -57,11 +57,11 @@ export function attachmentErrorReason(err: unknown): string {
   const status = typeof err === 'object' && err !== null ? (err as { status?: unknown }).status : undefined
   const message = typeof err === 'object' && err !== null ? (err as { message?: unknown }).message : undefined
   if (typeof status === 'number') {
-    if (status === 413) return 'too large'
-    if (status === 409) return 'at the maximum number of files'
-    if (status === 403) return 'not permitted'
+    if (status === 413) return t('widgets.file.tooLarge')
+    if (status === 409) return t('widgets.file.tooMany')
+    if (status === 403) return t('widgets.file.refused')
   }
-  return typeof message === 'string' && message ? message : 'upload failed'
+  return typeof message === 'string' && message ? message : t('widgets.file.failed')
 }
 
 // These calls use axios directly, so the shared client's interceptor that

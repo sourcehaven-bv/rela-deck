@@ -9,7 +9,7 @@
  * Built on RlModal, so the scrim, focus trap, scroll lock and overlay stack
  * are the shared ones rather than a second copy.
  */
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed } from 'vue'
 import RlModal from '../overlay/RlModal.vue'
 import RlButton from './RlButton.vue'
 import RlButtonGroup from './RlButtonGroup.vue'
@@ -43,27 +43,10 @@ const emit = defineEmits<{ confirm: []; cancel: [] }>()
 const confirmText = computed(() => confirmLabel ?? messages.chromeText({ key: 'delete' }))
 const cancelText = computed(() => cancelLabel ?? messages.chromeText({ key: 'cancel' }))
 
-const cancelButton = ref<InstanceType<typeof RlButton> | null>(null)
-
 function cancel() {
   if (confirming) return
   emit('cancel')
 }
-
-/*
- * Focus lands on Cancel rather than on the first control, so a stray Enter or
- * Space confirms nothing. RlModal focuses the first control by default, which
- * here is the close button, so this moves it afterwards.
- */
-watch(
-  () => open,
-  async (isOpen) => {
-    if (!isOpen) return
-    await nextTick()
-    cancelButton.value?.$el?.focus()
-  },
-  { immediate: true },
-)
 </script>
 
 <template>
@@ -82,9 +65,6 @@ watch(
 
     <template #actions>
       <RlButtonGroup class="rl-confirm-dialog__actions" :stacked="false">
-        <RlButton ref="cancelButton" variant="secondary" @click="cancel">
-          {{ cancelText }}
-        </RlButton>
         <RlButton
           variant="primary"
           :tone="tone"
@@ -93,6 +73,10 @@ watch(
           @click="emit('confirm')"
         >
           {{ confirmText }}
+        </RlButton>
+        <!-- Focus starts on Cancel, so a stray Enter or Space confirms nothing. -->
+        <RlButton variant="secondary" data-rl-autofocus @click="cancel">
+          {{ cancelText }}
         </RlButton>
       </RlButtonGroup>
     </template>
@@ -108,7 +92,9 @@ watch(
 @media (max-width: 767px) {
   /* Side by side would crowd the two labels on a narrow screen. */
   .rl-confirm-dialog__actions {
-    flex-direction: column-reverse;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
   }
   .rl-confirm-dialog__actions :deep(.rl-button) { width: 100%; }
 }
