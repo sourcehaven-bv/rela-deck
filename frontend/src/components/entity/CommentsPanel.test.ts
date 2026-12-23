@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import CommentsPanel from './CommentsPanel.vue'
 import { useSchemaStore } from '@/stores/schema'
+import { useUIStore } from '@/stores'
 import { addComment, updateComment, deleteComment, type Comment } from '@/api/comments'
 import type { EntityType } from '@/types'
 
@@ -309,13 +310,68 @@ describe('CommentsPanel suggestions (TKT-S5C0K3)', () => {
     expect(w.findAll('button').some((b) => b.text() === 'Accept')).toBe(false)
   })
 
-  it('offers no field to comment on when only the body takes comments', async () => {
-    seedType()
-    useSchemaStore().deck = { entity_pages: { [ENTITY_TYPE]: { body_comments_only: true } } }
-    const w = await mountPanel([], true, [comment()])
+  describe('with body_comments_only', () => {
+    beforeEach(() => {
+      useSchemaStore().deck = { entity_pages: { [ENTITY_TYPE]: { body_comments_only: true } } }
+    })
 
-    expect(w.find('.comment-form').exists()).toBe(false)
-    expect(w.text()).toContain('Select text in the description')
-    expect(w.text()).toContain('looks wrong')
+    async function mountBodyOnly(bodySectionId?: string) {
+      const w = mount(CommentsPanel, {
+        attachTo: document.body,
+        props: {
+          entityType: ENTITY_TYPE,
+          entityId: ENTITY_ID,
+          comments: [comment()],
+          sectionIds: ['history'],
+          bodySectionId,
+        },
+      })
+      await w.find('.panel-header').trigger('keydown', { key: 'Enter' })
+      return w
+    }
+
+    it.each([
+      ['the heading of the body', 'description', 'description'],
+      ['a body without a heading', '', 'content'],
+    ])('posts on the body without a selection: %s', async (_name, sectionId, ref) => {
+      mockAdd.mockResolvedValue(comment())
+      const w = await mountBodyOnly(sectionId)
+
+      expect(w.find('.anchor-select').exists()).toBe(false)
+      expect(w.text()).toContain('looks wrong')
+      const input = w.get('.comment-input')
+      expect(w.get(`#${input.attributes('aria-describedby')}`).text()).toContain(
+        'the whole description'
+      )
+      await input.setValue('please add a goal')
+      await w.get('.comment-form').trigger('submit')
+
+      await vi.waitFor(() => expect(w.emitted('changed')).toHaveLength(1))
+      expect(mockAdd).toHaveBeenCalledWith(ENTITY_TYPE, ENTITY_ID, {
+        anchor: { kind: 'section', ref },
+        body: 'please add a goal',
+      })
+      w.unmount()
+    })
+
+    it('offers no form for a type that takes no comments', async () => {
+      seedType({ commentable: false })
+      const w = await mountPanel()
+      expect(w.find('.comment-form').exists()).toBe(false)
+    })
+
+    it('keeps the text and reports the refusal when the user may not comment', async () => {
+      const refusal = 'Adding a comment requires the comment:add permission'
+      mockAdd.mockRejectedValue(new Error(refusal))
+      const error = vi.spyOn(useUIStore(), 'error')
+      const w = await mountBodyOnly('description')
+      await w.get('.comment-input').setValue('hello')
+      await w.get('.comment-form').trigger('submit')
+
+      await vi.waitFor(() => expect(error).toHaveBeenCalledWith(refusal))
+      expect(w.emitted('changed')).toBeUndefined()
+      expect((w.get('.comment-input').element as HTMLTextAreaElement).value).toBe('hello')
+      w.unmount()
+    })
   })
 })

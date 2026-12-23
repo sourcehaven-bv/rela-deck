@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { intlLocale } from '@/i18n/locale'
 import { useI18n } from 'vue-i18n'
-import { ref, computed, watch } from 'vue'
+import { ref, computed, useId, watch } from 'vue'
 import { useSchemaStore, useUIStore } from '@/stores'
 import {
   addComment,
@@ -41,6 +41,8 @@ const props = defineProps<{
    * alongside the type's properties.
    */
   sectionIds?: string[]
+  /** The section that shows the body, when it has a heading to name it. */
+  bodySectionId?: string
   /** See TextCommentPopover's prop of the same name. */
   canAccept?: boolean
 }>()
@@ -61,9 +63,20 @@ const { confirm } = useConfirm()
 const page = computed(() => schemaStore.deck.entity_pages?.[props.entityType])
 const expanded = ref(page.value?.comments_open === true)
 
-/** New comments are made in the body, so the panel offers no field to put one on. */
+/** New comments go on the body, so the panel offers nothing else to put one on. */
 const bodyOnly = computed(() => page.value?.body_comments_only === true)
 
+/**
+ * The body as a whole. The server has no anchor kind for that, and a text
+ * anchor needs a quote, which an empty body cannot give. A section anchor
+ * needs neither; `content` names a body section without a heading.
+ */
+const bodyAnchor = computed<CommentAnchor>(() => ({
+  kind: 'section',
+  ref: props.bodySectionId || 'content',
+}))
+
+const hintId = useId()
 const newBody = ref('')
 const newAnchorKey = ref('')
 const submitting = ref(false)
@@ -90,6 +103,10 @@ interface AnchorOption {
 }
 
 const anchorOptions = computed<AnchorOption[]>(() => {
+  if (bodyOnly.value) {
+    const anchor = bodyAnchor.value
+    return [{ key: `section:${anchor.ref}`, label: anchorLabel(anchor), anchor }]
+  }
   const options: AnchorOption[] = []
   const properties = typeDef.value?.properties ?? {}
   for (const name of Object.keys(properties)) {
@@ -336,8 +353,10 @@ watch(
 
       <!-- Always offered: whether this user may post is the server's call, and
            a hidden box would misreport a permission we have not been told. -->
-      <form v-if="!bodyOnly" class="comment-form" @submit.prevent="submit">
+      <form class="comment-form" @submit.prevent="submit">
+        <p v-if="bodyOnly" :id="hintId" class="comment-hint">{{ t('comments.bodyOnlyHint') }}</p>
         <select
+          v-else
           v-model="newAnchorKey"
           class="anchor-select"
           :aria-label="t('comments.anchorLabel')"
@@ -352,6 +371,7 @@ watch(
           rows="1"
           :placeholder="t('comments.addPlaceholder')"
           :aria-label="t('comments.bodyLabel')"
+          :aria-describedby="bodyOnly ? hintId : undefined"
         />
         <RlButton
           type="submit"
@@ -364,7 +384,6 @@ watch(
           {{ t('comments.addComment') }}
         </RlButton>
       </form>
-      <p v-else class="comments-state">{{ t('comments.bodyOnlyHint') }}</p>
     </template>
   </section>
 </template>
@@ -504,6 +523,12 @@ watch(
     var(--rl-page-gutter-left);
   background: var(--rl-color-bg);
   border-top: 1px solid var(--rl-color-border);
+}
+
+.comment-hint {
+  margin: 0;
+  color: var(--rl-color-text-muted);
+  font-size: 14px;
 }
 
 .comment-input,

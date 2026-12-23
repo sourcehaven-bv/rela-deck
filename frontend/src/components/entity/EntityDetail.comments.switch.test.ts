@@ -123,6 +123,25 @@ describe('EntityDetail comments across an entity switch', () => {
     expect(w.text()).toContain('Title')
     expect(w.findComponent(CommentIndicator).exists()).toBe(offered)
   })
+
+  it('names the section of an empty body for the comments panel', async () => {
+    vi.mocked(listComments).mockReset().mockResolvedValue([])
+    const section = { display: 'content', isEmpty: true, hasContent: false, isGrouped: false }
+    fetchViewMock.mockReset().mockResolvedValue({
+      ...view('TKT-1'),
+      sections: [
+        { ...section, heading: 'Notes', sectionId: 'notes', source: 'notes' },
+        { ...section, heading: 'Text', sectionId: 'text', source: 'entry', isEmpty: false },
+      ],
+    })
+    const w = mount(EntityDetail, {
+      props: { entityType: 'ticket', entityId: 'TKT-1' },
+      attachTo: document.body,
+      global: { plugins: [pinia, PiniaColada] },
+    })
+    await flushPromises()
+    expect(w.findComponent(CommentsPanel).props('bodySectionId')).toBe('text')
+  })
 })
 
 interface Late {

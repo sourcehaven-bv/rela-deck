@@ -288,7 +288,7 @@
     "adding": "Toevoegen…",
     "posting": "Plaatsen…",
     "comment": "Reageren",
-    "bodyOnlyHint": "Selecteer tekst in de beschrijving om erop te reageren.",
+    "bodyOnlyHint": "Deze reactie komt bij de hele beschrijving. Selecteer tekst om op een deel te reageren.",
     "allComments": "Alle reacties",
     "openCount": "{n} open",
     "totalCount": "{n} in totaal",

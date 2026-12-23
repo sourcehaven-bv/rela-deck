@@ -519,6 +519,13 @@ const commentSectionIds = computed(
   () => viewData.value?.sections?.map((s) => s.sectionId).filter(Boolean) ?? []
 )
 
+// Unlike entryContentSection this also finds the section of an empty body.
+const bodySectionId = computed(
+  () =>
+    viewData.value?.sections?.find((s) => s.display === 'content' && s.source === 'entry')
+      ?.sectionId
+)
+
 // ─── Per-field comments (TKT-FIO205) ─────────────────────────────────────
 //
 // Fetched ONCE per entity and grouped by anchor ref, not once per field: a
@@ -3903,6 +3910,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
           :entity-id="entityRef(entry)"
           :comments="comments"
           :section-ids="commentSectionIds"
+          :body-section-id="bodySectionId"
           :can-accept="canAccept"
           @changed="onCommentsChanged"
           @accept="acceptSuggestion"

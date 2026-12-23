@@ -288,7 +288,7 @@
     "adding": "Adding…",
     "posting": "Posting…",
     "comment": "Comment",
-    "bodyOnlyHint": "Select text in the description to comment on it.",
+    "bodyOnlyHint": "This adds a comment to the whole description. To comment on part of it, select that text.",
     "allComments": "All comments",
     "openCount": "{n} open",
     "totalCount": "{n} total",
