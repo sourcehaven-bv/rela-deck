@@ -120,6 +120,20 @@
   overflow-wrap: anywhere;
 }
 
+/* File cards (utils/fileField): the label is a heading above the cards, also
+ * where a page puts its other labels beside their values. */
+.properties-list .property-item.property-item--files,
+.properties-list .property-row.property-row--files.rl-detail-field--stacked {
+  display: block;
+}
+
+.properties-list .property-item--files dt,
+.properties-list .property-row.property-row--files .rl-detail-field__label {
+  margin-bottom: var(--rl-space-2);
+  font-weight: 400;
+  color: var(--rl-color-text-muted);
+}
+
 /* Compact variant for narrow rails (the form side panel). Always one column:
  * the rail is a few hundred px wide, so a `span: 4` there would be ~60px and
  * the layout model simply doesn't apply. Typography still comes from the rules

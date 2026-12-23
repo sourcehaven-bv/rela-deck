@@ -31,6 +31,7 @@ import type { IncomingRights } from '@/utils/incomingRelation'
 import RlDetailField from 'rela-components/components/task/RlDetailField.vue'
 import TextareaWidget from '@/widgets/TextareaWidget.vue'
 import AutoSaveIndicator from './AutoSaveIndicator.vue'
+import { fileFieldLabel, showsFileCards } from '@/utils/fileField'
 import InlinePropertyValue from './InlinePropertyValue.vue'
 import InlineRelationValue, { type RelationTarget } from './InlineRelationValue.vue'
 
@@ -142,6 +143,8 @@ interface WidgetRow {
   isLong: boolean
   // Prose edits across the row, so it sits under its label.
   isBlock: boolean
+  // File cards sit under the label, which counts the files.
+  isFiles: boolean
 }
 
 const shownFields = computed(() =>
@@ -180,6 +183,7 @@ const widgetRows = computed<WidgetRow[]>(() =>
       optionVerdicts: optionVerdictsFor(field.verdict),
       isLong: isLongValue(field),
       isBlock: widget === TextareaWidget,
+      isFiles: field.kind === 'schema' && showsFileCards(field.propertyDef),
     }
   })
 )
@@ -197,6 +201,11 @@ const widgetRows = computed<WidgetRow[]>(() =>
 // tracks the post-PATCH value.
 function isLongValue(field: SectionEditField): boolean {
   return String(formData[field.property] ?? '').length > 60
+}
+
+function rowLabel({ field, isFiles }: WidgetRow): string {
+  const count = props.attachments?.[field.property]?.length ?? 0
+  return isFiles ? fileFieldLabel(field.label, count) : field.label
 }
 
 function onFieldUpdate(field: SectionEditField, value: unknown) {
@@ -248,10 +257,11 @@ defineExpose({
         v-for="(row, index) in widgetRows"
         :key="row.field.property"
         class="property-row"
+        :class="{ 'property-row--files': row.isFiles }"
         :data-property="row.field.property"
         :style="fieldSpanStyle(row.field.span)"
-        :field="{ id: row.field.property, label: row.field.label, type: 'text' }"
-        :stacked="row.isLong || row.isBlock"
+        :field="{ id: row.field.property, label: rowLabel(row), type: 'text' }"
+        :stacked="row.isLong || row.isBlock || row.isFiles"
       >
         <!-- Per-field affordances, as on PropertyDisplay: the host fills it
              with the comment indicator. `index` is the row's position among

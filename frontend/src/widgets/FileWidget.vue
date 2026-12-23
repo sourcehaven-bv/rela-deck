@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Plus, RefreshCw } from 'lucide-vue-next'
 import type { WidgetProps } from './types'
 import type { AttachmentInfo } from '@/types'
 import {
@@ -231,16 +232,58 @@ function onFileInput(event: Event) {
 }
 
 const dragOver = ref(false)
+
+function onDragOver(event: DragEvent) {
+  if (props.mode !== 'edit') return
+  event.preventDefault()
+  dragOver.value = canAdd.value && !busy.value
+}
+
+function onDragLeave(event: DragEvent) {
+  const root = event.currentTarget as HTMLElement
+  if (!root.contains(event.relatedTarget as Node | null)) dragOver.value = false
+}
+
+/**
+ * Takes a drop anywhere on the field. In edit mode it is taken even when
+ * nothing can be added: the browser would open the file in place of the page.
+ */
 function onDrop(event: DragEvent) {
+  if (props.mode !== 'edit') return
+  event.preventDefault()
   dragOver.value = false
-  if (!canAdd.value) return
+  if (!canAdd.value || busy.value) return
   const file = event.dataTransfer?.files?.[0]
   if (file) acceptFile(file)
 }
+
+const hintId = `${useId()}-hint`
+const replaces = computed(() => isSingle.value && files.value.length + staged.value.length > 0)
+const addLabel = computed(() => {
+  if (imageMode.value) {
+    return replaces.value ? t('widgets.file.imageReplace') : t('widgets.file.imageAdd')
+  }
+  return replaces.value ? t('widgets.file.replace') : t('widgets.file.add')
+})
+const addHint = computed(() => {
+  if (imageMode.value) return t('widgets.file.imageHint')
+  if (isSingle.value) return t('widgets.file.dropHint')
+  return `${t('widgets.file.dropHint')} ${t('widgets.file.maxHint', { n: maxCount.value })}`
+})
 </script>
 
 <template>
-  <div :id="id" class="file-widget">
+  <div
+    :id="id"
+    class="file-widget"
+    :class="{ 'is-dragover': dragOver }"
+    data-testid="file-widget"
+    role="group"
+    :aria-label="label"
+    @dragover="onDragOver"
+    @dragleave="onDragLeave"
+    @drop="onDrop"
+  >
     <!-- The current files (display in any mode), then the staged ones
          (create mode only). A staged file has nothing to download yet, so its
          card has no link, and its preview comes from a local object URL.
@@ -274,6 +317,7 @@ function onDrop(event: DragEvent) {
         :key="`staged-${i}`"
         class="file-item file-item-staged"
         :attachment="stagedCard(file, i)"
+        static
         removable
         @remove="unstageFileAt(i)"
       />
@@ -284,28 +328,21 @@ function onDrop(event: DragEvent) {
     }}</span>
 
     <!-- Add / replace control (edit mode, with room). -->
-    <div
-      v-if="canAdd"
-      class="file-dropzone"
-      :class="{ 'is-dragover': dragOver, 'is-busy': busy }"
-      @dragover.prevent="dragOver = true"
-      @dragleave.prevent="dragOver = false"
-      @drop.prevent="onDrop"
-    >
-      <label class="file-pick">
-        <input type="file" :accept="imageAccept" :disabled="busy" @change="onFileInput" />
-        <span>{{
-          isSingle && (files.length || staged.length)
-            ? t(imageMode ? 'widgets.file.imageReplace' : 'widgets.file.replace')
-            : t(imageMode ? 'widgets.file.imageAdd' : 'widgets.file.add')
-        }}</span>
+    <div v-if="canAdd" class="file-dropzone" :class="{ 'is-busy': busy }">
+      <label class="file-pick" :title="imageMode ? undefined : addHint">
+        <input
+          type="file"
+          class="rl-visually-hidden"
+          :accept="imageAccept"
+          :disabled="busy"
+          :aria-describedby="[describedBy, hintId].filter(Boolean).join(' ')"
+          :aria-invalid="invalid || undefined"
+          @change="onFileInput"
+        />
+        <component :is="replaces ? RefreshCw : Plus" :size="16" aria-hidden="true" />
+        <span>{{ addLabel }}</span>
       </label>
-      <span class="file-hint">{{
-        imageMode ? t('widgets.file.imageHint') : t('widgets.file.dragHint')
-      }}</span>
-      <span v-if="!isSingle" class="file-count">
-        {{ files.length + staged.length }} / {{ maxCount }}
-      </span>
+      <span :id="hintId" :class="imageMode ? 'file-hint' : 'rl-visually-hidden'">{{ addHint }}</span>
     </div>
 
     <!-- At capacity in multi mode: explain why no add control. -->
@@ -319,11 +356,19 @@ function onDrop(event: DragEvent) {
     </p>
 
     <!-- Upload progress. -->
-    <div v-if="busy && progress > 0" class="file-progress">
+    <div
+      v-if="busy && progress > 0"
+      class="file-progress"
+      role="progressbar"
+      :aria-label="t('widgets.file.uploading')"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      :aria-valuenow="Math.round(progress * 100)"
+    >
       <div class="file-progress-bar" :style="{ width: Math.round(progress * 100) + '%' }" />
     </div>
 
-    <p v-if="uploadError" class="file-error">{{ uploadError }}</p>
+    <p v-if="uploadError" class="file-error" role="alert">{{ uploadError }}</p>
   </div>
 </template>
 
@@ -332,34 +377,35 @@ function onDrop(event: DragEvent) {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  width: 100%;
+  min-width: 0;
+  border-radius: var(--rl-radius-md);
+}
+
+/* A surface tint, not a focus ring — stays translucent (see ConflictsView). */
+.file-widget.is-dragover {
+  outline: 2px dashed var(--rl-color-accent);
+  outline-offset: 4px;
+  background: color-mix(in srgb, var(--rl-color-accent) 6%, transparent);
 }
 
 .file-empty {
-  color: var(--text-muted, #6b7280);
+  color: var(--rl-color-text-muted);
   font-size: 14px;
   font-style: italic;
 }
 
 .file-edit-note {
   margin: 0;
-  color: var(--text-muted, #6b7280);
+  color: var(--rl-color-text-muted);
   font-size: 12px;
 }
 
 .file-dropzone {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px dashed var(--rl-color-border);
-  border-radius: 6px;
-  background: var(--rl-color-bg-raised);
-}
-
-/* A surface tint, not a focus ring — stays translucent (see ConflictsView). */
-.file-dropzone.is-dragover {
-  border-color: var(--rl-color-accent, #6366f1);
-  background: color-mix(in srgb, var(--rl-color-accent) 6%, transparent);
+  gap: 4px 12px;
 }
 
 .file-dropzone.is-busy {
@@ -368,28 +414,29 @@ function onDrop(event: DragEvent) {
 }
 
 .file-pick {
+  position: relative;
   display: inline-flex;
   align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 4px;
+  border-radius: var(--rl-radius-sm);
+  color: var(--rl-color-text-muted);
+  font-size: 14px;
+  font-weight: 400;
   cursor: pointer;
 }
 
-.file-pick input[type='file'] {
-  display: none;
+.file-pick:hover {
+  color: var(--rl-color-text);
 }
 
-.file-pick span {
-  color: var(--rl-color-accent, #6366f1);
-  font-size: 14px;
+.file-pick:focus-within {
+  outline: 2px solid var(--rl-color-focus);
 }
 
 .file-hint {
-  color: var(--text-muted, #6b7280);
-  font-size: 12px;
-}
-
-.file-count {
-  margin-left: auto;
-  color: var(--text-muted, #6b7280);
+  color: var(--rl-color-text-muted);
   font-size: 12px;
 }
 

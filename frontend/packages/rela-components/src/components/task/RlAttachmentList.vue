@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Attachment cards side by side, wrapping onto new rows as needed. */
+/** Attachment cards of equal width, wrapping onto new rows as needed; one column when narrow. */
 </script>
 
 <template>
@@ -8,8 +8,8 @@
 
 <style scoped>
 .rl-attachment-list {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
   gap: var(--rl-space-3);
 }
 </style>

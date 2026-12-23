@@ -287,6 +287,7 @@ describe('DynamicForm — attachments on create', () => {
     const b = textFile('b.txt')
     await stage(wrapper, 'evidence', a)
     await stage(wrapper, 'evidence', b)
+    expect(wrapper.find('label[for="field-evidence"]').text()).toMatch(/ · 2$/)
 
     await submit(wrapper)
 

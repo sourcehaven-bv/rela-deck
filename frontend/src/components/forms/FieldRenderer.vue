@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { FormFieldOrRelation, PropertyDef, AttachmentInfo, TransitionOption } from '@/types'
 import { defaultRegistry, defaultWidgetFor } from '@/widgets/registry'
+import { fileFieldLabel, showsFileCards } from '@/utils/fileField'
 import FieldShell from './FieldShell.vue'
 import type { RowIssue } from '@/widgets/types'
 import StatusControl from './StatusControl.vue'
@@ -49,6 +50,15 @@ const emit = defineEmits<{
 
 const fieldId = computed(() => `field-${props.field.property}`)
 const label = computed(() => props.field.label || props.field.property || '')
+const isFileField = computed(() => showsFileCards(props.propertyDef))
+const shellLabel = computed(() =>
+  isFileField.value
+    ? fileFieldLabel(
+        label.value,
+        (props.attachments?.length ?? 0) + (props.stagedFiles?.length ?? 0)
+      )
+    : label.value
+)
 const placeholder = computed(() => props.field.placeholder || '')
 const help = computed(() => props.field.help || props.propertyDef?.description || '')
 
@@ -75,8 +85,9 @@ const currentValue = computed(() => (props.value == null ? '' : String(props.val
 
 <template>
   <FieldShell
+    :class="{ 'form-field--files': isFileField }"
     :field-id="fieldId"
-    :label="label"
+    :label="shellLabel"
     :required="propertyDef?.required"
     :help="help"
     :hint="field.hint"
