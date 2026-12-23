@@ -27,6 +27,17 @@ updates:
     commit-message:
       prefix: "deps"
 
+  # The linter. An older x/tools cannot read the export data of a newer Go.
+  - package-ecosystem: gomod
+    directory: /tools/lint
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    commit-message:
+      prefix: "deps(lint)"
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
