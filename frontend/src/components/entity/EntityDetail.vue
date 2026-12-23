@@ -2071,7 +2071,8 @@ const bodyRepeatsHeading = computed(() => {
   const section = entryContentSection.value
   if (!section?.heading || !pageSettings.value.subtle_body_heading) return false
   const first = (section.content ?? '').split(/\r?\n/).find((line) => line.trim() !== '')
-  return /^#{1,6}\s+(.+)$/.exec(first ?? '')?.[1].trim() === section.heading.trim()
+  const heading = /^ {0,3}#{1,6}[ \t]+(.+)$/.exec(first ?? '')?.[1]
+  return heading?.replace(/[ \t]+#+[ \t]*$/, '').trim() === section.heading.trim()
 })
 const iconBar = computed(() => pageSettings.value.icon_bar === true && !hideActions)
 

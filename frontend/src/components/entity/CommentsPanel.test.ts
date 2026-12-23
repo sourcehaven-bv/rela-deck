@@ -354,6 +354,13 @@ describe('CommentsPanel suggestions (TKT-S5C0K3)', () => {
       w.unmount()
     })
 
+    it('offers no form on a page without a body', async () => {
+      const w = await mountBodyOnly(undefined)
+      expect(w.text()).toContain('looks wrong')
+      expect(w.find('.comment-form').exists()).toBe(false)
+      w.unmount()
+    })
+
     it('offers no form for a type that takes no comments', async () => {
       seedType({ commentable: false })
       const w = await mountPanel()

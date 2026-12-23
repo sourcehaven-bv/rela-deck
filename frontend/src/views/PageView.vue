@@ -60,6 +60,7 @@ import { useEntityPageEditing } from '@/composables/useEntityPageEditing'
 import { getEntity } from '@/api/entities'
 import { shouldDropHeldContent } from '@/api/errors'
 import { liveEntityPath } from '@/api/live'
+import { invalidateWhenVisible } from '@/composables/visibleRefetch'
 import { useLiveSubscription } from '@/composables/useLiveSubscription'
 import { entityKeys } from '@/queries/entities'
 import { usePageStore } from '@/stores/pages'
@@ -173,7 +174,7 @@ useLiveSubscription(
   () =>
     anchorType.value && anchorId.value ? liveEntityPath(anchorType.value, anchorId.value) : null,
   () =>
-    void queryCache.invalidateQueries({
+    void invalidateWhenVisible(queryCache, {
       key: entityKeys.detail(anchorType.value ?? '', anchorId.value ?? ''),
       exact: true,
     })

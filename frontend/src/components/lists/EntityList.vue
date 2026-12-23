@@ -24,6 +24,7 @@ import { liveListPath, liveListRowsPath } from '@/api/live'
 import { toBusyEntries } from '@/utils/busy'
 import { isToggleColumn } from '@/utils/toggleCell'
 import ListToggleCell from './ListToggleCell.vue'
+import { invalidateWhenVisible } from '@/composables/visibleRefetch'
 import { useLiveSubscription } from '@/composables/useLiveSubscription'
 import { beginOptimisticRemove } from '@/queries/optimisticList'
 import { filterStateToApiParams, toApiOperator } from '@/utils/filters'
@@ -835,7 +836,7 @@ useLiveSubscription(
     const params = config.group_by ? { ...queryParams.value, page: 1, per_page: 100 } : queryParams.value
     return liveListPath(config.entity, params)
   },
-  () => void queryCache.invalidateQueries({ key: listKey.value, exact: true })
+  () => void invalidateWhenVisible(queryCache, { key: listKey.value, exact: true })
 )
 watch(
   () => listQuery.data.value,

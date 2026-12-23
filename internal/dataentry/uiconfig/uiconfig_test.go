@@ -222,13 +222,11 @@ func TestTaskSection_Check(t *testing.T) {
 		{"no person column", section, []uiconf.ListColumn{title, status, due}, `relation "assigned" is not a column`},
 		{"no title column", section, []uiconf.ListColumn{status, due, person}, "no other column"},
 		{"editable column", section, []uiconf.ListColumn{title, {Property: "status", Render: "input"}, due, person}, "is editable"},
-		{"date of another type", TaskSection{Status: "status", Done: []string{"done"}, Date: "title"},
-			[]uiconf.ListColumn{title, status}, `"title" is not a date property`},
 		{"unknown done value", TaskSection{Status: "status", Done: []string{"done", "nope"}},
 			[]uiconf.ListColumn{title, status}, `"nope" is not a value of property "status"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := tc.section.Check(tc.columns, values, []string{"due"})
+			err := tc.section.Check(tc.columns, values)
 			if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
 				t.Errorf("Check = %v, want %q", err, tc.want)
 			}

@@ -115,10 +115,19 @@ export function useAnchoredPanel(
    * `focusout` handlers need this: once the panel is teleported it is no
    * longer a descendant of the trigger's root, so a `root.contains` check
    * alone reports every move into the panel as a move out of the overlay.
+   *
+   * A control in the panel can open a teleported panel of its own, such as the
+   * list of a multi-select. That panel belongs here too when the control names
+   * it with `aria-controls`.
    */
   function containsTarget(root: HTMLElement | null, target: Node | null): boolean {
     if (!target) return false
-    return Boolean(root?.contains(target)) || Boolean(panel.value?.contains(target))
+    const inside = (node: Node) =>
+      Boolean(root?.contains(node)) || Boolean(panel.value?.contains(node))
+    if (inside(target)) return true
+    const id = (target instanceof Element ? target : target.parentElement)?.closest('.rl-panel')?.id
+    if (!id) return false
+    return Array.from(document.querySelectorAll(`[aria-controls="${CSS.escape(id)}"]`)).some(inside)
   }
 
   /**

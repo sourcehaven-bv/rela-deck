@@ -272,6 +272,8 @@ describe('EntityDetail page layout', () => {
     ['\n\n# Beschrijving\nTekst', true],
     ['#Beschrijving\nTekst', false],
     ['#Beschrijving', false],
+    ['  ## Beschrijving ##\n\nTekst', true],
+    ['    ## Beschrijving\n\nTekst', false],
   ])('hides a first heading of the body that repeats its own: %j', async (content, hidden) => {
     const v = view()
     const body = v.sections.find((s) => s.heading === 'Beschrijving') as { content?: string }

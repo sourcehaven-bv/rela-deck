@@ -59,16 +59,11 @@ func unknownTaskSectionKeys(v any) []string {
 	return errs
 }
 
-// Check reports why s does not fit columns, the columns of its section,
-// values, the allowed values per property name, or dates, the date properties;
-// nil when it fits.
+// Check reports why s does not fit columns, the columns of its section, or
+// values, the allowed values per property name; nil when it fits.
 //
-// Nil: columns and values accepted, and fit no task section; dates accepted,
-// and fits only a section without a date.
-func (s TaskSection) Check(columns []uiconf.ListColumn, values map[string][]string, dates []string) error {
-	if s.Date != "" && !slices.Contains(dates, s.Date) {
-		return fmt.Errorf("date: %q is not a date property", s.Date)
-	}
+// Nil: columns and values accepted, and fit no task section.
+func (s TaskSection) Check(columns []uiconf.ListColumn, values map[string][]string) error {
 	for _, col := range columns {
 		if col.Render == "input" {
 			return fmt.Errorf("column %q is editable", col.Property)

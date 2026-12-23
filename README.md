@@ -167,7 +167,8 @@ The server refuses to start on an empty `card_footer`, a repeated name, and a
 `card_avatar` without `card_footer`. It cannot compare the names with the card
 at startup. When a name is not a field of the card, or means more than one, the
 server logs an error each time the page loads the configuration, and the board
-keeps its ordinary cards.
+keeps its ordinary cards. A `card_avatar` that seems to be of another type
+gives a warning only, because entity types can share a property name.
 
 ### Task sections
 
@@ -178,7 +179,9 @@ Further columns are not shown.
 
 - `status` is the property with the status, and `done` lists its values that
   mean "done". Both are required.
-- `date` is the property with the deadline, of type `date` or `datetime`. It leaves out the current year.
+- `date` is the property with the deadline, of type `date` or `datetime`. It
+  leaves out the current year. A property that seems to be of another type
+  gives a warning in the log.
 - `person` is a relation, shown by title.
 - `add_label` is the text of the add control. The section's `create:` decides
   whether there is one.

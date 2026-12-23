@@ -3,6 +3,7 @@ package dataentry
 import (
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 
 	"github.com/Sourcehaven-BV/rela-deck/internal/dataentry/uiconfig"
@@ -153,14 +154,15 @@ func boardsWire(
 ) map[string]boardWire {
 	out := map[string]boardWire{}
 	for id, b := range boards {
-		var files []string
+		var s uihost.SchemaSummary
 		if b.CardAvatar != "" {
-			files = propertiesOfType(schema(), "file")
+			s = schema()
 		}
-		if err := b.CheckCard(api.Kanbans[id].Card.Fields, files); err != nil {
+		if err := b.CheckCard(api.Kanbans[id].Card.Fields, slices.Collect(maps.Keys(propertyValues(s)))); err != nil {
 			slog.Error("dataentry: ui.deck.boards card layout not used", "board", id, "err", err)
 			b.CardFooter, b.CardAvatar = nil, ""
 		}
+		warnOtherType(s, "ui.deck.boards."+id+".card_avatar", b.CardAvatar, "file")
 		out[id] = boardWire(b)
 	}
 	return out
@@ -188,15 +190,16 @@ func propertyValues(schema uihost.SchemaSummary) map[string][]string {
 	return values
 }
 
-// propertiesOfType are the names of the properties of schema with one of types.
-func propertiesOfType(schema uihost.SchemaSummary, types ...string) []string {
-	var names []string
+// warnOtherType logs that property name, used by setting, has none of types.
+// It is no reason to refuse the setting: schema gives one type per name, also
+// when entity types declare the name with different types.
+func warnOtherType(schema uihost.SchemaSummary, setting, name string, types ...string) {
 	for _, p := range schema.Properties {
-		if slices.Contains(types, p.Type) {
-			names = append(names, p.Name)
+		if name != "" && p.Name == name && !slices.Contains(types, p.Type) {
+			slog.Warn("dataentry: property may have the wrong type", "setting", setting, "property", name,
+				"type", p.Type, "want", types)
 		}
 	}
-	return names
 }
 
 // relationsFromParent are the relation defaults of form id that fit it. The
@@ -256,7 +259,7 @@ func entityPagesWire(ui uiconfig.Config, api v1.Config, schema uihost.SchemaSumm
 func taskSectionsWire(
 	id string, sections map[string]uiconfig.TaskSection, api v1.Config, schema uihost.SchemaSummary,
 ) map[string]taskSectionWire {
-	values, dates := propertyValues(schema), propertiesOfType(schema, "date", "datetime")
+	values := propertyValues(schema)
 	var out map[string]taskSectionWire
 	for source, s := range sections {
 		err := fmt.Errorf("no view of the type has an ungrouped table section with source %q", source)
@@ -266,7 +269,7 @@ func taskSectionsWire(
 				if view.Entry.Type != id || sec.Source != source || !flat || err == nil {
 					continue
 				}
-				err = s.Check(sec.Columns, values, dates)
+				err = s.Check(sec.Columns, values)
 			}
 		}
 		if err != nil {
@@ -277,6 +280,7 @@ func taskSectionsWire(
 			out = map[string]taskSectionWire{}
 		}
 		out[source] = taskSectionWire(s)
+		warnOtherType(schema, "ui.deck.entity_pages."+id+".task_sections."+source+".date", s.Date, "date", "datetime")
 	}
 	return out
 }

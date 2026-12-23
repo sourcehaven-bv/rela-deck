@@ -2,7 +2,7 @@
 id: TKT-R3H8WL
 type: ticket
 title: Let a page finish its first load while changes come in
-kind: bug
+kind: enhancement
 priority: medium
 effort: xs
 started: "2026-12-23"

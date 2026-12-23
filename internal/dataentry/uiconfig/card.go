@@ -35,12 +35,12 @@ func validateCardLayout(at string, b Board) []string {
 }
 
 // CheckCard reports why the card settings of b do not fit fields, the fields
-// of the board's card, or files, the schema properties of type `file`; nil
+// of the board's card, or properties, the property names of the schema; nil
 // when they fit. A footer name must mean exactly one field, and one of them
 // at most is a person: a relation shown by title.
 //
-// Nil: fields and files accepted, and fit no card settings.
-func (b Board) CheckCard(fields []uiconf.KanbanCardField, files []string) error {
+// Nil: fields and properties accepted, and fit no card settings.
+func (b Board) CheckCard(fields []uiconf.KanbanCardField, properties []string) error {
 	people := 0
 	for _, name := range b.CardFooter {
 		var found []uiconf.KanbanCardField
@@ -69,8 +69,8 @@ func (b Board) CheckCard(fields []uiconf.KanbanCardField, files []string) error 
 	if people == 0 {
 		return errors.New("card_avatar: card_footer has no relation shown by title")
 	}
-	if !slices.Contains(files, b.CardAvatar) {
-		return fmt.Errorf("card_avatar: %q is not a property of type file", b.CardAvatar)
+	if !slices.Contains(properties, b.CardAvatar) {
+		return fmt.Errorf("card_avatar: %q is not a property", b.CardAvatar)
 	}
 	return nil
 }

@@ -7,6 +7,7 @@ import { useEntitiesStore, useSchemaStore, useUIStore } from '@/stores'
 import { listAllEntities, getEntity, getErrorMessage } from '@/api'
 import { entityKeys } from '@/queries/entities'
 import { liveListPath } from '@/api/live'
+import { invalidateWhenVisible } from '@/composables/visibleRefetch'
 import { useLiveSubscription } from '@/composables/useLiveSubscription'
 import { beginOptimistic, rollbackOptimistic, settleOptimistic } from '@/queries/optimisticList'
 import type {
@@ -341,7 +342,7 @@ useLiveSubscription(
     return liveListPath(config.entity, { ...boardParams.value, page: 1, per_page: 100 })
   },
   () =>
-    void queryCache.invalidateQueries({
+    void invalidateWhenVisible(queryCache, {
       key: entityKeys.listParams(kanbanConfig.value?.entity ?? '', boardParams.value),
       exact: true,
     })

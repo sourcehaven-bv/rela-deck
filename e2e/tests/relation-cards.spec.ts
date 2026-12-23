@@ -97,8 +97,8 @@ test.describe("Relation Cards", () => {
 
     const tagged = rc.widgetByLabel("tagged").first();
     await expect(tagged).toBeVisible();
+    await expect.poll(() => rc.cardCount(tagged)).toBeGreaterThanOrEqual(1);
     const before = await rc.cardCount(tagged);
-    expect(before).toBeGreaterThanOrEqual(1);
 
     await rc.clickRemoveFirstCardIn(tagged);
     expect(await rc.cardCount(tagged)).toBe(before - 1);

@@ -5,6 +5,7 @@ import RlMultiSelect from './RlMultiSelect.vue'
 import RlTag from '../common/RlTag.vue'
 import RlButton from '../common/RlButton.vue'
 import RlModal from '../overlay/RlModal.vue'
+import RlPopover from '../overlay/RlPopover.vue'
 
 const options = [
   { value: 'design', label: 'Design' },
@@ -336,5 +337,38 @@ export const InsideDialog: Story = {
     await expect(document.querySelector('.rl-modal')).not.toBeNull()
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(document.querySelector('.rl-modal')).toBeNull())
+  },
+}
+
+/** In a popover, such as a filter menu, picking a value leaves the popover open. */
+export const InPopover: Story = {
+  render: () => ({
+    components: { RlButton, RlMultiSelect, RlPopover },
+    setup: () => ({ options, value: ref<string[]>([]) }),
+    template: `
+      <div style="padding-bottom:320px">
+        <RlPopover title="Filters" align="start">
+          <template #trigger="{ toggle, attrs }">
+            <RlButton v-bind="attrs" @click="toggle">Filter</RlButton>
+          </template>
+          <RlMultiSelect v-model="value" label="Labels" :options="options" />
+        </RlPopover>
+      </div>`,
+  }),
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Filter' }))
+    const popover = await waitFor(() => document.querySelector<HTMLElement>('.rl-panel--popover')!)
+    await waitFor(() => expect(popover).toBeVisible())
+    await userEvent.click(popover.querySelector('.rl-multi__trigger')!)
+    const list = () => document.querySelector<HTMLElement>('.rl-panel--options')
+    await waitFor(() => expect(list()).toBeVisible())
+    await userEvent.click(list()!.querySelectorAll('label')[1])
+    await waitFor(() => expect(popover.querySelector('.rl-multi__trigger')).toHaveTextContent('Frontend'))
+    await expect(popover).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(list()).toBeNull())
+    await expect(popover).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(document.querySelector('.rl-panel--popover')).toBeNull())
   },
 }

@@ -65,6 +65,8 @@ const expanded = ref(page.value?.comments_open === true)
 
 /** New comments go on the body, so the panel offers nothing else to put one on. */
 const bodyOnly = computed(() => page.value?.body_comments_only === true)
+/** False on a page that comments on the body only and shows no body. */
+const canAdd = computed(() => !bodyOnly.value || props.bodySectionId !== undefined)
 
 /**
  * The body as a whole. The server has no anchor kind for that, and a text
@@ -351,9 +353,9 @@ watch(
 
       <div v-else class="comments-state">{{ t('comments.noComments') }}</div>
 
-      <!-- Always offered: whether this user may post is the server's call, and
-           a hidden box would misreport a permission we have not been told. -->
-      <form class="comment-form" @submit.prevent="submit">
+      <!-- Offered to everyone: whether this user may post is the server's call,
+           and a hidden box would misreport a permission we have not been told. -->
+      <form v-if="canAdd" class="comment-form" @submit.prevent="submit">
         <p v-if="bodyOnly" :id="hintId" class="comment-hint">{{ t('comments.bodyOnlyHint') }}</p>
         <select
           v-else
@@ -442,7 +444,7 @@ watch(
   padding: 2px 8px;
   border-radius: 10px;
   background: var(--rl-color-accent);
-  color: var(--accent-contrast-text, #fff);
+  color: var(--rl-color-text-inverse);
 }
 
 .comments-state {

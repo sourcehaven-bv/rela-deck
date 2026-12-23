@@ -164,7 +164,8 @@ func TestConfigRoute_CardLayout(t *testing.T) {
 	}
 	got, err := json.Marshal(newDeckWire(ui, api, func() uihost.SchemaSummary {
 		return uihost.SchemaSummary{EntityTypes: []string{"project", "task"}, Properties: []uihost.PropertySummary{
-			{Name: "mark", Values: []string{"mark_1"}}, {Name: "photo", Type: "file"},
+			{Name: "mark", Values: []string{"mark_1"}}, // As when another entity type has a text property named photo.
+			{Name: "photo", Type: "string"},
 		}}
 	}))
 	if err != nil {
@@ -231,7 +232,8 @@ func TestConfigRoute_DeckTaskSections(t *testing.T) {
 	got, err := json.Marshal(newDeckWire(ui, api, func() uihost.SchemaSummary {
 		return uihost.SchemaSummary{EntityTypes: []string{"todo", "crm.todo"}, Properties: []uihost.PropertySummary{
 			{Name: "status", Values: []string{"open", "done"}},
-			{Name: "due", Type: "date"},
+			// As when another entity type has a text property named due.
+			{Name: "due", Type: "string"},
 		}}
 	}))
 	if err != nil {
