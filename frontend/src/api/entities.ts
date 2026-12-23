@@ -73,7 +73,11 @@ export async function listRows(
   params?: ListParams,
   signal?: AbortSignal
 ): Promise<ListResponse<Entity>> {
-  return api.get<ListResponse<Entity>>(listRowsPath(listId), params as Record<string, unknown>, signal)
+  return api.get<ListResponse<Entity>>(
+    listRowsPath(listId),
+    params as Record<string, unknown>,
+    signal
+  )
 }
 
 /** The path of listRows(listId). */
@@ -500,6 +504,18 @@ export async function getTemplates(entityType: string): Promise<Template[]> {
   return api.get<Template[]>(`/_templates/${entityType}`)
 }
 
+/**
+ * Encodes an entity ID or address, or a relation name, as one path segment, so
+ * a value cannot reach another endpoint. The `@` of an address (`ID@face`)
+ * stays as it is. A dot segment survives encoding, so it is refused.
+ */
+function pathSegment(value: string): string {
+  if (value === '' || value === '.' || value === '..') {
+    throw new Error(`invalid path segment "${value}"`)
+  }
+  return encodeURIComponent(value).replaceAll('%40', '@')
+}
+
 export async function createRelation(
   type: string,
   entityId: string,
@@ -515,7 +531,10 @@ export async function createRelation(
   if (direction === 'incoming') {
     body.direction = direction
   }
-  return api.post(`/${getPlural(type)}/${entityId}/relations/${relationName}`, body)
+  return api.post(
+    `/${getPlural(type)}/${pathSegment(entityId)}/relations/${pathSegment(relationName)}`,
+    body
+  )
 }
 
 /**
@@ -538,7 +557,9 @@ export async function getAllEntityRelations(
   // `entityId` is the ADDRESS (`POL-1@draft`), never a bare id plus a world:
   // a content-scoped relation belongs to one face, and this sub-resource
   // refuses `?world=` (422), so the face must ride the path.
-  return api.get<Record<string, RelationEntry[]>>(`/${getPlural(type)}/${entityId}/relations`)
+  return api.get<Record<string, RelationEntry[]>>(
+    `/${getPlural(type)}/${pathSegment(entityId)}/relations`
+  )
 }
 
 export async function getEntityRelations(
@@ -549,7 +570,7 @@ export async function getEntityRelations(
 ): Promise<RelationEntry[]> {
   const params = direction === 'incoming' ? { direction } : undefined
   return api.get<RelationEntry[]>(
-    `/${getPlural(type)}/${entityId}/relations/${relationName}`,
+    `/${getPlural(type)}/${pathSegment(entityId)}/relations/${pathSegment(relationName)}`,
     params
   )
 }
@@ -562,10 +583,13 @@ export async function updateRelationProperties(
   meta: Record<string, unknown>,
   direction?: string
 ): Promise<void> {
-  return api.patch(`/${getPlural(type)}/${entityId}/relations/${relationName}/${targetId}`, {
-    meta,
-    ...(direction === 'incoming' ? { direction } : {}),
-  })
+  return api.patch(
+    `/${getPlural(type)}/${pathSegment(entityId)}/relations/${pathSegment(relationName)}/${pathSegment(targetId)}`,
+    {
+      meta,
+      ...(direction === 'incoming' ? { direction } : {}),
+    }
+  )
 }
 
 /**
@@ -583,10 +607,13 @@ export async function moveRelation(
   position: RelationPosition,
   direction?: string
 ): Promise<void> {
-  return api.patch(`/${getPlural(type)}/${entityId}/relations/${relationName}/${targetId}`, {
-    position,
-    ...(direction === 'incoming' ? { direction } : {}),
-  })
+  return api.patch(
+    `/${getPlural(type)}/${pathSegment(entityId)}/relations/${pathSegment(relationName)}/${pathSegment(targetId)}`,
+    {
+      position,
+      ...(direction === 'incoming' ? { direction } : {}),
+    }
+  )
 }
 
 /**
@@ -615,7 +642,9 @@ export async function deleteRelation(
   direction?: string
 ): Promise<void> {
   const query = direction === 'incoming' ? `?direction=${direction}` : ''
-  return api.delete(`/${getPlural(type)}/${entityId}/relations/${relationName}/${targetId}${query}`)
+  return api.delete(
+    `/${getPlural(type)}/${pathSegment(entityId)}/relations/${pathSegment(relationName)}/${pathSegment(targetId)}${query}`
+  )
 }
 
 /**

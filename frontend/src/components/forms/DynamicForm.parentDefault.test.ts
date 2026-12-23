@@ -7,7 +7,7 @@ import { setActivePinia, createPinia } from 'pinia'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { useSchemaStore, useEntitiesStore } from '@/stores'
 import DynamicForm from './DynamicForm.vue'
-import { getEntityRelations, getTemplates } from '@/api'
+import { createRelation, getEntityRelations, getTemplates } from '@/api'
 import { ApiError } from '@/api/errors'
 import type { Entity, RelationEntry } from '@/types'
 
@@ -137,6 +137,21 @@ describe('DynamicForm relation default from the parent', () => {
     expect(chips(wrapper).join()).toContain('P-1')
   })
 
+  it.each(['..', '.', '', '../../_admin', 'INIT-1/../x', 'INIT-1\\x', 'INIT-1?x=1', 'INIT-1#x'])(
+    'opens without a link when the page address names the peer %j',
+    async (peer) => {
+      routeQuery.value = { link_relation: 'part_of', link_peer: peer, link_as: 'from' }
+      const { wrapper, create } = await mountForm({ embedded: false, embeddedLink: undefined })
+      expect(getEntityRelations).not.toHaveBeenCalled()
+      expect(chips(wrapper)).toEqual([])
+
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+      expect(create).toHaveBeenCalled()
+      expect(createRelation).not.toHaveBeenCalled()
+    }
+  )
+
   it('takes the type of a parent without an id prefix from the link relation', async () => {
     await mountForm({ embeddedLink: { ...LINK, peer: 'plain' } })
     expect(getEntityRelations).toHaveBeenCalledWith('initiative', 'plain', 'owns', 'incoming')
@@ -188,8 +203,16 @@ describe('DynamicForm relation default from the parent', () => {
   })
 
   it.each([
-    ['refused', () => Promise.reject(new ApiError(403, { title: 'no', status: 403 } as never))],
-    ['missing', () => Promise.reject(new ApiError(404, { title: 'no', status: 404 } as never))],
+    [
+      'refused',
+      () =>
+        Promise.reject(new ApiError('no', { kind: 'http', status: 403, original: null } as never)),
+    ],
+    [
+      'missing',
+      () =>
+        Promise.reject(new ApiError('no', { kind: 'http', status: 404, original: null } as never)),
+    ],
     ['without an owner', () => Promise.resolve([])],
     ['owned by a person the field does not offer', () => Promise.resolve([owner('P-77')])],
     ['with more owners than the field takes', () => Promise.resolve([owner('P-1'), owner('P-2')])],

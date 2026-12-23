@@ -15,6 +15,7 @@ import { useSchemaStore, useEntitiesStore, useUIStore } from '@/stores'
 import { isCancelledFetch } from '@/api/errors'
 import { propertyOfPointer, rowIssuesByProperty } from '@/widgets/rowIssues'
 import type { RowIssue } from '@/widgets/types'
+import { isLinkPeer } from '@/utils/createLink'
 import { readReturnTo } from '@/utils/returnPath'
 import { pageTabPath, readFromPage } from '@/utils/pageContext'
 import { useWorld } from '@/composables/useWorld'
@@ -778,7 +779,7 @@ function initializeDefaults() {
         queryRels[relType] = []
       }
       queryRels[relType].push(value)
-    } else if (key === 'link_relation' && typeof query.link_peer === 'string') {
+    } else if (key === 'link_relation' && isLinkPeer(query.link_peer)) {
       linkParams.value = {
         relation: value,
         peer: query.link_peer,
