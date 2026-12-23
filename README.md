@@ -64,7 +64,13 @@ ui:
         compact_header: true
         comments_open: true
         task_sections:
-          subtasks: { status: status, done: [done], date: due, person: assigned, add_label: Add subtask, add_own_type: true }
+          subtasks:
+            status: status
+            done: [done]
+            date: due
+            person: assigned
+            add_label: Add subtask
+            add_own_type: true
       project: { single_column: true, subtle_body_heading: true, icon_bar: true }
     dot_colors: { green: "#24C067", red: "#F64644" }
     forms:
