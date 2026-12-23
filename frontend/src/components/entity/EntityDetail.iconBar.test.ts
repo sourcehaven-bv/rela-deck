@@ -264,4 +264,17 @@ describe('EntityDetail page layout', () => {
     expect(w.findAll('h2.section-heading--subtle').map((h) => h.text())).toEqual(['Beschrijving'])
     expect(w.findAll('h2').map((h) => h.text())).toContain('Andere')
   })
+
+  it.each([
+    ['## Beschrijving\n\nTekst', true],
+    ['## Iets anders\n\nTekst', false],
+    ['Beschrijving\n\nTekst', false],
+  ])('hides a first heading of the body that repeats its own: %j', async (content, hidden) => {
+    const v = view()
+    const body = v.sections.find((s) => s.heading === 'Beschrijving') as { content?: string }
+    body.content = content
+    fetchViewMock.mockResolvedValue(v)
+    const w = await mountDetail({ subtle_body_heading: true })
+    expect(w.find('.content-body--repeats-heading').exists()).toBe(hidden)
+  })
 })

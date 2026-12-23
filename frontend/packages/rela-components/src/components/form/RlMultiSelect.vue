@@ -342,6 +342,8 @@ function onFocusout(event: FocusEvent) {
   width: max-content;
   max-width: 100%;
   padding: var(--rl-space-1) var(--rl-space-2);
+  /* Lines the values up with the fields around it, whose text has no box. */
+  margin-left: calc(-1 * var(--rl-space-2) - 1px);
   /* Transparent rather than absent, so the box does not change size when the
      border appears and shift the values under the pointer. */
   border: 1px solid transparent;

@@ -253,7 +253,6 @@ export const useUIStore = defineStore('ui', () => {
     }
   }
 
-  /** Sets the factor the build puts on every text size (fontScale.ts). */
   function applyFontScale(scale?: number) {
     const style = document.documentElement.style
     if (scale === undefined) style.removeProperty('--rela-font-scale')

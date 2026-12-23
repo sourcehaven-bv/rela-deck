@@ -23,6 +23,7 @@
 /* On a tab of an entity's page, where the text only repeats what the tab shows.
    The mix keeps at least 4.5:1 on the page background. */
 .view-info--note {
+  margin-bottom: 0;
   color: color-mix(in srgb, var(--rl-color-text-muted) 82%, var(--rl-color-bg));
   font-size: 13px;
   text-align: right;

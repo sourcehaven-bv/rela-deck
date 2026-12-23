@@ -29,7 +29,8 @@ the menu.
 a fixed width, and its value at the right, whatever its `span`. Up to 640px the
 layout is that of any other page. Fields of related entities do not change.
 2. With `subtle_body_heading`, the heading is an `h2` of regular weight, muted
-color and label size. Other headings do not change.
+color and label size. A first heading in the body with the same text is hidden.
+Other headings do not change.
 3. With `icon_bar`, the bar holds copy link, attachments, edit, "⋯" and
 collapse, with a line below it, and the title follows. There is no back link,
 position, list name or previous or next button.

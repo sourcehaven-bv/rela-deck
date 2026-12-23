@@ -60,6 +60,7 @@ import { shouldDeferToBrowser } from '@/utils/openIntent'
 import { usePhoneScreen } from '@/composables/usePhoneScreen'
 import { useI18n } from 'vue-i18n'
 import { apiUrl } from '@/api/base'
+import { bootMeta } from '@/i18n/bootMeta'
 import { createPile } from '@/api/piles'
 import { workspaceReadOnly } from '@/api/workspaceReadOnly'
 
@@ -83,7 +84,10 @@ const appName = computed(() => sidebarAppName.value || schemaStore.app.name)
 
 // Logo lives on the schema store so SettingsView can update it after
 // upload/remove without a sidebar refetch.
-const logoUrl = computed(() => schemaStore.logoUrl)
+// Without an upload, the configured `app.logo`.
+const logoUrl = computed(() =>
+  schemaStore.logoUrl ? apiUrl(schemaStore.logoUrl) : bootMeta('rela-app-logo')
+)
 
 /*
  * The pinned entries, the config groups and the custom apps, as one nav model.
@@ -578,7 +582,7 @@ async function handleAction(item: SidebarItem, ev?: Event) {
       <ProjectSwitcher />
       <SpaceSwitcher :app-name="appName">
         <template v-if="logoUrl" #logo>
-          <img :src="apiUrl(logoUrl)" :alt="appName" class="logo-img" />
+          <img :src="logoUrl" :alt="appName" class="logo-img" />
         </template>
       </SpaceSwitcher>
       <WorldSwitcher />

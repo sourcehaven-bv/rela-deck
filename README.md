@@ -100,6 +100,7 @@ ui:
   panel. This is a display setting: the API still accepts them.
   `single_column` puts each field on its own line, label left and value right.
   `subtle_body_heading` shows the heading of the body as small grey text.
+  A first heading in the body with the same text is then hidden.
   `icon_bar` replaces the navigation bar and the header buttons with one bar of
   icons: copy link, attachments, edit, "⋯" and collapse. The "⋯" menu holds
   every other action, and previous and next. Collapse returns to where the

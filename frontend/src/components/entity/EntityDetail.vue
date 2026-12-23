@@ -2059,6 +2059,13 @@ const compactOverflowActions = computed(() =>
 
 // `ui.deck.entity_pages.<type>`: the layout an operator chose for this type.
 const pageSettings = computed(() => schemaStore.deck.entity_pages?.[entityType] ?? {})
+/** Whether the body's first line is the heading that is drawn subtly above it. */
+const bodyRepeatsHeading = computed(() => {
+  const section = entryContentSection.value
+  if (!section?.heading || !pageSettings.value.subtle_body_heading) return false
+  const first = (section.content ?? '').trimStart().split('\n', 1)[0]
+  return first.replace(/^#{1,6}\s+/, '#').trim() === `#${section.heading.trim()}`
+})
 const iconBar = computed(() => pageSettings.value.icon_bar === true && !hideActions)
 
 /**
@@ -3331,6 +3338,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
                       }
                     "
                     class="content-body md-body"
+                    :class="{ 'content-body--repeats-heading': bodyRepeatsHeading }"
                     :data-comment-source="entryContentSection.content || ''"
                     @click="contentClick"
                     v-html="renderedEntryContent"
@@ -4214,6 +4222,11 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
   font-size: var(--rl-font-size-md);
   font-weight: 400;
   color: var(--rl-color-text-muted);
+}
+
+/* The body opens with the heading that is already drawn above it. */
+.content-body--repeats-heading > :deep(:first-child) {
+  display: none;
 }
 
 .section-heading--subtle .cb-stats {
