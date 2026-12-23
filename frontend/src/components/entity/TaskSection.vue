@@ -55,8 +55,8 @@ function header(index: number): string {
     class="task-section"
     :aria-labelledby="section.heading ? headingId : undefined"
   >
-    <h2 v-if="section.heading" :id="headingId" class="task-section__heading">
-      {{ section.heading }} · {{ rows.length }}
+    <h2 v-if="section.heading" class="task-section__heading">
+      <span :id="headingId">{{ section.heading }}</span> · {{ rows.length }}
     </h2>
     <p v-if="rows.length === 0" class="task-section__empty">
       {{ section.emptyMessage || t('entity.noItems') }}

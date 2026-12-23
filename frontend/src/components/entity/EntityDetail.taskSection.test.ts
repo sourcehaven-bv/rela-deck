@@ -147,6 +147,8 @@ describe('EntityDetail task section', () => {
   it('shows the count, the status, the title link, the date and the person', async () => {
     const w = await show(section())
     expect(w.find('.task-section h2').text()).toBe('Subtasks · 2')
+    const name = w.find('.task-section').attributes('aria-labelledby')
+    expect(w.find(`#${name}`).text()).toBe('Subtasks')
     const [done, open] = taskRows(w)
     expect(done.find('[role="img"]').attributes('aria-label')).toBe('Finished')
     expect(done.find('.lucide-check').exists()).toBe(true)
