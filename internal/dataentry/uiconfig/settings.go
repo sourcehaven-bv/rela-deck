@@ -43,6 +43,14 @@ type EntityPage struct {
 	CompactHeader bool `yaml:"compact_header"`
 	// CommentsOpen opens the comment panel with the page.
 	CommentsOpen bool `yaml:"comments_open"`
+	// SingleColumn puts every field on a line of its own, its label at the
+	// left and its value at the right.
+	SingleColumn bool `yaml:"single_column"`
+	// SubtleBodyHeading draws the heading of the body as a label.
+	SubtleBodyHeading bool `yaml:"subtle_body_heading"`
+	// IconBar replaces the navigation bar and the header buttons with one bar
+	// of icons above the title.
+	IconBar bool `yaml:"icon_bar"`
 }
 
 // Form is `ui.deck.forms.<form>:`.
@@ -72,7 +80,7 @@ var DotColorNames = []string{"grey", "red", "orange", "green", "blue", "purple"}
 var (
 	boardKeys      = []string{"hide_card_ids", "add_label"}
 	listKeys       = []string{"listed_groups_only", "add_label"}
-	entityPageKeys = []string{"compact_header", "comments_open"}
+	entityPageKeys = []string{"compact_header", "comments_open", "single_column", "subtle_body_heading", "icon_bar"}
 	formKeys       = []string{"template_label"}
 	checklistKeys  = []string{"dashboard", "list", "property", "done", "date"}
 )

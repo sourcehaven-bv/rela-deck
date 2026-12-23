@@ -74,6 +74,10 @@ func TestValidate_UIDeck(t *testing.T) {
 		{"font scale zero", "ui: {deck: {font_scale: 0}}", "ui.deck.font_scale: must be from 0.8 to 1.5"},
 		{"font scale not a number", "ui: {deck: {font_scale: .nan}}", "ui.deck.font_scale: must be from 0.8 to 1.5"},
 		{"font scale text", "ui: {deck: {font_scale: big}}", "ui.deck.font_scale:"},
+		{"entity page layout", "ui: {deck: {hide_changes: true, entity_pages: {crm.todo: " +
+			"{single_column: true, subtle_body_heading: true, icon_bar: true}}}}", ""},
+		{"entity page layout wrong type", "ui: {deck: {entity_pages: {crm.todo: {icon_bar: maybe}}}}", "ui.deck.entity_pages:"},
+		{"hide changes wrong type", "ui: {deck: {hide_changes: maybe}}", "ui.deck.hide_changes:"},
 		{"unknown board", "ui: {deck: {boards: {nope: {hide_card_ids: true}}}}",
 			`ui.deck.boards: references unknown kanban "nope"`},
 		{"board unknown key", "ui: {deck: {boards: {work: {hide_ids: true}}}}",

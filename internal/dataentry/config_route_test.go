@@ -104,8 +104,8 @@ func TestConfigRoute_Errors(t *testing.T) {
 // out while the rest is served.
 func TestConfigRoute_Deck(t *testing.T) {
 	cfg := configFrom(t, "ui:\n  deck:\n    boards: {work: {hide_card_ids: true, add_label: Add task}}\n"+
-		"    lists: {todos: {listed_groups_only: true}}\n    font_scale: 1.07\n"+
-		"    entity_pages: {crm.todo: {compact_header: true}, gone: {compact_header: true}}\n    dot_colors: {red: \"#F64644\"}\n"+
+		"    lists: {todos: {listed_groups_only: true}}\n    font_scale: 1.07\n    hide_changes: true\n"+
+		"    entity_pages: {crm.todo: {compact_header: true, single_column: true, subtle_body_heading: true, icon_bar: true}, gone: {compact_header: true}}\n    dot_colors: {red: \"#F64644\"}\n"+
 		"    forms: {new_todo: {template_label: Soort}}\n    checklists:\n"+
 		"      - {dashboard: mine, list: todos, property: status, done: done, date: due}\n"+
 		"      - {list: todos, property: status, done: done}\n"+
@@ -135,10 +135,10 @@ func TestConfigRoute_Deck(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	want := `{"boards":{"work":{"hide_card_ids":true,"add_label":"Add task"}},"entity_pages":{"crm.todo":{"compact_header":true}},` +
+	want := `{"boards":{"work":{"hide_card_ids":true,"add_label":"Add task"}},"entity_pages":{"crm.todo":{"compact_header":true,"single_column":true,"subtle_body_heading":true,"icon_bar":true}},` +
 		`"dot_colors":{"red":"#F64644"},"forms":{"new_todo":{"template_label":"Soort"}},` +
 		`"checklists":[{"dashboard":"mine","list":"todos","property":"status","done":"done","date":"due"}],` +
-		`"lists":{"todos":{"listed_groups_only":true}},"font_scale":1.07}`
+		`"lists":{"todos":{"listed_groups_only":true}},"font_scale":1.07,"hide_changes":true}`
 	if string(got.Deck) != want {
 		t.Errorf("deck = %s, want %s", got.Deck, want)
 	}

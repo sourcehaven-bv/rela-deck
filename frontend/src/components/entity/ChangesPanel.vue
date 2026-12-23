@@ -23,7 +23,8 @@ import {
 // The audit records of the entity face on screen (TKT-X1ZFO04), newest
 // first. The server gates every record, so this renders what it is sent.
 // Self-gating: absent unless the sidebar says a database audit log is wired,
-// and absent where `header_buttons.history` hides the history (BUG-XR1DUQA).
+// and absent where `header_buttons.history` hides the history (BUG-XR1DUQA) or
+// `ui.deck.hide_changes` hides this list alone.
 // It names fields, relations and entities by label and title, as the rest of
 // the page does; the raw audit values stay in the operators' audit log.
 
@@ -42,7 +43,10 @@ const { t } = useI18n()
 const { worldParam } = useWorld()
 const schemaStore = useSchemaStore()
 
-const enabled = computed(() => schemaStore.auditChanges && schemaStore.headerButtons.history)
+const enabled = computed(
+  () =>
+    schemaStore.auditChanges && schemaStore.headerButtons.history && !schemaStore.deck.hide_changes
+)
 const titles = ref<Record<string, string>>({})
 const schema: ChangeSchema = {
   entityType: (name) => schemaStore.getEntityType(name),

@@ -12,12 +12,25 @@ export interface DeckSettings {
   /** Multiplies every text size; see fontScale.ts. */
   font_scale?: number
   /** By entity type. */
-  entity_pages?: Record<string, { compact_header?: boolean; comments_open?: boolean }>
+  entity_pages?: Record<string, EntityPageSettings>
+  /** Leaves the change list off every entity page. */
+  hide_changes?: boolean
   /** `#rrggbb` per status dot color; read by RlStatusDot, in light mode only. */
   dot_colors?: Partial<Record<DotColorName, string>>
   /** By form id. */
   forms?: Record<string, { template_label?: string }>
   checklists?: ChecklistConfig[]
+}
+
+interface EntityPageSettings {
+  compact_header?: boolean
+  comments_open?: boolean
+  /** Every field on its own line, label left and value right. */
+  single_column?: boolean
+  /** The body's heading drawn as a label. */
+  subtle_body_heading?: boolean
+  /** One bar of icons in place of the navigation bar and the header buttons. */
+  icon_bar?: boolean
 }
 
 export type DotColorName = 'grey' | 'red' | 'orange' | 'green' | 'blue' | 'purple'

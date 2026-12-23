@@ -59,6 +59,18 @@ describe('ChangesPanel', () => {
     expect(wrapper.find('.changes-panel').exists()).toBe(false)
   })
 
+  it('stays hidden and fetches nothing with ui.deck.hide_changes', async () => {
+    const store = useSchemaStore()
+    store.setAudit({ changes: true, global: false })
+    store.deck = { hide_changes: true }
+    const wrapper = mountPanel()
+    await flushPromises()
+    await wrapper.setProps({ revision: 2 })
+    await flushPromises()
+    expect(getChangesMock).not.toHaveBeenCalled()
+    expect(wrapper.find('.changes-panel').exists()).toBe(false)
+  })
+
   it('names relations, fields and entities by label and title', async () => {
     const store = useSchemaStore()
     store.setAudit({ changes: true, global: false })

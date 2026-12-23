@@ -52,8 +52,10 @@ ui:
     lists:
       task_list: { listed_groups_only: true, add_label: Add task }
     font_scale: 1.07
+    hide_changes: true
     entity_pages:
       task: { compact_header: true, comments_open: true }
+      project: { single_column: true, subtle_body_heading: true, icon_bar: true }
     dot_colors: { green: "#24C067", red: "#F64644" }
     forms:
       create_task: { template_label: Kind }
@@ -67,9 +69,19 @@ ui:
   `group_by.groups`, in that order. Another value gets a group at the end
   when a row has it. `add_label` is the text of the add control.
 - `font_scale`: multiplies every text size, from 0.8 to 1.5.
+- `hide_changes`: leaves the "Changes" block off every entity page. The history
+  is still recorded, and "History" stays in the "⋯" menu. To hide that too, use
+  `header_buttons.history`.
 - `entity_pages`: per entity type, `compact_header` shows Edit as an icon and
   moves the other actions, command buttons included, into the "⋯" menu.
   `comments_open` opens the comments panel.
+  `single_column` puts each field on its own line, label left and value right.
+  `subtle_body_heading` shows the heading of the body as small grey text.
+  `icon_bar` replaces the navigation bar and the header buttons with one bar of
+  icons: copy link, attachments, edit, "⋯" and collapse. The "⋯" menu holds
+  every other action, and previous and next. Collapse returns to where the
+  reader came from, with the entity open in the side panel if that page has
+  one. `icon_bar` makes `compact_header` superfluous.
 - `dot_colors`: the color of the status dots, as a quoted `#rrggbb`. The
   names are `grey`, `red`, `orange`, `green`, `blue` and `purple`. Badges
   keep their color. Dark mode keeps the standard dots.
