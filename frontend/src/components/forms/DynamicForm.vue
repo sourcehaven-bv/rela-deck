@@ -51,7 +51,8 @@ import type {
   Mention,
   TaskItemConversionOffer,
 } from '@/types'
-import { getTemplates, createRelation, dryRunCreateEntity, ApiError, getErrorMessage } from '@/api'
+import { getTemplates, createRelation, dryRunCreateEntity, ApiError } from '@/api'
+import { formErrorMessage, relationLabel } from './formErrorMessage'
 import { useStagedFiles } from './useStagedFiles'
 import { workspaceReadOnly } from '@/api/workspaceReadOnly'
 import type { RelationCardState } from './RelationCards.vue'
@@ -2109,7 +2110,7 @@ async function handleSubmit(mode: SubmitMode = 'navigate') {
       errors.value = next
       uiStore.error(t('form.validation.fixErrors'))
     } else {
-      uiStore.error(getErrorMessage(err, t('form.saveEntityFailed')))
+      uiStore.error(saveErrorMessage(err, t('form.saveEntityFailed')))
     }
     // A refusal (4xx) is an answer, shown to the user; only an unexpected
     // failure (no response, or 5xx) is logged (BUG-UZGMHIK).
@@ -2118,6 +2119,12 @@ async function handleSubmit(mode: SubmitMode = 'navigate') {
   } finally {
     saving.value = false
   }
+}
+
+function saveErrorMessage(err: unknown, fallback: string): string {
+  return formErrorMessage(err, fallback, (key) =>
+    relationLabel(key, fields.value, schemaStore.relationTypes)
+  )
 }
 
 /**
@@ -2694,6 +2701,7 @@ onMounted(async () => {
       applyServerContent: (c) => {
         content.value = c
       },
+      describeError: saveErrorMessage,
       onError: (msg) => uiStore.error(msg),
     })
     // Consumed by the constructor above; later loads go through

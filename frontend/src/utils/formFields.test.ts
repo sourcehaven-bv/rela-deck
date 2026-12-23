@@ -14,6 +14,14 @@ describe('formShowsFields', () => {
     expect(shows(form, 'owner')).toBe(false)
   })
 
+  it('counts a relation only in its own direction', () => {
+    const outgoing = { relations: [{ relation: 'owner' }] }
+    const incoming = { relations: [{ relation: 'owner', direction: 'incoming' as const }] }
+    expect(shows(outgoing, 'relation:owner:incoming')).toBe(false)
+    expect(shows(incoming, 'relation:owner')).toBe(false)
+    expect(shows(incoming, 'relation:owner:incoming')).toBe(true)
+  })
+
   it('reads the steps of a wizard', () => {
     const steps = [
       { title: 'One', fields: [{ property: 'note' }] },
@@ -27,7 +35,6 @@ describe('formShowsFields', () => {
   it.each<[string, Partial<FormConfig>, string]>([
     ['hidden', { fields: [{ property: 'note', hidden: true }] }, 'note'],
     ['conditional', { fields: [{ property: 'note', visible_when: 'x' }] }, 'note'],
-    ['incoming', { relations: [{ relation: 'owner', direction: 'incoming' }] }, 'relation:owner'],
   ])('does not count a field that is %s', (_name, form, key) => {
     expect(shows(form, key)).toBe(false)
   })

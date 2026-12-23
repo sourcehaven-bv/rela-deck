@@ -5,7 +5,7 @@
  * as they are, because they are more specific than a generic line ("Entity
  * TKT-1 not found" against "Not found"). In another language a known code is
  * replaced by its translation, and an unknown code keeps the server's message:
- * English text beats no text.
+ * English text beats no text. `REPLACED_IN_ENGLISH` lists the exceptions.
  *
  * Only codes whose meaning is fixed belong here. `conflict` is left out: the
  * server uses it both for a concurrent edit and for an id that is already
@@ -31,6 +31,15 @@ const API_ERROR_KEYS: Readonly<Record<string, ErrorKey>> = {
   tenant_read_only: 'errors.tenantReadOnly',
   origin_not_allowed: 'errors.originNotAllowed',
   origin_missing: 'errors.originMissing',
+  cardinality_exceeded: 'errors.cardinalityExceeded',
+}
+
+/** Codes whose server text is technical, so English replaces it as well. */
+const REPLACED_IN_ENGLISH: ReadonlySet<string> = new Set(['cardinality_exceeded'])
+
+/** Whether the server's English text for this code is not fit to show. */
+export function replacedInEnglish(code: string | undefined): boolean {
+  return code !== undefined && REPLACED_IN_ENGLISH.has(code)
 }
 
 /**

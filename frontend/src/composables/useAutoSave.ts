@@ -226,6 +226,8 @@ export interface AutoSaveOptions {
   // The arg is optional so existing callers (`(msg) => uiStore.error(msg)`)
   // ignore it silently. Set per call site inside the composable.
   onError: (msg: string, info?: AutoSaveErrorInfo) => void
+  /** Words a failed save. Defaults to `getErrorMessage`. */
+  describeError?: (err: unknown, fallback: string) => string
   // Runs each save, retries included, so the page can order its reads
   // against it (useEntitySession.write). Saves are already serialized here;
   // without the hook a save simply runs.
@@ -246,6 +248,7 @@ type ServerContentCause = 'stored' | 'merged' | 'reverted'
 
 export interface AutoSaveErrorInfo {
   status?: number
+  code?: string
   property?: string
   channel?: 'property' | 'content' | 'relations'
 }
@@ -271,6 +274,7 @@ export function useAutoSave(opts: AutoSaveOptions) {
   const relationsChannelEnabled = !opts.disableRelationsChannel
   const entitiesStore = useEntitiesStore()
   const schemaStore = useSchemaStore()
+  const describeError = opts.describeError ?? getErrorMessage
   const runWrite = opts.runWrite ?? (<T>(send: () => Promise<T>) => send())
 
   const status = ref<SaveStatus>('idle')
@@ -659,7 +663,7 @@ export function useAutoSave(opts: AutoSaveOptions) {
         if (nextErrors) fieldErrors.value = nextErrors
         if (!reportConflicts(result, 'property')) setStatus('saved')
       } catch (err: unknown) {
-        const message = getErrorMessage(err, t('form.saveFailed'))
+        const message = describeError(err, t('form.saveFailed'))
         release()
         const rereadRows = isInvalidRowOp(err)
           ? await rereadRowsAfterRefusal(Object.keys(sentRows), ac.signal)
@@ -769,7 +773,7 @@ export function useAutoSave(opts: AutoSaveOptions) {
         contentError.value = null
         if (!reportConflicts(result, 'content')) setStatus('saved')
       } catch (err: unknown) {
-        const message = getErrorMessage(err, t('form.saveFailed'))
+        const message = describeError(err, t('form.saveFailed'))
         if (pendingContent === null && queuedContent <= 1) {
           contentUnsaved = true
           contentError.value = message
@@ -829,7 +833,7 @@ export function useAutoSave(opts: AutoSaveOptions) {
         lastCommitAt['__relations__'] = Date.now()
         if (!reportConflicts(result, 'relations')) setStatus('saved')
       } catch (err: unknown) {
-        const message = getErrorMessage(err, t('form.saveFailed'))
+        const message = describeError(err, t('form.saveFailed'))
         setStatus('error', message)
         opts.onError(message, { status: getErrorStatus(err), channel: 'relations' })
       } finally {
@@ -1543,7 +1547,7 @@ export function useAutoSave(opts: AutoSaveOptions) {
           )
         )
         .catch((err: unknown) => {
-          resolve({ settled: true, error: getErrorMessage(err, t('form.saveFailed')) })
+          resolve({ settled: true, error: describeError(err, t('form.saveFailed')) })
         })
         .finally(() => clearTimeout(timer))
     })

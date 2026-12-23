@@ -12,6 +12,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { useEntitiesStore } from '@/stores/entities'
 import SectionEditForm, { type SectionEditField } from './SectionEditForm.vue'
+import InlineRelationValue from './InlineRelationValue.vue'
 import InlinePropertyValue from './InlinePropertyValue.vue'
 import RlDetailField from 'rela-components/components/task/RlDetailField.vue'
 import { ApiError } from '@/api/errors'
@@ -242,6 +243,26 @@ describe('SectionEditForm', () => {
     await flushPromises()
     expect(updateMock).not.toHaveBeenCalled()
     expect(onVerdictFlip).toHaveBeenCalledWith('title', 'Title')
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('is silent when a relation field becomes read-only', async () => {
+    makeStoreMock()
+    const field = (writable: boolean) =>
+      ({
+        property: 'relation:owns:incoming',
+        label: 'Owner',
+        kind: 'relation',
+        relation: 'owns',
+        targets: [],
+        incoming: { creatable: false, removable: writable },
+        render: 'input',
+        verdict: { writable },
+      }) as unknown as SectionEditField
+    const { wrapper, onError, onVerdictFlip } = mountForm({ fields: [field(true)] })
+    await wrapper.setProps({ fields: [field(false)] })
+    await nextTick()
+    expect(onVerdictFlip).not.toHaveBeenCalled()
     expect(onError).not.toHaveBeenCalled()
   })
 
@@ -681,5 +702,30 @@ describe('widget override (TKT-3R7RF3)', () => {
         .find((c) => c.props('property') === 'status')
       expect(status?.props('value')).toBe('closed')
     })
+  })
+
+  it('hands an incoming relation field its rights, the write queue and the error details', async () => {
+    const incoming = { creatable: true, removable: false }
+    const field = {
+      property: 'relation:owns:incoming',
+      label: 'Owner',
+      kind: 'relation',
+      relation: 'owns',
+      targets: [],
+      incoming,
+      render: 'input',
+      verdict: { writable: true },
+    } as unknown as SectionEditField
+    makeStoreMock()
+    const onError = vi.fn()
+    const runWrite = vi.fn((send: () => Promise<unknown>) => send())
+    const { wrapper } = mountForm({ fields: [field], onError })
+    await wrapper.setProps({ runWrite } as never)
+    const value = wrapper.getComponent(InlineRelationValue)
+    expect(value.props('incoming')).toEqual(incoming)
+    expect(value.props('runWrite')).toBe(runWrite)
+    const info = { status: 422, code: 'cardinality_exceeded', channel: 'relations' as const }
+    value.vm.$emit('error', 'full', info)
+    expect(onError).toHaveBeenCalledExactlyOnceWith('full', info)
   })
 })

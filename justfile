@@ -1,8 +1,7 @@
 # rela-deck justfile
 
 build_dir := "bin"
-# Keep in sync with .github/workflows/ci.yml.
-golangci_lint_version := "v2.11.4"
+# Install the linter with `just install-lint`, which builds it as CI does.
 golangci_lint := "GOMEMLIMIT=${GOMEMLIMIT:-1500MiB} golangci-lint run --allow-serial-runners"
 go_packages := "$(go list ./... | grep -v /node_modules/)"
 # The rela module this repository builds against: the pinned version from the
@@ -158,6 +157,10 @@ lint:
 
 lint-fix:
     {{golangci_lint}} --fix
+
+# Install golangci-lint from tools/lint, as CI does.
+install-lint:
+    GOWORK=off go install -C tools/lint github.com/golangci/golangci-lint/v2/cmd/golangci-lint
 
 lint-md:
     npx markdownlint-cli2 "**/*.md" "#node_modules" "#**/node_modules"

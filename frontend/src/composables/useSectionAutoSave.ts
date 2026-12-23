@@ -29,6 +29,7 @@ interface AutoSaveField {
   property: string
   label: string
   verdict?: FieldAffordance
+  kind?: string
 }
 
 export interface SectionAutoSaveOptions {
@@ -111,13 +112,14 @@ export function useSectionAutoSave(opts: SectionAutoSaveOptions) {
   // Verdict-flip watcher (RR-FB1M + RR-FB2C). When a field's writable flag
   // goes true → false, drop the pending edit and notify through a dedicated
   // callback, NOT onError, to avoid the host's 403 refetch path. The inverse
-  // direction is silent: nothing destructive to warn about.
+  // direction is silent: nothing destructive to warn about. A relation field
+  // saves each pick at once, so it has no pending edit to drop.
   watch(opts.fields, (next, prev) => {
     if (!prev) return
     const prevByProp = new Map(prev.map((f) => [f.property, f]))
     for (const nextField of next) {
       const prevField = prevByProp.get(nextField.property)
-      if (!prevField) continue
+      if (!prevField || nextField.kind === 'relation') continue
       if (isFieldWritable(prevField.verdict) && !isFieldWritable(nextField.verdict)) {
         autoSave.revertField(nextField.property)
         opts.onVerdictFlip?.(nextField.property, nextField.label)

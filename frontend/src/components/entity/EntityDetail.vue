@@ -149,7 +149,7 @@ import { useNextAction } from '@/composables/useNextAction'
 import { entityKeys } from '@/queries/entities'
 import EmptyFieldsToggle from '@/components/entity/EmptyFieldsToggle.vue'
 import { useEmptyFieldHiding } from '@/composables/useEmptyFieldHiding'
-import { sectionHidesEmptyFields } from '@/utils/emptyFields'
+import { relationFieldKey, sectionHidesEmptyFields } from '@/utils/emptyFields'
 import { formShowsFields } from '@/utils/formFields'
 
 const {
@@ -556,6 +556,7 @@ const {
   hasComments: (property) => commentsByProperty.value.has(property),
   comments: () => commentsByProperty.value,
   getPropertyDef,
+  getInverseName: (relation) => schemaStore.getInverseName(relation),
   toggleOffered: emptyFieldsOffered,
 })
 
@@ -2154,7 +2155,7 @@ function mapFieldsToProperties(fields: ViewSectionField[] | undefined): Property
     // property name when available and fall back to a slugged label so
     // older shapes still render.
     const name = field.relation
-      ? `relation:${field.relation}`
+      ? relationFieldKey(field.relation, field.direction)
       : (field.property ?? field.label.toLowerCase().replace(/\s+/g, '_'))
     const def = entryType && field.property ? getPropertyDef(entryType, field.property) : undefined
     return {
@@ -2169,7 +2170,13 @@ function mapFieldsToProperties(fields: ViewSectionField[] | undefined): Property
       attachments: field.property ? entry.value?._attachments?.[field.property] : undefined,
       max: def?.max,
       relation: field.relation
-        ? { name: field.relation, targets: field.targets ?? [], styleFrom: field.styleFrom }
+        ? {
+            name: field.relation,
+            targets: field.targets ?? [],
+            styleFrom: field.styleFrom,
+            incoming:
+              field.direction === 'incoming' ? { creatable: false, removable: false } : undefined,
+          }
         : undefined,
     }
   })
@@ -2264,8 +2271,10 @@ function sectionRendersOwnHeading(section: ViewSection): boolean {
   )
 }
 
-// One-shot dedupe for the 401/403 → loadView path. Cleared on each
-// loadView call to allow the next 4xx to refetch again.
+// One reload at a time after a refusal that shows the page is out of date: a
+// 401, a 403 or a relation that is full (`cardinality_exceeded`). Cleared when
+// that reload ends, so the next refusal reloads again. It is a background
+// reload: a failure keeps the page, and it waits for writes on their way.
 let pendingRefetch = false
 
 function handlePropertyApplied(
@@ -2281,9 +2290,11 @@ function handlePropertyApplied(
 
 function handleSectionEditError(msg: string, info?: AutoSaveErrorInfo) {
   uiStore.error(msg)
-  if ((info?.status === 401 || info?.status === 403) && !pendingRefetch) {
+  const stale =
+    info?.status === 401 || info?.status === 403 || info?.code === 'cardinality_exceeded'
+  if (stale && !pendingRefetch) {
     pendingRefetch = true
-    void loadView().finally(() => {
+    void loadView({ background: true }).finally(() => {
       pendingRefetch = false
     })
   }
@@ -3125,6 +3136,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
                  a comment control would be noise. -->
               <template v-if="commentsEnabled" #label-affordance="{ property, index }">
                 <CommentIndicator
+                  v-if="!property.relation?.incoming"
                   :entity-type="entityType"
                   :entity-id="entityRef(entry)"
                   :anchor="{ kind: 'property', ref: property.name }"

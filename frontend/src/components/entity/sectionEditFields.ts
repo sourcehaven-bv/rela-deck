@@ -16,6 +16,7 @@ import type {
 import { defaultRegistry } from '@/widgets/registry'
 import { viewFieldRoutingHint } from '@/widgets/viewRouting'
 import { isFieldWritable } from '@/utils/affordances'
+import { relationFieldKey } from '@/utils/emptyFields'
 import type { SectionEditField } from '@/components/forms/SectionEditForm.vue'
 
 // Implementor's note: `defaultRegistry` is imported only to keep
@@ -61,17 +62,28 @@ export function buildSectionEditFields(
     if (f.relation) {
       // A relation field (TKT-CADCFX). Changing it removes one edge and adds
       // another, so it needs both verdicts.
+      // An incoming field carries its own two rights, and either one offers
+      // something. There an absent right means no.
       const rv = source._relations?.[f.relation]
+      const incoming =
+        f.direction === 'incoming'
+          ? { creatable: f.creatable === true, removable: f.removable === true }
+          : undefined
       out.push({
-        property: `relation:${f.relation}`,
+        property: relationFieldKey(f.relation, f.direction),
         label: f.label,
-        verdict: { writable: rv?.creatable !== false && rv?.removable !== false },
+        verdict: {
+          writable: incoming
+            ? incoming.creatable || incoming.removable
+            : rv?.creatable !== false && rv?.removable !== false,
+        },
         span: f.span,
         render: f.render,
         kind: 'relation',
         relation: f.relation,
         targets: f.targets ?? [],
         styleFrom: f.styleFrom,
+        incoming,
       })
       continue
     }

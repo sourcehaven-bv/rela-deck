@@ -10,12 +10,17 @@ export function sectionHidesEmptyFields(section: Pick<ViewSection, 'hide'>): boo
   return section.hide?.includes(HIDE_EMPTY_FIELDS) ?? false
 }
 
+/** The key of a relation field. The two directions of a relation are two fields. */
+export function relationFieldKey(relation: string, direction?: 'incoming' | 'outgoing'): string {
+  return direction === 'incoming' ? `relation:${relation}:incoming` : `relation:${relation}`
+}
+
 /**
- * The key a field is shown and hidden by: `relation:<name>` for a relation
+ * The key a field is shown and hidden by: `relationFieldKey` for a relation
  * field, else the property name. The same key SectionEditForm rows carry.
  */
 export function fieldKey(field: ViewSectionField): string | undefined {
-  if (field.relation) return `relation:${field.relation}`
+  if (field.relation) return relationFieldKey(field.relation, field.direction)
   return field.property
 }
 
@@ -37,7 +42,22 @@ export interface EmptyFieldContext {
   attachments?: Record<string, unknown[]>
   fieldVerdicts?: Record<string, FieldAffordance>
   hasComments: (property: string) => boolean
+  /** Whether a write can name this relation from its target's side. */
+  canWriteIncoming: (relation: string) => boolean
   getPropertyDef: (entityType: string, property: string) => PropertyDef | undefined
+}
+
+function isFillableIncoming(
+  field: ViewSectionField,
+  relation: string,
+  ctx: EmptyFieldContext
+): boolean {
+  return (
+    field.direction === 'incoming' &&
+    field.render === 'input' &&
+    field.creatable === true &&
+    ctx.canWriteIncoming(relation)
+  )
 }
 
 /**
@@ -46,10 +66,12 @@ export interface EmptyFieldContext {
  * A field `visible:` redacts counts as empty: the page shows it as "Empty"
  * anyway, and the decision reads only `_redacted`, never the hidden value.
  * A field stays when it is locked by git-crypt, has comments, or is required
- * and editable in place.
+ * and editable in place. So does an incoming relation the reader can fill.
  */
 export function isFieldEmpty(field: ViewSectionField, ctx: EmptyFieldContext): boolean {
-  if (field.relation) return (field.targets ?? []).length === 0
+  if (field.relation) {
+    return (field.targets ?? []).length === 0 && !isFillableIncoming(field, field.relation, ctx)
+  }
   const property = field.property
   if (!property || field.inaccessible) return false
   if (ctx.hasComments(property)) return false
@@ -84,7 +106,10 @@ export function emptyFieldKeys(
   return out
 }
 
-/** The keys of a section's fields that have a value now. */
+/**
+ * The keys of a section's fields that have a value now. An empty relation the
+ * reader can fill is not one: it stays only as long as that right does.
+ */
 export function filledFieldKeys(
   fields: ViewSectionField[] | undefined,
   ctx: EmptyFieldContext
@@ -92,6 +117,7 @@ export function filledFieldKeys(
   const out: string[] = []
   for (const field of fields ?? []) {
     const key = fieldKey(field)
+    if (field.relation && !field.targets?.length) continue
     if (key && !isFieldEmpty(field, ctx)) out.push(key)
   }
   return out

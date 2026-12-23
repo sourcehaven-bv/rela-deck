@@ -11,6 +11,9 @@ import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from '
 import { useSchemaStore, useEntitiesStore, useUIStore } from '@/stores'
 import { api } from '@/api/client'
 import { _setEntityPluralForTest } from '@/api/entities'
+import { ApiError } from '@/api/errors'
+import { resetLanguageState } from '@/i18n/locale'
+import type { Entity } from '@/types'
 import DynamicForm from './DynamicForm.vue'
 
 vi.mock('vue-router', () => ({
@@ -33,12 +36,13 @@ vi.mock('@/api', async () => {
 const realAdapter = api.getAxios().defaults.adapter
 
 /** Answers the dry-run, and the create with `status` and a problem body. */
-function serve(status: number, fieldErrors = true): AxiosAdapter {
+function serve(status: number, fieldErrors = true, problem?: object): AxiosAdapter {
   return (config: InternalAxiosRequestConfig) => {
     const body = JSON.parse((config.data as string) || '{}') as { properties?: object }
     if (config.method === 'post' && !(config.url ?? '').includes('dry_run')) {
-      const data =
-        status === 422
+      const data = problem
+        ? problem
+        : status === 422
           ? {
               type: 'https://rela.dev/errors/validation',
               title: 'Validation failed',
@@ -65,8 +69,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function submitWith(status: number, fieldErrors = true) {
-  api.getAxios().defaults.adapter = serve(status, fieldErrors)
+async function submitWith(status: number, fieldErrors = true, problem?: object) {
+  api.getAxios().defaults.adapter = serve(status, fieldErrors, problem)
   const schema = useSchemaStore()
   schema.forms.set(FORM.id, FORM as never)
   schema.entityTypes.set('task', {
@@ -125,5 +129,76 @@ describe('DynamicForm refused create', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     await submitWith(500)
     expect(logged).toHaveBeenCalled()
+  })
+})
+
+describe('DynamicForm refused for a full relation', () => {
+  const FULL = {
+    type: 'https://rela.dev/errors/cardinality_exceeded',
+    title: 'relation "owns" allows at most 1 edge(s) per entity (max_incoming)',
+    detail: '/relations/has_owner',
+    status: 422,
+  }
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    _setEntityPluralForTest('task', 'tasks')
+    useSchemaStore().relationTypes.set('owns', {
+      label: 'Owns',
+      from: ['person'],
+      to: ['task'],
+      inverse: { id: 'has_owner', label: 'Owner' },
+    })
+  })
+  afterEach(() => resetLanguageState())
+
+  it('names the relation when a create is refused', async () => {
+    const toast = vi.spyOn(useUIStore(), 'error')
+    await submitWith(422, false, FULL)
+    expect(toast).toHaveBeenCalledExactlyOnceWith(
+      'Owner: the maximum number of links has been reached. Someone else may have changed this in the meantime.'
+    )
+  })
+
+  it('names the relation when a save of an edit is refused', async () => {
+    resetLanguageState({ user: 'nl' })
+    const schema = useSchemaStore()
+    schema.forms.set(FORM.id, FORM as never)
+    schema.entityTypes.set('task', {
+      label: 'Task',
+      properties: { title: { type: 'string' } },
+    } as never)
+    schema.loaded = true
+    const entity = {
+      id: 'T-1',
+      type: 'task',
+      properties: { title: 'A' },
+      _actions: { update: true },
+    }
+    vi.spyOn(useEntitiesStore(), 'fetchEntity').mockResolvedValue(entity as unknown as Entity)
+    vi.spyOn(useEntitiesStore(), 'update').mockRejectedValue(
+      new ApiError(FULL.title, { kind: 'http', status: 422, problem: FULL, original: null })
+    )
+    const toast = vi.spyOn(useUIStore(), 'error')
+    const stubs = {
+      RouterLink: true,
+      MarkdownEditor: true,
+      AutoSaveIndicator: true,
+      HelpModal: true,
+    }
+    const wrapper = mount(DynamicForm, {
+      props: { formId: FORM.id, entityId: 'T-1' },
+      global: { stubs },
+    })
+    mounted.push(wrapper)
+    await flushPromises()
+    vi.useFakeTimers()
+    await wrapper.find('#field-title').setValue('B')
+    await vi.advanceTimersByTimeAsync(2000)
+    vi.useRealTimers()
+    await flushPromises()
+    expect(toast).toHaveBeenCalledExactlyOnceWith(
+      'Owner: het maximale aantal koppelingen is bereikt. Misschien heeft iemand anders dit intussen gewijzigd.'
+    )
   })
 })

@@ -12,6 +12,12 @@ export interface ViewSectionField {
   targets?: { id: string; title: string; style?: string }[]
   // Target enum property whose styles colour each target (`style_from`).
   styleFrom?: string
+  // Set when the targets are the sources of edges that end at the entry.
+  direction?: 'incoming'
+  // Whether the reader may add an edge and remove the shown ones. Always sent
+  // on an incoming field; an absent value, from an older server, counts as no.
+  creatable?: boolean
+  removable?: boolean
   label: string
   values?: string[]
   propType?: string

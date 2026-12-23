@@ -66,6 +66,14 @@ linters:
     - wastedassign
     - whitespace
   settings:
+    modernize:
+      # Keep the pre-Go 1.27 lint policy, as rela does. These new style checks
+      # would rewrite unrelated code during a toolchain bump.
+      disable:
+        - embedlit
+        - errorsastype
+        - slicesbackward
+        - slicesclip
     depguard:
       rules:
         no-stdlib-log:

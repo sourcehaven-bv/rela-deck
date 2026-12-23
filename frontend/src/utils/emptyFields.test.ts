@@ -16,6 +16,7 @@ function ctx(over: Partial<EmptyFieldContext> = {}): EmptyFieldContext {
     properties: {},
     hasComments: () => false,
     getPropertyDef: () => undefined,
+    canWriteIncoming: () => true,
     ...over,
   }
 }
@@ -96,6 +97,31 @@ describe('isFieldEmpty', () => {
   })
 })
 
+describe('isFieldEmpty, an incoming relation without targets', () => {
+  const fillable: ViewSectionField = {
+    relation: 'owner',
+    label: 'Owner',
+    direction: 'incoming',
+    render: 'input',
+    creatable: true,
+    removable: false,
+  }
+
+  it('stays when the reader can fill it', () => {
+    expect(isFieldEmpty(fillable, ctx())).toBe(false)
+  })
+
+  it.each<[string, Partial<ViewSectionField>, Partial<EmptyFieldContext>]>([
+    ['only removable', { creatable: false, removable: true }, {}],
+    ['without rights from an older server', { creatable: undefined, removable: undefined }, {}],
+    ['a display field', { render: 'display' }, {}],
+    ['outgoing', { direction: undefined }, {}],
+    ['without an inverse', {}, { canWriteIncoming: () => false }],
+  ])('counts as empty when it is %s', (_name, over, context) => {
+    expect(isFieldEmpty({ ...fillable, ...over }, ctx(context))).toBe(true)
+  })
+})
+
 describe('emptyFieldKeys and filledFieldKeys', () => {
   const owner: ViewSectionField = { relation: 'owner', label: 'Owner', targets: [] }
   const fields = [field('title'), field('note'), owner]
@@ -108,6 +134,11 @@ describe('emptyFieldKeys and filledFieldKeys', () => {
 
   it('leaves out the kept fields', () => {
     expect([...emptyFieldKeys(fields, c, new Set(['note']))]).toEqual(['relation:owner'])
+    const incoming: ViewSectionField = { ...owner, direction: 'incoming' }
+    const filled: ViewSectionField = { ...owner, targets: [{ id: 'P-1', title: 'A' }] }
+    expect([...emptyFieldKeys([filled, incoming], c, new Set())]).toEqual([
+      'relation:owner:incoming',
+    ])
   })
 })
 

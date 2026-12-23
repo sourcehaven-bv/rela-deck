@@ -1,6 +1,7 @@
 import { computed, shallowRef, watch } from 'vue'
 import type { ViewSection, ViewSectionField } from '@/api/views'
 import type { Entity, PropertyDef } from '@/types'
+import { workspaceReadOnly } from '@/api/workspaceReadOnly'
 import { useShowEmptyFields } from '@/composables/useShowEmptyFields'
 import {
   emptyFieldKeys,
@@ -20,6 +21,7 @@ export interface EmptyFieldHidingOptions {
   /** A reactive read of the comments, so a field kept for them joins the kept set. */
   comments: () => unknown
   getPropertyDef: (entityType: string, property: string) => PropertyDef | undefined
+  getInverseName: (relation: string) => string | undefined
   /**
    * Whether the page offers the toggle on this section. False keeps its empty
    * fields hidden, whatever the reader chose where it is offered.
@@ -33,8 +35,9 @@ export interface EmptyFieldHidingOptions {
  * A field the page has shown with a value or comments, or that the user
  * edited, is kept until the served entity changes, so clearing it in place,
  * deleting its last comment or a reload does not pull it from under the
- * user. Fields shown only by the toggle are not kept. `emptyKeys` are the
- * fields hidden while the toggle is off; `hiddenKeys` those hidden now.
+ * user. Not kept are fields shown only by the toggle, and an empty relation
+ * shown only because the reader can fill it. `emptyKeys` are the fields hidden
+ * while the toggle is off; `hiddenKeys` those hidden now.
  */
 export function useEmptyFieldHiding(opts: EmptyFieldHidingOptions) {
   const { showEmptyFields, setShowEmptyFields } = useShowEmptyFields()
@@ -50,6 +53,7 @@ export function useEmptyFieldHiding(opts: EmptyFieldHidingOptions) {
       fieldVerdicts: ent._fields,
       hasComments: opts.hasComments,
       getPropertyDef: opts.getPropertyDef,
+      canWriteIncoming: (relation) => !workspaceReadOnly.value && !!opts.getInverseName(relation),
     }
   }
 
