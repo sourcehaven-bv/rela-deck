@@ -57,6 +57,10 @@ ui:
     dot_colors: { green: "#24C067", red: "#F64644" }
     forms:
       create_task: { template_label: Kind }
+      create_project:
+        template_select: false
+        add_another: false
+        relation_from_parent: { manages: owns }
     checklists:
       - { dashboard: my_work, list: my_tasks, property: status, done: done, date: due }
 ```
@@ -73,7 +77,20 @@ ui:
 - `dot_colors`: the color of the status dots, as a quoted `#rrggbb`. The
   names are `grey`, `red`, `orange`, `green`, `blue` and `purple`. Badges
   keep their color. Dark mode keeps the standard dots.
-- `forms`: per form, `template_label` names the template field.
+- `forms`: per form, one or more of these keys:
+  - `template_label` names the template field.
+  - `template_select: false` hides the template field. The form still starts
+    from the template it selects by default, so its text and values apply.
+    It cannot be combined with `template_label`.
+  - `add_another: false` hides "Create & add another".
+  - `relation_from_parent` fills relation fields of a create form from the
+    entity the new one is created under. Each entry is
+    `<form relation>: <parent relation>`, and both are read as incoming
+    relations. In the example, the person who `owns` an initiative starts as
+    the person who `manages` a project created under it. The user can change
+    or remove the value. The field stays empty when there is no parent, when
+    the user cannot read the parent or the person, or when the parent has more
+    people than the field accepts. A field that already has a value keeps it.
 - `checklists`: shows a dashboard's `display: table` card for `list` as rows
   with a checkbox, the title and `date`. Ticking a row sets `property` to
   `done`. Leave `dashboard` out for the default dashboard. `property` and
@@ -81,9 +98,11 @@ ui:
   done rows out: a ticked row stays until the page loads again.
 
 The server refuses to start on an unknown key, board, form, dashboard
-or list, and on an invalid color. A checklist whose card, property, value or
+or list, on an invalid color, and on a form entry that sets nothing. A checklist whose card, property, value or
 date does not fit is logged as an error, and its card stays a table. An
-unknown entity type is logged as an error, and its entry is ignored.
+unknown entity type is logged as an error, and its entry is ignored. So is a
+`relation_from_parent` entry whose first relation is not an incoming relation
+field of the form, or whose second relation does not exist.
 
 ## Incoming relation fields
 

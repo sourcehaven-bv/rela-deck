@@ -97,7 +97,23 @@ func TestValidate_UIDeck(t *testing.T) {
 		{"unquoted color", "ui:\n  deck:\n    dot_colors:\n      red: #ff0000\n", "ui.deck.dot_colors.red:"},
 		{"unknown form", "ui: {deck: {forms: {nope: {template_label: Soort}}}}",
 			`ui.deck.forms: references unknown form "nope"`},
-		{"form without label", "ui: {deck: {forms: {new_todo: {}}}}", "ui.deck.forms.new_todo: template_label is required"},
+		{"form settings", "ui: {deck: {forms: {new_todo: {template_select: false, add_another: false, " +
+			"relation_from_parent: {manages: owns}}}}}", ""},
+		{"form without add another only", "ui: {deck: {forms: {new_todo: {add_another: false}}}}", ""},
+		{"form label with the selector on", "ui: {deck: {forms: {new_todo: {template_label: Soort, template_select: true}}}}", ""},
+		{"form that sets nothing", "ui: {deck: {forms: {new_todo: {}}}}", "ui.deck.forms.new_todo: sets nothing"},
+		{"form with an empty label", "ui: {deck: {forms: {new_todo: {template_label: ''}}}}",
+			"ui.deck.forms.new_todo: sets nothing"},
+		{"form with an empty relation map", "ui: {deck: {forms: {new_todo: {relation_from_parent: {}}}}}",
+			"ui.deck.forms.new_todo: sets nothing"},
+		{"form with a blank label", "ui: {deck: {forms: {new_todo: {template_label: ' '}}}}",
+			"ui.deck.forms.new_todo: template_label is blank"},
+		{"form label without selector", "ui: {deck: {forms: {new_todo: {template_label: Soort, template_select: false}}}}",
+			"ui.deck.forms.new_todo: template_label has no effect with template_select: false"},
+		{"form setting of the wrong type", "ui: {deck: {forms: {new_todo: {add_another: maybe}}}}", "ui.deck.forms:"},
+		{"form relation without a parent relation", "ui: {deck: {forms: {new_todo: {relation_from_parent: {manages: }}}}}",
+			`ui.deck.forms.new_todo.relation_from_parent: "manages" must name`},
+		{"form relation as a list", "ui: {deck: {forms: {new_todo: {relation_from_parent: [manages]}}}}", "ui.deck.forms:"},
 		{"form unknown key", "ui: {deck: {forms: {new_todo: {template_label: x, label: y}}}}",
 			`ui.deck.forms.new_todo: unknown key "label"`},
 		{"checklist unknown dashboard", "ui: {deck: {checklists: [{dashboard: nope, list: my_todos, property: s, done: d}]}}",
@@ -141,6 +157,22 @@ func TestConfig_CheckEntityTypes(t *testing.T) {
 	}
 	if err := cfg.CheckEntityTypes([]string{"gone", "nope", "todo"}); err != nil {
 		t.Errorf("known types refused: %v", err)
+	}
+}
+
+func TestForm_CheckRelations(t *testing.T) {
+	f := Form{RelationFromParent: map[string]string{"manages": "owns", "reviews": "owns", "leads": "gone"}}
+	got, err := f.CheckRelations([]string{"manages", "leads"}, []string{"owns"})
+	if want := map[string]string{"manages": "owns"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("CheckRelations = %v, want %v", got, want)
+	}
+	want := "relation_from_parent.leads: references unknown relation \"gone\"\n" +
+		"relation_from_parent: the form has no incoming relation field \"reviews\""
+	if err == nil || err.Error() != want {
+		t.Errorf("err = %v, want %s", err, want)
+	}
+	if _, err := f.CheckRelations([]string{"leads", "manages", "reviews"}, []string{"gone", "owns"}); err != nil {
+		t.Errorf("fitting entries refused: %v", err)
 	}
 }
 

@@ -49,6 +49,15 @@ type EntityPage struct {
 type Form struct {
 	// TemplateLabel replaces the label "Template" of the template selector.
 	TemplateLabel string `yaml:"template_label"`
+	// TemplateSelect is false to hide the template selector. The form still
+	// starts from the template it selects by default.
+	TemplateSelect *bool `yaml:"template_select"`
+	// AddAnother is false to hide "Create & add another".
+	AddAnother *bool `yaml:"add_another"`
+	// RelationFromParent maps an incoming relation field of the form to an
+	// incoming relation of the entity the new one is created under, whose
+	// sources are the field's default.
+	RelationFromParent map[string]string `yaml:"relation_from_parent"`
 }
 
 // Checklist is one entry of `ui.deck.checklists:`: a dashboard's table card
@@ -73,7 +82,7 @@ var (
 	boardKeys      = []string{"hide_card_ids", "add_label"}
 	listKeys       = []string{"listed_groups_only", "add_label"}
 	entityPageKeys = []string{"compact_header", "comments_open"}
-	formKeys       = []string{"template_label"}
+	formKeys       = []string{"template_label", "template_select", "add_another", "relation_from_parent"}
 	checklistKeys  = []string{"dashboard", "list", "property", "done", "date"}
 )
 
@@ -112,11 +121,53 @@ func validateSettings(ui Config, cfg *uiconf.Config) []string {
 		if _, ok := cfg.FormEntityType(id); !ok {
 			errs = append(errs, fmt.Sprintf("forms: references unknown form %q", id))
 		}
-		if strings.TrimSpace(ui.Forms[id].TemplateLabel) == "" {
-			errs = append(errs, fmt.Sprintf("forms.%s: template_label is required", id))
-		}
+		errs = append(errs, validateForm("forms."+id, ui.Forms[id])...)
 	}
 	return append(errs, validateChecklists(ui.Checklists, cfg)...)
+}
+
+func validateForm(at string, f Form) []string {
+	if f.TemplateLabel == "" && f.TemplateSelect == nil && f.AddAnother == nil && len(f.RelationFromParent) == 0 {
+		return []string{fmt.Sprintf("%s: sets nothing (valid keys: %s)", at, strings.Join(formKeys, ", "))}
+	}
+	var errs []string
+	if f.TemplateLabel != "" {
+		if strings.TrimSpace(f.TemplateLabel) == "" {
+			errs = append(errs, at+": template_label is blank")
+		}
+		if f.TemplateSelect != nil && !*f.TemplateSelect {
+			errs = append(errs, at+": template_label has no effect with template_select: false")
+		}
+	}
+	for _, rel := range slices.Sorted(maps.Keys(f.RelationFromParent)) {
+		if strings.TrimSpace(rel) == "" || strings.TrimSpace(f.RelationFromParent[rel]) == "" {
+			errs = append(errs, fmt.Sprintf("%s.relation_from_parent: %q must name a relation of the form and one of the parent", at, rel))
+		}
+	}
+	return errs
+}
+
+// CheckRelations returns the entries of RelationFromParent that fit a form
+// with the incoming relation fields incoming and a schema with relations, and
+// an error that names the others. The load-time validator cannot read either,
+// so this runs when the UI requests its config.
+//
+// Nil: incoming and relations accepted, and fit no entry.
+func (f Form) CheckRelations(incoming, relations []string) (map[string]string, error) {
+	var errs []error
+	fits := map[string]string{}
+	for _, rel := range slices.Sorted(maps.Keys(f.RelationFromParent)) {
+		parent := f.RelationFromParent[rel]
+		switch {
+		case !slices.Contains(incoming, rel):
+			errs = append(errs, fmt.Errorf("relation_from_parent: the form has no incoming relation field %q", rel))
+		case !slices.Contains(relations, parent):
+			errs = append(errs, fmt.Errorf("relation_from_parent.%s: references unknown relation %q", rel, parent))
+		default:
+			fits[rel] = parent
+		}
+	}
+	return fits, errors.Join(errs...)
 }
 
 // CheckEntityTypes reports the keys of `ui.deck.entity_pages:` that types,
