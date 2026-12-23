@@ -574,11 +574,10 @@ const {
   getInverseName: (relation) => schemaStore.getInverseName(relation),
 })
 
-/** The one toggle of the page works on every section, so it is under the last with an empty field. */
-const emptyFieldsToggleSection = computed(() => {
-  const hiding = (viewData.value?.sections ?? []).filter((section) => emptyKeys(section).size > 0)
-  return hiding[hiding.length - 1]
-})
+/** The one toggle of the page works on every section, and is under the first with an empty field. */
+const emptyFieldsToggleSection = computed(() =>
+  viewData.value?.sections.find((section) => emptyKeys(section).size > 0)
+)
 
 // Comments go to the face on screen, not the bare id a world would re-resolve:
 // a remark on the draft is not a remark on the published version (FEAT-9CD2MX).
@@ -2590,7 +2589,7 @@ const ownTypeLinks = computed(() => {
   for (const section of viewData.value?.sections ?? []) {
     const setting = settings?.[section.source ?? '']
     if (section.create && setting?.add_own_type) {
-      out.set(linkKey(section.create), setting.add_label || section.heading)
+      out.set(linkKey(section.create), setting.add_label)
     }
   }
   return out
@@ -3259,7 +3258,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
                 >
               </h2>
               <SectionCreateButton
-                :create="section.create"
+                :create="section.create && offered(section.create)"
                 :menu-label="t('common.new')"
                 @select="startCreate"
               />

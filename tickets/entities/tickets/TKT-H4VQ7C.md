@@ -45,5 +45,5 @@ Design review: no new endpoint, input or stored data. No finding is open.
 menu. The page header offers the same for that relation.
 3. Without the right to create A, there is no add control.
 4. Without `add_own_type` the control offers every type, as before.
-5. A page with an empty hidden field has one button to show them, under the last
+5. A page with an empty hidden field has one button to show them, under the first
 section that hides one. A page without an empty field has none.

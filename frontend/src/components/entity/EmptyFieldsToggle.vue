@@ -59,6 +59,12 @@ const { t } = useI18n()
   color: var(--rl-color-text);
 }
 
+@media (pointer: coarse) {
+  .empty-fields-toggle button {
+    min-height: var(--rl-tap-target);
+  }
+}
+
 .empty-fields-none {
   margin: 0 0 var(--space-xs);
   color: var(--rl-color-text-muted);

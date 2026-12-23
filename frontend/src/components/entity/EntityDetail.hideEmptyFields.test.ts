@@ -133,14 +133,14 @@ describe('EntityDetail hide_empty_fields', () => {
     w.unmount()
   })
 
-  it('has one toggle, under the last section with an empty field', async () => {
+  it('has one toggle, under the first section with an empty field', async () => {
     const resp = view(section('display'), { status: 'open' })
     const [first] = resp.sections
     const full = first!.fields!.filter((f) => f.property === 'status')
     resp.sections = [
-      first!,
-      { ...first!, sectionId: 'more', heading: 'More' },
       { ...first!, sectionId: 'full', heading: 'Full', fields: full },
+      { ...first!, sectionId: 'more', heading: 'More' },
+      first!,
     ]
     const w = await mountDetail(resp)
     expect(w.findAll('[data-testid="empty-fields-toggle"]')).toHaveLength(1)

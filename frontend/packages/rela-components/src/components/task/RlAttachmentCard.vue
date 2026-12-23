@@ -174,9 +174,14 @@ const action = computed(
     right: var(--rl-space-1);
     background: var(--rl-color-bg-sunken);
     opacity: 0;
+    /* A tap on a hidden button reaches the link under it. */
+    pointer-events: none;
   }
   .rl-attachment-card:hover .rl-attachment-card__remove,
-  .rl-attachment-card:focus-within .rl-attachment-card__remove { opacity: 1; }
+  .rl-attachment-card:focus-within .rl-attachment-card__remove {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .rl-attachment-card__main:focus-visible {

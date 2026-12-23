@@ -107,4 +107,22 @@ describe('properties-list grid', () => {
     // both '' and 'none' mean the labels are no longer shouted.
     expect(getComputedStyle(dt).textTransform).not.toBe('uppercase')
   })
+
+  it('puts labels beside values in a single column, except for files', () => {
+    // jsdom has no viewport width, so this reads which rules would match.
+    const media = [...styleEl.sheet!.cssRules].filter((r) => r instanceof CSSMediaRule)
+    const flex = media
+      .flatMap((m) => [...(m as CSSMediaRule).cssRules] as CSSStyleRule[])
+      .filter((r) => r.style.display === 'flex' && r.selectorText.includes('single-column'))
+    const beside = (classes: string) => {
+      const root = document.createElement('div')
+      root.className = 'sections--single-column'
+      root.innerHTML = `<div class="entry-fields"><div class="${classes}"></div></div>`
+      return flex.some((r) => root.querySelector('.entry-fields > div')!.matches(r.selectorText))
+    }
+    expect(beside('property-item')).toBe(true)
+    expect(beside('property-row rl-detail-field--stacked')).toBe(true)
+    expect(beside('property-item property-item--files')).toBe(false)
+    expect(beside('property-row property-row--files rl-detail-field--stacked')).toBe(false)
+  })
 })

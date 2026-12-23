@@ -6,6 +6,7 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { PiniaColada } from '@pinia/colada'
 import EntityDetail from './EntityDetail.vue'
+import EntityActionsMenu from './EntityActionsMenu.vue'
 import { useSchemaStore, useUIStore } from '@/stores'
 import { i18n } from '@/i18n'
 import type { ViewResponse, ViewRow, ViewSection } from '@/api'
@@ -125,10 +126,13 @@ describe('EntityDetail task section', () => {
   async function show(
     sec: ViewSection,
     setting: TaskSectionConfig | null = config,
-    create?: ViewResponse['create']
+    create?: ViewResponse['create'],
+    page: object = {}
   ) {
     const schema = useSchemaStore()
-    schema.deck = setting ? { entity_pages: { job: { task_sections: { subs: setting } } } } : {}
+    schema.deck = setting
+      ? { entity_pages: { job: { ...page, task_sections: { subs: setting } } } }
+      : {}
     const view: ViewResponse = {
       entry: { id: 'J-1', type: 'job', properties: { title: 'Parent' } },
       sections: [sec],
@@ -238,6 +242,14 @@ describe('EntityDetail task section', () => {
         await button.trigger('click')
         expect(push).toHaveBeenCalledWith(expect.objectContaining({ path: '/form/create_job' }))
       }
+    })
+
+    it('offers the own type in the menu of the icon bar', async () => {
+      const w = await show(section({ create: several }), own, [several], { icon_bar: true })
+      const actions = w.getComponent(EntityActionsMenu).props('actions') as { label: string }[]
+      const labels = actions.map((a) => a.label)
+      expect(labels).toContain('Add subtask')
+      expect(labels.filter((l) => l.includes('Chore') || l.includes('Job'))).toEqual([])
     })
 
     it('offers nothing without the right to create the own type', async () => {

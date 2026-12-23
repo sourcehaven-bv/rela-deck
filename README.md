@@ -248,7 +248,7 @@ can fill it: the field is editable, the server allows adding and the relation
 has an inverse. For other readers it hides like any empty field.
 
 The page has one button that shows the empty fields of every section with
-`hide_empty_fields`. It is under the last of those sections with an empty field.
+`hide_empty_fields`. It is under the first of those sections with an empty field.
 The browser remembers the choice.
 
 A change is a PATCH that names only the relations it adds and removes. It
