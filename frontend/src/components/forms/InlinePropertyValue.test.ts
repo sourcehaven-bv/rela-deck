@@ -242,6 +242,7 @@ describe('InlinePropertyValue', () => {
       await box.trigger('keydown', { key: 'Enter' })
       expect(wrapper.find('input[type="text"]').exists()).toBe(true)
       expect(wrapper.emitted('update')).toBeUndefined()
+      wrapper.unmount()
     })
 
     it('does not emit a kept edit that changed nothing', async () => {
