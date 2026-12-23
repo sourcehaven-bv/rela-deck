@@ -1,24 +1,33 @@
 import type { AttachmentKind } from '../../types'
 
-const byExtension: Record<string, AttachmentKind> = {
-  pdf: 'pdf',
-  doc: 'doc',
-  docx: 'doc',
-  odt: 'doc',
-  rtf: 'doc',
-  txt: 'doc',
-  md: 'doc',
-  xls: 'sheet',
-  xlsx: 'sheet',
-  ods: 'sheet',
-  csv: 'sheet',
-  png: 'image',
-  jpg: 'image',
-  jpeg: 'image',
-  gif: 'image',
-  webp: 'image',
-  svg: 'image',
-}
+const byExtension = new Map<string, AttachmentKind>(
+  Object.entries({
+    pdf: 'pdf',
+    doc: 'doc',
+    docx: 'doc',
+    odt: 'doc',
+    rtf: 'doc',
+    txt: 'text',
+    md: 'text',
+    log: 'text',
+    xls: 'sheet',
+    xlsx: 'sheet',
+    ods: 'sheet',
+    csv: 'sheet',
+    png: 'image',
+    jpg: 'image',
+    jpeg: 'image',
+    gif: 'image',
+    webp: 'image',
+    svg: 'image',
+    zip: 'archive',
+    gz: 'archive',
+    tgz: 'archive',
+    tar: 'archive',
+    rar: 'archive',
+    '7z': 'archive',
+  })
+)
 
 /**
  * The kind of a file, which sets its card's colour and icon. The content type
@@ -29,5 +38,5 @@ export function attachmentKind(name: string, contentType?: string): AttachmentKi
   if (contentType?.startsWith('image/')) return 'image'
   if (contentType === 'application/pdf') return 'pdf'
   const ext = name.includes('.') ? name.split('.').pop()!.toLowerCase() : ''
-  return byExtension[ext] ?? 'other'
+  return byExtension.get(ext) ?? 'other'
 }

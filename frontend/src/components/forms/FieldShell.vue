@@ -117,6 +117,12 @@ const control = computed(() => ({
   color: var(--rl-field-label-color, var(--rl-color-text));
 }
 
+/* The heading above file cards (utils/fileField). */
+.form-field--files label {
+  font-weight: 400;
+  color: var(--rl-color-text-muted);
+}
+
 .required {
   color: var(--rl-color-danger, #ef4444);
 }

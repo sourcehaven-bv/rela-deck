@@ -660,7 +660,7 @@ describe('FileWidget', () => {
     const img = w.find('img.rl-attachment-card__preview')
     expect(img.exists()).toBe(true)
     expect(img.attributes('src')).toBe(att.href)
-    const link = w.find('a.rl-attachment-card__main')
+    const link = w.find('a.rl-attachment-card__link')
     expect(link.attributes('href')).toBe(att.href)
     expect(link.attributes('download')).toBe('shot.png')
     expect(w.text()).toContain('shot.png')
@@ -673,7 +673,7 @@ describe('FileWidget', () => {
       props: { modelValue: '', mode: 'display' as const, propertyName: 'doc', attachments: [pdf] },
     })
     expect(w.find('img.rl-attachment-card__preview').exists()).toBe(false)
-    expect(w.find('a.rl-attachment-card__main').attributes('href')).toBe('/h')
+    expect(w.find('a.rl-attachment-card__link').attributes('href')).toBe('/h')
     expect(w.text()).toContain('doc.pdf')
     expect(w.text()).toContain('PDF · Download')
   })
@@ -799,7 +799,7 @@ describe('FileWidget', () => {
     expect(w.text()).toContain('notes.txt')
     expect(w.text()).toContain('Pending save')
     // Nothing to download yet — the bytes are still local.
-    expect(w.find('a.rl-attachment-card__main').exists()).toBe(false)
+    expect(w.find('a').exists()).toBe(false)
   })
 
   // Simulate a real pick: set `files` on the hidden input and fire `change`,
@@ -858,7 +858,7 @@ describe('FileWidget', () => {
       },
     })
     expect(w.find('.file-dropzone').exists()).toBe(true)
-    expect(w.text()).toContain('Replace file')
+    expect(w.text()).toContain('Replace attachment')
   })
 
   it('hides the add control at capacity for a multi-cap property', () => {
@@ -883,8 +883,8 @@ describe('FileWidget', () => {
       },
     })
     expect(w.find('.file-dropzone').exists()).toBe(true)
-    expect(w.text()).toContain('Add a file')
-    expect(w.text()).toContain('1 / 3')
+    expect(w.text()).toContain('Add attachment')
+    expect(w.text()).toContain('At most 3 files.')
   })
 
   it('shows a permission note in edit mode when disabled (ACL)', () => {
@@ -900,6 +900,60 @@ describe('FileWidget', () => {
 })
 
 describe('FileWidget upload', () => {
+  const editProps = (over: Record<string, unknown> = {}) => ({
+    modelValue: '', mode: 'edit' as const, propertyName: 'docs', label: 'Documents',
+    entityType: 'ticket', entityId: 'TKT-1', max: 3, ...over,
+  })
+  const drop = (w: ReturnType<typeof mount>, file: File) =>
+    w.find('.file-widget').trigger('drop', { dataTransfer: { files: [file] } })
+
+  it('uploads a file dropped anywhere on the field', async () => {
+    mockUpload.mockClear()
+    const w = mount(FileWidget, { props: editProps() })
+    await w.find('.file-widget').trigger('dragover')
+    expect(w.find('.file-widget').classes()).toContain('is-dragover')
+    const file = new File(['x'], 'a.txt')
+    await drop(w, file)
+    await flushPromises()
+    expect(mockUpload).toHaveBeenCalledWith('ticket', 'TKT-1', 'docs', file, expect.any(Function))
+    expect(w.find('.file-widget').classes()).not.toContain('is-dragover')
+  })
+
+  it.each([
+    ['a field without the right to edit', { disabled: true }],
+    ['a full field', { max: 2, attachments: ['a', 'b'].map((id) => ({ id, filename: id, size: 1, contentType: '', href: `/${id}` })) }],
+  ])('takes a drop on %s without uploading or leaving the page', async (_name, over) => {
+    mockUpload.mockClear()
+    const w = mount(FileWidget, { props: editProps(over) })
+    const event = new Event('drop', { bubbles: true, cancelable: true })
+    Object.assign(event, { dataTransfer: { files: [new File(['x'], 'a.txt')] } })
+    w.find('.file-widget').element.dispatchEvent(event)
+    await flushPromises()
+    expect(event.defaultPrevented).toBe(true)
+    expect(mockUpload).not.toHaveBeenCalled()
+  })
+
+  it('shows the progress and the reason the server gives for a refusal', async () => {
+    let fail: (e: Error) => void = () => {}
+    mockUpload.mockImplementationOnce((...args: unknown[]) => {
+      ;(args[4] as (f: number) => void)(0.4)
+      return new Promise((_, reject) => (fail = reject))
+    })
+    const w = mount(FileWidget, { props: editProps() })
+    await drop(w, new File(['x'], 'a.txt'))
+    expect(w.find('[role="progressbar"]').attributes('aria-valuenow')).toBe('40')
+    fail(new MockAttachmentError('The virus scan refused this file', 422))
+    await flushPromises()
+    expect(w.find('[role="alert"]').text()).toContain('The virus scan refused this file')
+    expect(w.find('[role="progressbar"]').exists()).toBe(false)
+  })
+
+  it('names the field and keeps the picker in the tab order', () => {
+    const w = mount(FileWidget, { props: editProps() })
+    expect(w.find('[data-testid="file-widget"]').attributes('aria-label')).toBe('Documents')
+    expect(w.find('input[type="file"]').classes()).toContain('rl-visually-hidden')
+  })
+
   it('uploads a chosen file and emits attachment-changed', async () => {
     const file = new File(['data'], 'pic.png', { type: 'image/png' })
     const w = mount(FileWidget, {

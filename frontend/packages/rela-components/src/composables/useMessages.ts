@@ -283,6 +283,8 @@ export type ChromeTextKey =
   | 'download'
   | 'fileKindSheet'
   | 'fileKindImage'
+  | 'fileKindText'
+  | 'fileKindArchive'
   | 'fileKindOther'
   // Editors and code
   | 'formatting'
@@ -399,6 +401,8 @@ const CHROME_TEXT: Record<ChromeTextKey, string> = {
   download: 'Download',
   fileKindSheet: 'SHEET',
   fileKindImage: 'IMAGE',
+  fileKindText: 'TEXT',
+  fileKindArchive: 'ARCHIVE',
   fileKindOther: 'FILE',
   formatting: 'Formatting',
   table: 'Table',
