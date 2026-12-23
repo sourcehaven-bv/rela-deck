@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { PiniaColada } from '@pinia/colada'
 import EntityDetail from './EntityDetail.vue'
+import CommentIndicator from './CommentIndicator.vue'
 import CommentsPanel from './CommentsPanel.vue'
 import { useSchemaStore } from '@/stores/schema'
 import type { ViewResponse } from '@/api'
@@ -100,6 +101,27 @@ describe('EntityDetail comments across an entity switch', () => {
     settle(late)
     await flushPromises()
     expect(w.findComponent(CommentsPanel).props('comments')).toEqual([mine])
+  })
+
+  it.each([
+    [undefined, true],
+    [true, false],
+  ])('with body_comments_only %s, a field offers comments: %s', async (bodyOnly, offered) => {
+    useSchemaStore().deck = { entity_pages: { ticket: { body_comments_only: bodyOnly } } }
+    vi.mocked(listComments).mockReset().mockResolvedValue([])
+    const field = { property: 'title', label: 'Title', values: ['TKT-1'], widget: 'text' }
+    fetchViewMock.mockReset().mockResolvedValue({
+      ...view('TKT-1'),
+      sections: [{ heading: 'Details', display: 'properties', fields: [field], source: 'entry' }],
+    })
+    const w = mount(EntityDetail, {
+      props: { entityType: 'ticket', entityId: 'TKT-1' },
+      attachTo: document.body,
+      global: { plugins: [pinia, PiniaColada] },
+    })
+    await flushPromises()
+    expect(w.text()).toContain('Title')
+    expect(w.findComponent(CommentIndicator).exists()).toBe(offered)
   })
 })
 

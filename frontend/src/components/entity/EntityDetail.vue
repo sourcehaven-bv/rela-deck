@@ -525,6 +525,13 @@ const comments = ref<Comment[]>([])
 
 const commentsEnabled = computed(() => schemaStore.getEntityType(entityType)?.commentable === true)
 
+// New comments go on the body only; the panel still lists those on a field.
+const fieldCommentsEnabled = computed(
+  () =>
+    commentsEnabled.value &&
+    schemaStore.deck.entity_pages?.[entityType]?.body_comments_only !== true
+)
+
 const commentsByProperty = computed(() => {
   const byRef = new Map<string, Comment[]>()
   for (const c of comments.value) {
@@ -3124,7 +3131,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
               :on-attachment-changed="() => loadView()"
               :on-relation-changed="() => loadView()"
             >
-              <template v-if="commentsEnabled" #label-affordance="{ property, index }">
+              <template v-if="fieldCommentsEnabled" #label-affordance="{ property, index }">
                 <!-- A relation row's key is not a property a comment can anchor to. -->
                 <CommentIndicator
                   v-if="!property.startsWith('relation:')"
@@ -3145,7 +3152,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
               <!-- Comment affordance per field (TKT-FIO205). Filled only here:
                  the same component renders list cells and kanban cards, where
                  a comment control would be noise. -->
-              <template v-if="commentsEnabled" #label-affordance="{ property, index }">
+              <template v-if="fieldCommentsEnabled" #label-affordance="{ property, index }">
                 <CommentIndicator
                   v-if="!property.relation?.incoming"
                   :entity-type="entityType"

@@ -60,6 +60,9 @@ type EntityPage struct {
 	CompactHeader bool `yaml:"compact_header"`
 	// CommentsOpen opens the comment panel with the page.
 	CommentsOpen bool `yaml:"comments_open"`
+	// BodyCommentsOnly offers new comments on the body only, not on fields or
+	// sections. The server still accepts them.
+	BodyCommentsOnly bool `yaml:"body_comments_only"`
 }
 
 // Form is `ui.deck.forms.<form>:`.
@@ -99,7 +102,7 @@ var (
 	boardKeys      = []string{"hide_card_ids", "add_label", "card_footer", "card_avatar"}
 	entityTypeKeys = []string{"marker"}
 	listKeys       = []string{"listed_groups_only", "add_label", "hide_checkboxes", "plain_links"}
-	entityPageKeys = []string{"compact_header", "comments_open"}
+	entityPageKeys = []string{"compact_header", "comments_open", "body_comments_only"}
 	formKeys       = []string{"template_label", "template_select", "add_another", "relation_from_parent"}
 	checklistKeys  = []string{"dashboard", "list", "property", "done", "date"}
 )

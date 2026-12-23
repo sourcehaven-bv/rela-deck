@@ -86,7 +86,9 @@ ui:
 - `font_scale`: multiplies every text size, from 0.8 to 1.5.
 - `entity_pages`: per entity type, `compact_header` shows Edit as an icon and
   moves the other actions, command buttons included, into the "⋯" menu.
-  `comments_open` opens the comments panel.
+  `comments_open` opens the comments panel. `body_comments_only` offers new
+  comments on the body only. Comments already on a field stay in the comments
+  panel. This is a display setting: the API still accepts them.
 - `dot_colors`: the color of the status dots, as a quoted `#rrggbb`. The
   names are `grey`, `red`, `orange`, `green`, `blue` and `purple`. Badges
   keep their color. Dark mode keeps the standard dots.

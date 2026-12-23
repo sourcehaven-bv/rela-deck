@@ -58,7 +58,11 @@ const { confirm } = useConfirm()
 // Collapsed by default (TKT-FIO205). Since property comments now render at
 // their own field, this panel is the CATCH-ALL: it is where section-anchored
 // and detached comments live, because neither has a field row to sit on.
-const expanded = ref(schemaStore.deck.entity_pages?.[props.entityType]?.comments_open === true)
+const page = computed(() => schemaStore.deck.entity_pages?.[props.entityType])
+const expanded = ref(page.value?.comments_open === true)
+
+/** New comments are made in the body, so the panel offers no field to put one on. */
+const bodyOnly = computed(() => page.value?.body_comments_only === true)
 
 const newBody = ref('')
 const newAnchorKey = ref('')
@@ -243,7 +247,7 @@ watch(
       </h2>
       <span class="panel-summary">
         {{ t('comments.totalCount', { n: comments.length })
-        }}<template v-if="homelessCount > 0">
+        }}<template v-if="homelessCount > 0 && !bodyOnly">
           · {{ t('comments.notOnField', { n: homelessCount }) }}</template
         >
       </span>
@@ -332,7 +336,7 @@ watch(
 
       <!-- Always offered: whether this user may post is the server's call, and
            a hidden box would misreport a permission we have not been told. -->
-      <form class="comment-form" @submit.prevent="submit">
+      <form v-if="!bodyOnly" class="comment-form" @submit.prevent="submit">
         <select
           v-model="newAnchorKey"
           class="anchor-select"
@@ -360,6 +364,7 @@ watch(
           {{ t('comments.addComment') }}
         </RlButton>
       </form>
+      <p v-else class="comments-state">{{ t('comments.bodyOnlyHint') }}</p>
     </template>
   </section>
 </template>

@@ -288,6 +288,7 @@
     "adding": "Adding…",
     "posting": "Posting…",
     "comment": "Comment",
+    "bodyOnlyHint": "Select text in the description to comment on it.",
     "allComments": "All comments",
     "openCount": "{n} open",
     "totalCount": "{n} total",

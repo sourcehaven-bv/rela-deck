@@ -48,8 +48,9 @@ type listWire struct {
 }
 
 type entityPageWire struct {
-	CompactHeader bool `json:"compact_header,omitempty"`
-	CommentsOpen  bool `json:"comments_open,omitempty"`
+	CompactHeader    bool `json:"compact_header,omitempty"`
+	CommentsOpen     bool `json:"comments_open,omitempty"`
+	BodyCommentsOnly bool `json:"body_comments_only,omitempty"`
 }
 
 type formWire struct {

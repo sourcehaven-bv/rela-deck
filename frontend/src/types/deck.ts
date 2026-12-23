@@ -8,16 +8,22 @@ export interface DeckSettings {
   /** By kanban id. */
   boards?: Record<string, BoardSettings>
   /** By list id. */
-  lists?: Record<string, {
-    listed_groups_only?: boolean
-    add_label?: string
-    hide_checkboxes?: boolean
-    plain_links?: boolean
-  }>
+  lists?: Record<
+    string,
+    {
+      listed_groups_only?: boolean
+      add_label?: string
+      hide_checkboxes?: boolean
+      plain_links?: boolean
+    }
+  >
   /** Multiplies every text size; see fontScale.ts. */
   font_scale?: number
   /** By entity type. */
-  entity_pages?: Record<string, { compact_header?: boolean; comments_open?: boolean }>
+  entity_pages?: Record<
+    string,
+    { compact_header?: boolean; comments_open?: boolean; body_comments_only?: boolean }
+  >
   /** By entity type. `marker` is the enum property that marks an entity; see useMarker. */
   types?: Record<string, { marker: string }>
   /** `#rrggbb` per status dot color; read by RlStatusDot, in light mode only. */

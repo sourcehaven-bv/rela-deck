@@ -60,7 +60,7 @@ func TestValidate_UIDeck(t *testing.T) {
 		{"about link unknown key", "ui: {deck: {about: {links: [{label: x, url: /x, href: /y}]}}}",
 			`ui.deck.about.links[0]: unknown key "href"`},
 		{"settings", "ui:\n  deck:\n    boards: {work: {hide_card_ids: true}}\n" +
-			"    entity_pages: {crm.todo: {compact_header: true, comments_open: true}}\n" +
+			"    entity_pages: {crm.todo: {compact_header: true, comments_open: true, body_comments_only: true}}\n" +
 			"    dot_colors: {grey: \"#848791\", green: \"#24c067\"}\n    forms: {new_todo: {template_label: Soort}}\n" +
 			"    checklists: [{dashboard: mine, list: my_todos, property: status, done: done, date: due}]\n", ""},
 		{"checklist on the default dashboard", "ui: {deck: {checklists: [{list: my_todos, property: status, done: done}]}}", ""},

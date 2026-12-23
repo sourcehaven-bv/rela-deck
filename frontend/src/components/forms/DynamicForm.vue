@@ -3191,10 +3191,10 @@ defineExpose({
               class="form-cancel"
               variant="secondary"
               :disabled="saving"
+              aria-keyshortcuts="Escape"
               @click="handleCancel"
             >
               {{ t('common.cancel') }}
-              <template #trailing><RlKbd keys="Esc" /></template>
             </RlButton>
           </template>
 

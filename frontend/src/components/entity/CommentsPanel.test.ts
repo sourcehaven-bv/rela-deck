@@ -308,4 +308,14 @@ describe('CommentsPanel suggestions (TKT-S5C0K3)', () => {
     await w.find('.panel-header').trigger('click')
     expect(w.findAll('button').some((b) => b.text() === 'Accept')).toBe(false)
   })
+
+  it('offers no field to comment on when only the body takes comments', async () => {
+    seedType()
+    useSchemaStore().deck = { entity_pages: { [ENTITY_TYPE]: { body_comments_only: true } } }
+    const w = await mountPanel([], true, [comment()])
+
+    expect(w.find('.comment-form').exists()).toBe(false)
+    expect(w.text()).toContain('Select text in the description')
+    expect(w.text()).toContain('looks wrong')
+  })
 })
