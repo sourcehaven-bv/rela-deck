@@ -2082,12 +2082,12 @@ const iconBar = computed(() => pageSettings.value.icon_bar === true && !hideActi
  */
 const barActions = computed<EntityAction[]>(() => {
   const out: EntityAction[] = []
-  for (const create of workspaceReadOnly.value ? [] : (viewData.value?.create ?? [])) {
+  for (const { create, label } of workspaceReadOnly.value ? [] : headerCreates.value) {
     for (const target of create.targets) {
       const heading = create.targets.length > 1 ? create.heading : undefined
       out.push({
         id: `create:${create.relation}:${create.linkAs}:${target.formId}:${target.entityType}`,
-        label: heading ? `${heading}: ${target.label}` : target.label,
+        label: label ?? (heading ? `${heading}: ${target.label}` : target.label),
         group: 'command',
         icon: 'plus',
         run: () => startCreate(create, target),
@@ -2588,6 +2588,34 @@ function taskLayout(section: ViewSection) {
   return taskSectionLayout(section, settings?.[section.source ?? ''])
 }
 
+const linkKey = (create: ViewSectionCreate) => `${create.linkAs}:${create.relation}`
+
+/** The links of the sections with `add_own_type`, with the text of their add control. */
+const ownTypeLinks = computed(() => {
+  const settings = schemaStore.deck.entity_pages?.[entityType]?.task_sections
+  const out = new Map<string, string | undefined>()
+  for (const section of viewData.value?.sections ?? []) {
+    const setting = settings?.[section.source ?? '']
+    if (section.create && setting?.add_own_type) {
+      out.set(linkKey(section.create), setting.add_label || section.heading)
+    }
+  }
+  return out
+})
+
+/** What the page offers to create: only its own type where a section says so. */
+function offered(create: ViewSectionCreate): ViewSectionCreate {
+  if (!ownTypeLinks.value.has(linkKey(create))) return create
+  return { ...create, targets: create.targets.filter((target) => target.entityType === entityType) }
+}
+
+const headerCreates = computed(() =>
+  (viewData.value?.create ?? []).map((create) => ({
+    create: offered(create),
+    label: ownTypeLinks.value.get(linkKey(create)),
+  }))
+)
+
 function totalRowsFor(section: ViewSection): TotalRow[] {
   const ent = entry.value
   return sectionTotalRows(
@@ -2993,9 +3021,10 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
             which is every view that predates TKT-R4BMJM.
           -->
           <SectionCreateButton
-            v-for="hc in viewData?.create ?? []"
+            v-for="{ create: hc, label } in headerCreates"
             :key="hc.relation"
             :create="hc"
+            :label="label"
             :menu-label="hc.heading || t('common.new')"
             @select="startCreate"
           />
@@ -3181,6 +3210,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
           <TaskSection
             v-else-if="taskLayout(section)"
             :section="section"
+            :create="section.create && offered(section.create)"
             :layout="taskLayout(section)!"
             :totals="totalRowsFor(section)"
             :anchor="(id: string) => anchorId(section.sectionId, id)"

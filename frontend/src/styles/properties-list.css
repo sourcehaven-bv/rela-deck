@@ -165,7 +165,8 @@
 }
 
 /* `ui.deck.entity_pages.<type>.single_column`: every field on its own line,
- * label left and value right, whatever span or length it has. `.entry-fields`
+ * label left and value right, whatever span or length it has. A file field keeps
+ * its label above the cards. `.entry-fields`
  * leaves the fields of related entities in a list or card alone. Below 640px the
  * rules above still decide, as on every other page. */
 @media (min-width: 641px) {
@@ -175,8 +176,10 @@
     grid-column: 1 / -1;
   }
 
-  .sections--single-column .entry-fields .property-item,
-  .sections--single-column .entry-fields .property-row.rl-detail-field--stacked {
+  .sections--single-column .entry-fields .property-item:not(.property-item--files),
+  .sections--single-column
+    .entry-fields
+    .property-row.rl-detail-field--stacked:not(.property-row--files) {
     display: flex;
     flex-flow: row wrap;
     align-items: baseline;

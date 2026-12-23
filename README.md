@@ -64,7 +64,7 @@ ui:
         compact_header: true
         comments_open: true
         task_sections:
-          subtasks: { status: status, done: [done], date: due, person: assigned, add_label: Add subtask }
+          subtasks: { status: status, done: [done], date: due, person: assigned, add_label: Add subtask, add_own_type: true }
       project: { single_column: true, subtle_body_heading: true, icon_bar: true }
     dot_colors: { green: "#24C067", red: "#F64644" }
     forms:
@@ -185,6 +185,10 @@ Further columns are not shown.
 - `person` is a relation, shown by title.
 - `add_label` is the text of the add control. The section's `create:` decides
   whether there is one.
+- `add_own_type: true` lets the add control make only the entity type of the
+  page, so it opens the form directly instead of a menu. The page header offers
+  the same for that relation. It changes what the page offers, not what a user
+  may do: the API and edit forms still accept every type the schema allows.
 
 The date and the person are green when the task is done, and red when the date
 has passed and the task is not done. A task due today is not late, and neither

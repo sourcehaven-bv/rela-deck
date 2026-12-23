@@ -55,6 +55,8 @@ export interface TaskSectionConfig {
   date?: string
   person?: string
   add_label?: string
+  /** The add control offers only the entity type of the page. */
+  add_own_type?: boolean
 }
 
 /** `ui.deck.forms.<form id>`. */
