@@ -2,7 +2,7 @@
 id: DOCS-H4VQ7C
 type: docs-checklist
 title: 'Docs: Attachment cards after the design, and subtasks of the page''s own type'
-completed: "2026-12-23"
+completed: "2026-12-24"
 status: done
 ---
 
