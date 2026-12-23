@@ -55,8 +55,9 @@ export function refetchJitter(): number {
  * the tab is visible again.
  *
  * A query that is loading for the first time finishes, also in a hidden tab,
- * and is invalidated once after that. Restarting it on each event would keep the page empty for as
- * long as events follow each other faster than the load takes.
+ * and is invalidated once after that. Restarting it on each event would keep
+ * the page empty for as long as events follow each other faster than the load
+ * takes.
  */
 export function invalidateWhenVisible(
   queryCache: QueryCache,
@@ -73,7 +74,7 @@ export function invalidateWhenVisible(
 
 /** True while entry loads and has no data yet, also when an earlier try failed. */
 function isFirstLoad(entry: UseQueryEntry): boolean {
-  return entry.active && !!entry.pending && entry.state.value.status !== 'success'
+  return entry.active && !!entry.pending && entry.state.value.data === undefined
 }
 
 function invalidateAfterLoad(queryCache: QueryCache, entry: UseQueryEntry) {

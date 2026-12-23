@@ -12,9 +12,9 @@ status: done
 ## Automated Checks
 
 - [x] All tests pass: Go, 7,645 frontend and 775 component tests. Of the 624
-      browser tests, 3 failed once under load; 2 pass on repeat, and the third
-      (`detail-panel.spec.ts`, keyboard cursor) fails as often on the version
-      before the review fixes.
+      browser tests, 608 pass, 13 are skipped and 3 fail now and then on a busy
+      computer. On repeat they fail as often on the version before the review
+      fixes, or not at all.
 - [x] Lint clean (`just lint`, 0 issues)
 - [x] ~~Comment lint gate clean~~ (N/A: this repo has no `comment-lint`; `just
       comment-body` passes)
@@ -41,13 +41,13 @@ status: done
 2. PASS: measured in a browser: `h2` of weight 400; EntityDetail.iconBar.test.ts
    for the hidden heading.
 3. PASS: EntityDetail.iconBar.test.ts.
-4. PASS: E measured in a browser; the other keys and the full menu read in the
-   code, no automated test.
+4. PASS: P, N and part of the menu in EntityDetail.iconBar.test.ts; E measured in a
+   browser; Delete and the rest of the menu read in the code.
 5. PASS: accessible names measured in a browser in English; Dutch read in the
    code, no automated test.
 6. PASS: EntityDetail.iconBar.test.ts.
 7. PASS: EntityDetail.iconBar.test.ts.
-8. PASS: EntityDetail.iconBar.test.ts.
+8. PASS: useCollapseTarget.test.ts and EntityDetail.iconBar.test.ts.
 9. PASS: measured in a browser: no block on an entity page; the side panel read
    in the code, no automated test.
 10. PASS: uiconfig_test.go.

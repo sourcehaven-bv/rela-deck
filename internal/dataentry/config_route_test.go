@@ -164,7 +164,8 @@ func TestConfigRoute_CardLayout(t *testing.T) {
 	}
 	got, err := json.Marshal(newDeckWire(ui, api, func() uihost.SchemaSummary {
 		return uihost.SchemaSummary{EntityTypes: []string{"project", "task"}, Properties: []uihost.PropertySummary{
-			{Name: "mark", Values: []string{"mark_1"}}, // As when another entity type has a text property named photo.
+			{Name: "mark", Values: []string{"mark_1"}},
+			// As when another entity type has a text property named photo.
 			{Name: "photo", Type: "string"},
 		}}
 	}))
@@ -243,6 +244,17 @@ func TestConfigRoute_DeckTaskSections(t *testing.T) {
 		`{"status":"status","done":["done"],"date":"due","person":"assigned","add_label":"Add"}}}}}`
 	if string(got) != want {
 		t.Errorf("deck = %s, want %s", got, want)
+	}
+}
+
+func TestOtherType(t *testing.T) {
+	schema := uihost.SchemaSummary{Properties: []uihost.PropertySummary{
+		{Name: "due", Type: "datetime"}, {Name: "note", Type: "string"},
+	}}
+	for name, want := range map[string]string{"": "", "gone": "", "due": "", "note": "string"} {
+		if got := otherType(schema, name, []string{"date", "datetime"}); got != want {
+			t.Errorf("otherType(%q) = %q, want %q", name, got, want)
+		}
 	}
 }
 

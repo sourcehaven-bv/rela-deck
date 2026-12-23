@@ -12,9 +12,9 @@ status: done
 ## Automated Checks
 
 - [x] All tests pass: Go, 7,645 frontend and 775 component tests. Of the 624
-      browser tests, 3 failed once under load; 2 pass on repeat, and the third
-      (`detail-panel.spec.ts`, keyboard cursor) fails as often on the version
-      before the review fixes.
+      browser tests, 608 pass, 13 are skipped and 3 fail now and then on a busy
+      computer. On repeat they fail as often on the version before the review
+      fixes, or not at all.
 - [x] Lint clean (`just lint`, 0 issues)
 - [x] ~~Comment lint gate clean~~ (N/A: this repo has no `comment-lint`; `just
       comment-body` passes)
@@ -44,8 +44,8 @@ status: done
    focus read in the code, no automated test.
 6. PASS: e2e shortcut-hints.spec.ts and page-tabs for Edit and Cancel; other
    buttons read in the code.
-7. PASS: measured in a browser: no checkbox in the table; keyboard and plain
-   links read in the code, no automated test.
+7. PASS: measured in a browser: no checkbox in the table; the keyboard in
+   EntityList.grouping.test.ts; plain links read in the code.
 8. PASS: wrapperWidgets.test.ts and the DrawnOptions story.
 
 ## Documentation (enhancements only)

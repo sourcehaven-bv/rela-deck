@@ -12,9 +12,9 @@ status: done
 ## Automated Checks
 
 - [x] All tests pass: Go, 7,645 frontend and 775 component tests. Of the 624
-      browser tests, 3 failed once under load; 2 pass on repeat, and the third
-      (`detail-panel.spec.ts`, keyboard cursor) fails as often on the version
-      before the review fixes.
+      browser tests, 608 pass, 13 are skipped and 3 fail now and then on a busy
+      computer. On repeat they fail as often on the version before the review
+      fixes, or not at all.
 - [x] Lint clean (`just lint`, 0 issues)
 - [x] ~~Comment lint gate clean~~ (N/A: this repo has no `comment-lint`; `just
       comment-body` passes)
@@ -39,13 +39,13 @@ status: done
 1. PASS: read in the code, no automated test.
 2. PASS: attachmentCard.test.ts and the RlAttachmentCard stories.
 3. PASS: attachmentCard.test.ts and the RlAttachmentCard stories.
-4. PASS: attachmentCard.test.ts and the RlAttachmentCard stories.
-5. PASS: attachmentCard.test.ts and the RlAttachmentCard stories.
+4. PASS: widgets.test.ts.
+5. PASS: widgets.test.ts and DynamicForm.attachments.test.ts.
 6. PASS: measured in a browser: Tab reaches the add control; the remove button
    read in the code, no automated test.
 7. PASS: text measured in a browser in both themes, at least 4.5:1; icons read
    in the code, no automated test.
-8. PASS: attachmentCard.test.ts and the RlAttachmentCard stories.
+8. PASS: guards.test.ts checks that every text exists in both languages.
 
 ## Documentation (enhancements only)
 

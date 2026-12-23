@@ -28,26 +28,6 @@ export class AppShellPage extends BasePage {
     this.shortcutsOverlay = page.getByRole('dialog', { name: 'Keyboard Shortcuts' });
   }
 
-  /**
-   * Keyboard shortcut hints (RlKbd), which trail the controls they belong to.
-   *
-   * The key chrome is the library's, so these assert that a hint is present
-   * and readable rather than how it is drawn — a restyle in rela-components
-   * must not fail this.
-   */
-  get shortcutHints(): Locator {
-    return this.page.locator('.rl-kbd');
-  }
-
-  /** A shortcut hint's accessible name, which is what a screen reader says.
-   *  RlKbd builds it from the keys and their separator, so a combination
-   *  reads as separate tokens rather than as one unpronounceable string. */
-  async shortcutHintNames(): Promise<string[]> {
-    return this.shortcutHints.evaluateAll((els) =>
-      els.map((el) => el.getAttribute('aria-label') ?? ''),
-    );
-  }
-
   /** The account menu's trigger, which names the principal (TKT-MJTD12). */
   get accountMenu(): Locator {
     return this.page.getByTestId('account-menu');

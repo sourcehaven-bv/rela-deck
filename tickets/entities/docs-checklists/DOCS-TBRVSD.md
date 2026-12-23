@@ -15,7 +15,7 @@ status: done
 
 ## Project Documentation
 
-- [x] README updated: the settings are described
+- [x] ~~README updated~~ (N/A: no setting changed)
 - [x] ~~AGENTS.md updated~~ (N/A: no new pattern)
 - [x] ~~Help text accurate~~ (N/A: no CLI change)
 

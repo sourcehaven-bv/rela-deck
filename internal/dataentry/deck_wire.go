@@ -194,12 +194,20 @@ func propertyValues(schema uihost.SchemaSummary) map[string][]string {
 // It is no reason to refuse the setting: schema gives one type per name, also
 // when entity types declare the name with different types.
 func warnOtherType(schema uihost.SchemaSummary, setting, name string, types ...string) {
+	if got := otherType(schema, name, types); got != "" {
+		slog.Warn("dataentry: property may have the wrong type", "setting", setting, "property", name,
+			"type", got, "want", types)
+	}
+}
+
+// otherType is the type of property name when it is none of types, else "".
+func otherType(schema uihost.SchemaSummary, name string, types []string) string {
 	for _, p := range schema.Properties {
-		if name != "" && p.Name == name && !slices.Contains(types, p.Type) {
-			slog.Warn("dataentry: property may have the wrong type", "setting", setting, "property", name,
-				"type", p.Type, "want", types)
+		if p.Name == name && !slices.Contains(types, p.Type) {
+			return p.Type
 		}
 	}
+	return ""
 }
 
 // relationsFromParent are the relation defaults of form id that fit it. The

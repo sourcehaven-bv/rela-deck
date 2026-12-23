@@ -110,21 +110,6 @@ export class EntityPage extends BasePage {
   }
 
   /** Assert the document body contains the given text. */
-  /**
-   * The Edit control still reads as "Edit" to assistive tech.
-   *
-   * The shortcut hint sits INSIDE the button, so it contributes to the
-   * accessible name. Were it to lead rather than trail, every `name: /^Edit/`
-   * locator in this suite would start matching "E Edit" instead.
-   */
-  async expectEditNameStartsWithEdit() {
-    const byRole = this.page
-      .getByRole('button', { name: /^Edit/ })
-      .or(this.page.getByRole('link', { name: /^Edit/ }))
-      .first();
-    await expect(byRole).toBeVisible();
-  }
-
   async expectDocumentBodyContains(text: string) {
     await expect(this.documentBody).toContainText(text);
   }
