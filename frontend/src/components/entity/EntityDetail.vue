@@ -2063,8 +2063,8 @@ const pageSettings = computed(() => schemaStore.deck.entity_pages?.[entityType] 
 const bodyRepeatsHeading = computed(() => {
   const section = entryContentSection.value
   if (!section?.heading || !pageSettings.value.subtle_body_heading) return false
-  const first = (section.content ?? '').trimStart().split('\n', 1)[0]
-  return first.replace(/^#{1,6}\s+/, '#').trim() === `#${section.heading.trim()}`
+  const first = (section.content ?? '').split(/\r?\n/).find((line) => line.trim() !== '')
+  return /^#{1,6}\s+(.+)$/.exec(first ?? '')?.[1].trim() === section.heading.trim()
 })
 const iconBar = computed(() => pageSettings.value.icon_bar === true && !hideActions)
 
@@ -4225,7 +4225,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
 }
 
 /* The body opens with the heading that is already drawn above it. */
-.content-body--repeats-heading > :deep(:first-child) {
+.content-body--repeats-heading > :deep(:is(h1, h2, h3, h4, h5, h6):first-child) {
   display: none;
 }
 
