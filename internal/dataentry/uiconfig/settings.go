@@ -16,7 +16,25 @@ type Board struct {
 	// HideCardIDs leaves the entity id off each card. The card's title stays
 	// its link, so the id is still in the address.
 	HideCardIDs bool `yaml:"hide_card_ids"`
+	// AddLabel is the text of the quick-add control; empty keeps the default.
+	AddLabel string `yaml:"add_label"`
 }
+
+// List is `ui.deck.lists.<list>:`.
+type List struct {
+	// ListedGroupsOnly shows the groups of the list's `group_by.groups:`, in
+	// that order. Another value gets a group at the end, and only when a row
+	// has it, so no row is hidden.
+	ListedGroupsOnly bool `yaml:"listed_groups_only"`
+	// AddLabel is the text of the add control; empty keeps the default.
+	AddLabel string `yaml:"add_label"`
+}
+
+// The range `ui.deck.font_scale:` accepts.
+const (
+	minFontScale = 0.8
+	maxFontScale = 1.5
+)
 
 // EntityPage is `ui.deck.entity_pages.<entity type>:`.
 type EntityPage struct {
@@ -52,7 +70,8 @@ var DotColorNames = []string{"grey", "red", "orange", "green", "blue", "purple"}
 
 // The keys each block accepts.
 var (
-	boardKeys      = []string{"hide_card_ids"}
+	boardKeys      = []string{"hide_card_ids", "add_label"}
+	listKeys       = []string{"listed_groups_only", "add_label"}
 	entityPageKeys = []string{"compact_header", "comments_open"}
 	formKeys       = []string{"template_label"}
 	checklistKeys  = []string{"dashboard", "list", "property", "done", "date"}
@@ -68,6 +87,15 @@ func validateSettings(ui Config, cfg *uiconf.Config) []string {
 		if _, ok := cfg.ViewEntityType("kanban", id); !ok {
 			errs = append(errs, fmt.Sprintf("boards: references unknown kanban %q", id))
 		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(ui.Lists)) {
+		if _, _, ok := cfg.ListAssign(id); !ok {
+			errs = append(errs, fmt.Sprintf("lists: references unknown list %q", id))
+		}
+	}
+	// Written this way round so that NaN is refused too.
+	if s := ui.FontScale; s != nil && !(*s >= minFontScale && *s <= maxFontScale) {
+		errs = append(errs, fmt.Sprintf("font_scale: must be from %v to %v", minFontScale, maxFontScale))
 	}
 	for _, name := range slices.Sorted(maps.Keys(ui.DotColors)) {
 		if !slices.Contains(DotColorNames, name) {

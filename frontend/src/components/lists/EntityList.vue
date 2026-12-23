@@ -1739,6 +1739,7 @@ watch(searchQuery, () => {
         :name-column="tableNameColumn"
         :show-section-header="grouping.grouped.value"
         :show-add="!!createFormTarget && canCreate()"
+        :add-label="schemaStore.deck.lists?.[listId]?.add_label"
         compact="compress"
         :reorderable="reorderableRow"
         @reorder="reorder.onReorder"

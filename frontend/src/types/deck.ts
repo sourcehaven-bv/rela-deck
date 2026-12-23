@@ -6,7 +6,11 @@
  */
 export interface DeckSettings {
   /** By kanban id. */
-  boards?: Record<string, { hide_card_ids?: boolean }>
+  boards?: Record<string, { hide_card_ids?: boolean; add_label?: string }>
+  /** By list id. */
+  lists?: Record<string, { listed_groups_only?: boolean; add_label?: string }>
+  /** Multiplies every text size; see fontScale.ts. */
+  font_scale?: number
   /** By entity type. */
   entity_pages?: Record<string, { compact_header?: boolean; comments_open?: boolean }>
   /** `#rrggbb` per status dot color; read by RlStatusDot, in light mode only. */

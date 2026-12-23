@@ -1557,6 +1557,7 @@ async function quickAdd(
       </template>
       <template v-if="quickAddEnabled" #footer="{ section, lane }">
         <KanbanQuickAdd
+          :placeholder="schemaStore.deck.boards?.[id]?.add_label"
           :label="quickAddLabel(section, lane)"
           :submit="(title: string) => quickAdd(title, section, lane)"
         />
@@ -1640,6 +1641,7 @@ async function quickAdd(
       </template>
       <template v-if="quickAddEnabled" #footer="{ section }">
         <KanbanQuickAdd
+          :placeholder="schemaStore.deck.boards?.[id]?.add_label"
           :label="quickAddLabel(section)"
           :submit="(title: string) => quickAdd(title, section)"
         />

@@ -24,10 +24,18 @@ type deckWire struct {
 	DotColors   map[string]string         `json:"dot_colors,omitempty"`
 	Forms       map[string]formWire       `json:"forms,omitempty"`
 	Checklists  []checklistWire           `json:"checklists,omitempty"`
+	Lists       map[string]listWire       `json:"lists,omitempty"`
+	FontScale   *float64                  `json:"font_scale,omitempty"`
 }
 
 type boardWire struct {
-	HideCardIDs bool `json:"hide_card_ids,omitempty"`
+	HideCardIDs bool   `json:"hide_card_ids,omitempty"`
+	AddLabel    string `json:"add_label,omitempty"`
+}
+
+type listWire struct {
+	ListedGroupsOnly bool   `json:"listed_groups_only,omitempty"`
+	AddLabel         string `json:"add_label,omitempty"`
 }
 
 type entityPageWire struct {
@@ -62,6 +70,15 @@ func newDeckWire(ui uiconfig.Config, api v1.Config, schema func() uihost.SchemaS
 			out.Boards = map[string]boardWire{}
 		}
 		out.Boards[id], set = boardWire(b), true
+	}
+	for id, l := range ui.Lists {
+		if out.Lists == nil {
+			out.Lists = map[string]listWire{}
+		}
+		out.Lists[id], set = listWire(l), true
+	}
+	if ui.FontScale != nil {
+		out.FontScale, set = ui.FontScale, true
 	}
 	if len(ui.EntityPages) > 0 {
 		out.EntityPages = entityPagesWire(ui, schema().EntityTypes)

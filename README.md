@@ -48,7 +48,10 @@ They change what the pages show, never what a user may read or write.
 ui:
   deck:
     boards:
-      task_board: { hide_card_ids: true }
+      task_board: { hide_card_ids: true, add_label: Add task }
+    lists:
+      task_list: { listed_groups_only: true, add_label: Add task }
+    font_scale: 1.07
     entity_pages:
       task: { compact_header: true, comments_open: true }
     dot_colors: { green: "#24C067", red: "#F64644" }
@@ -59,6 +62,11 @@ ui:
 ```
 
 - `boards`: per kanban, `hide_card_ids` leaves the ID off the cards.
+  `add_label` is the text of the quick-add control.
+- `lists`: per list, `listed_groups_only` shows the groups of
+  `group_by.groups`, in that order. Another value gets a group at the end
+  when a row has it. `add_label` is the text of the add control.
+- `font_scale`: multiplies every text size, from 0.8 to 1.5.
 - `entity_pages`: per entity type, `compact_header` shows Edit as an icon and
   moves the other actions, command buttons included, into the "⋯" menu.
   `comments_open` opens the comments panel.

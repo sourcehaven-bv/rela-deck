@@ -14,11 +14,14 @@
  */
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Plus } from 'lucide-vue-next'
 import RlTextField from 'rela-components/components/form/RlTextField.vue'
 
 const props = defineProps<{
   /** The accessible name, naming the column and the lane. */
   label: string
+  /** The visible text; absent shows the default. */
+  placeholder?: string
   /** Creates the card. Resolves to an error message, or '' when it worked. */
   submit: (title: string) => Promise<string>
 }>()
@@ -49,24 +52,44 @@ function onEscape() {
 </script>
 
 <template>
-  <RlTextField
-    v-model="text"
-    class="kanban-quick-add"
-    size="sm"
-    :label="label"
-    label-hidden
-    :placeholder="t('kanban.quickAddPlaceholder')"
-    :readonly="busy"
-    :error="error || undefined"
-    autocomplete="off"
-    data-testid="kanban-quick-add"
-    @keydown.enter.prevent="onEnter"
-    @keydown.esc.stop="onEscape"
-  />
+  <div class="kanban-quick-add" data-testid="kanban-quick-add">
+    <Plus class="kanban-quick-add__icon" :size="16" aria-hidden="true" />
+    <RlTextField
+      v-model="text"
+      :label="label"
+      label-hidden
+      :placeholder="placeholder || t('kanban.quickAddPlaceholder')"
+      :readonly="busy"
+      :error="error || undefined"
+      autocomplete="off"
+      @keydown.enter.prevent="onEnter"
+      @keydown.esc.stop="onEscape"
+    />
+  </div>
 </template>
 
 <style scoped>
+/* Reads as a plain "+ Add" line until the reader hovers or focuses it. */
 .kanban-quick-add {
-  margin-top: var(--rl-space-2);
+  position: relative;
+  margin-top: var(--rl-space-3);
+}
+
+.kanban-quick-add__icon {
+  position: absolute;
+  top: 11px;
+  left: 11px;
+  color: var(--rl-color-text-muted);
+  pointer-events: none;
+}
+
+.kanban-quick-add :deep(.rl-control) {
+  height: 38px;
+  padding-left: 36px;
+}
+
+.kanban-quick-add :deep(.rl-control:not(:hover, :focus, [aria-invalid])) {
+  border-color: transparent;
+  background: transparent;
 }
 </style>

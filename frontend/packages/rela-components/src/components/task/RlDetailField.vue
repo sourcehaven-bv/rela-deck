@@ -246,7 +246,7 @@ function commit() {
    pushing into the next field. */
 .rl-detail-field__label {
   display: flex;
-  flex: 0 1 120px;
+  flex: 0 1 calc(120px * var(--rela-font-scale, 1));
   align-items: center;
   gap: var(--rl-space-2);
   min-width: 0;
@@ -317,6 +317,6 @@ function commit() {
   /* Keep common Dutch labels such as "beschrijving" on one line. The old
      96px column wrapped them into two lines on a phone, while leaving ample
      horizontal space unused beside the value. */
-  .rl-detail-field__label { flex-basis: 120px; }
+  .rl-detail-field__label { flex-basis: calc(120px * var(--rela-font-scale, 1)); }
 }
 </style>

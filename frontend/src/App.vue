@@ -272,6 +272,11 @@ watch(
   ([deck, dark]) => uiStore.applyDotColors(dark ? {} : (deck.dot_colors ?? {})),
   { immediate: true }
 )
+watch(
+  () => schemaStore.deck.font_scale,
+  (scale) => uiStore.applyFontScale(scale),
+  { immediate: true }
+)
 </script>
 
 <template>

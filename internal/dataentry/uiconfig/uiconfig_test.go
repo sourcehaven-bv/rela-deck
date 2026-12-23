@@ -64,6 +64,16 @@ func TestValidate_UIDeck(t *testing.T) {
 			"    dot_colors: {grey: \"#848791\", green: \"#24c067\"}\n    forms: {new_todo: {template_label: Soort}}\n" +
 			"    checklists: [{dashboard: mine, list: my_todos, property: status, done: done, date: due}]\n", ""},
 		{"checklist on the default dashboard", "ui: {deck: {checklists: [{list: my_todos, property: status, done: done}]}}", ""},
+		{"list settings", "ui: {deck: {font_scale: 1.07, boards: {work: {add_label: Add task}}, " +
+			"lists: {my_todos: {listed_groups_only: true, add_label: Add task}}}}", ""},
+		{"unknown list", "ui: {deck: {lists: {nope: {listed_groups_only: true}}}}",
+			`ui.deck.lists: references unknown list "nope"`},
+		{"list unknown key", "ui: {deck: {lists: {my_todos: {groups_only: true}}}}",
+			`ui.deck.lists.my_todos: unknown key "groups_only"`},
+		{"font scale too large", "ui: {deck: {font_scale: 3}}", "ui.deck.font_scale: must be from 0.8 to 1.5"},
+		{"font scale zero", "ui: {deck: {font_scale: 0}}", "ui.deck.font_scale: must be from 0.8 to 1.5"},
+		{"font scale not a number", "ui: {deck: {font_scale: .nan}}", "ui.deck.font_scale: must be from 0.8 to 1.5"},
+		{"font scale text", "ui: {deck: {font_scale: big}}", "ui.deck.font_scale:"},
 		{"unknown board", "ui: {deck: {boards: {nope: {hide_card_ids: true}}}}",
 			`ui.deck.boards: references unknown kanban "nope"`},
 		{"board unknown key", "ui: {deck: {boards: {work: {hide_ids: true}}}}",
