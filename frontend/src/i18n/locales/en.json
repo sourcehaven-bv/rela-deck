@@ -1001,7 +1001,9 @@
       "busy": "Busy"
     },
     "filter": {
+      "button": "Filter",
       "title": "Filters",
+      "addOther": "Filter on another property",
       "all": "All",
       "filterBy": "Filter by {label}",
       "clear": "Clear filters",
@@ -1020,7 +1022,6 @@
       "descending": "Descending"
     },
     "adhoc": {
-      "button": "+ Filter",
       "entityType": "Entity Type",
       "searchProperties": "Search properties...",
       "noMatches": "No matching properties",

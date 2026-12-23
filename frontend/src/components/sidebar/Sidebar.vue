@@ -19,7 +19,7 @@ import type { NavGroup, NavItem } from 'rela-components/types'
 import type { ThemeChoice } from 'rela-components/components/layout/RlThemeToggle.vue'
 import RlThemeToggle from 'rela-components/components/layout/RlThemeToggle.vue'
 import SidebarFooter from './SidebarFooter.vue'
-import { isInputFocused } from '@/utils/dom'
+import { hasVisibleSearchBox, isInputFocused } from '@/utils/dom'
 import RlSidebar from 'rela-components/components/layout/RlSidebar.vue'
 import RlSidebarGroup from 'rela-components/components/layout/RlSidebarGroup.vue'
 import ProjectSwitcher from './ProjectSwitcher.vue'
@@ -434,11 +434,6 @@ function handleKeydown(e: KeyboardEvent) {
   if (!showsBuiltin('search')) return
   e.preventDefault()
   router.push('/search')
-}
-
-function hasVisibleSearchBox(): boolean {
-  const boxes = document.querySelectorAll<HTMLElement>('.search-box input, .search-form input')
-  return Array.from(boxes).some((el) => el.getClientRects().length > 0)
 }
 
 // A different space has a different navigation and Create menu.

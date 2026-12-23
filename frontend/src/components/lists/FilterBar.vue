@@ -8,7 +8,8 @@ import Badge from '@/components/ui/Badge.vue'
 import RlButton from 'rela-components/components/common/RlButton.vue'
 import RlMultiSelect from 'rela-components/components/form/RlMultiSelect.vue'
 import RlPopover from 'rela-components/components/overlay/RlPopover.vue'
-import RlIcon from 'rela-components/components/common/RlIcon.vue'
+import AdHocFilterPicker from './AdHocFilterPicker.vue'
+import FilterTrigger from './FilterTrigger.vue'
 import type { ListConfig, EntityType, FilterControl, FilterState, Entity } from '@/types'
 
 const props = defineProps<{
@@ -17,10 +18,21 @@ const props = defineProps<{
   config: Pick<ListConfig, 'filter_controls'>
   entityType?: EntityType
   filters: FilterState
+  /**
+   * Set by a view that also filters on properties without a configured
+   * control. The panel then offers those properties below its controls.
+   */
+  adHoc?: {
+    /** Properties the picker must not offer. */
+    locked: Set<string>
+    /** The active filters that no control covers. */
+    filters: FilterState
+  }
 }>()
 
 const emit = defineEmits<{
   filter: [filters: FilterState]
+  apply: [property: string, value: string]
 }>()
 
 const { t } = useI18n()
@@ -233,7 +245,7 @@ watch(
 )
 
 function buildState(): FilterState {
-  const state: FilterState = {}
+  const state: FilterState = { ...props.adHoc?.filters }
   const substringKeys = new Set(resolvedFilters.value.filter((f) => f.substring).map((f) => f.key))
   for (const [key, value] of Object.entries(localFilters.value)) {
     if (!value) continue
@@ -313,13 +325,29 @@ function clearFilters() {
 
 // How many controls hold a value: the number on the trigger, so a closed
 // menu still says the list is narrowed.
-const activeCount = computed(() => Object.values(localFilters.value).filter((v) => v).length)
+const activeCount = computed(
+  () =>
+    Object.values(localFilters.value).filter((v) => v).length +
+    Object.keys(props.adHoc?.filters ?? {}).length
+)
 
 function hasActiveFilters(): boolean {
   return activeCount.value > 0
 }
 
 const popoverRef = ref<InstanceType<typeof RlPopover> | null>(null)
+const pickerOpen = ref(false)
+
+const canAddFilter = computed(() => {
+  const adHoc = props.adHoc
+  if (!adHoc) return false
+  return Object.keys(props.entityType?.properties ?? {}).some((name) => !adHoc.locked.has(name))
+})
+
+function handleAdHocApply(property: string, value: string) {
+  emit('apply', property, value)
+  popoverRef.value?.close()
+}
 
 // Lets the owning view open the menu from a shortcut.
 defineExpose({ open: () => popoverRef.value?.open(), close: () => popoverRef.value?.close() })
@@ -354,21 +382,20 @@ onBeforeUnmount(() => {
     the view is narrowed. The panel is a popover (a dialog), not a menu: it
     holds inputs, and a menu closes on the first click inside it.
   -->
-  <RlPopover ref="popoverRef" class="filter-bar" :title="t('list.filter.title')" align="start">
+  <RlPopover
+    ref="popoverRef"
+    class="filter-bar"
+    :title="t('list.filter.title')"
+    align="start"
+    @close="pickerOpen = false"
+  >
     <template #trigger="{ toggle, attrs }">
-      <RlButton
-        variant="secondary"
-        class="filter-trigger"
+      <FilterTrigger
+        :count="activeCount"
         data-testid="filter-menu-button"
         v-bind="attrs"
         @click="toggle"
-      >
-        {{ t('list.filter.title') }}
-        <span v-if="activeCount" class="filter-count" data-testid="filter-menu-count">{{
-          activeCount
-        }}</span>
-        <template #trailing><RlIcon name="chevron-down" :size="14" aria-hidden="true" /></template>
-      </RlButton>
+      />
     </template>
 
     <div class="filter-panel" data-testid="filter-panel">
@@ -421,26 +448,33 @@ onBeforeUnmount(() => {
       <RlButton v-if="hasActiveFilters()" variant="secondary" size="sm" @click="clearFilters">
         {{ t('list.filter.clear') }}
       </RlButton>
+      <div v-if="canAddFilter" class="filter-other">
+        <RlButton
+          size="sm"
+          :icon="pickerOpen ? 'chevron-down' : 'plus'"
+          :aria-expanded="pickerOpen"
+          data-testid="filter-add-other"
+          @click="pickerOpen = !pickerOpen"
+        >
+          {{ t('list.filter.addOther') }}
+        </RlButton>
+        <AdHocFilterPicker
+          v-if="pickerOpen"
+          class="filter-other-picker"
+          mode="list"
+          :entity-type="entityType"
+          :locked-properties="adHoc?.locked"
+          @apply="handleAdHocApply"
+        />
+      </div>
     </div>
   </RlPopover>
 </template>
 
 <style scoped>
 .filter-bar {
-  /* Sits in the page header's tool row, level with the search box. */
+  /* Sits in the page header's tool row, level with the search item. */
   align-self: stretch;
-}
-
-.filter-count {
-  min-width: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
-  border: 1px solid var(--rl-color-accent);
-  background: var(--rl-color-bg-hover);
-  color: var(--rl-color-text);
-  font-size: var(--font-size-xs);
-  line-height: 16px;
-  text-align: center;
 }
 
 .filter-panel {
@@ -457,6 +491,22 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
+}
+
+.filter-other {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--rl-color-border);
+}
+
+.filter-other-picker {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--rl-color-border);
+  border-radius: var(--radius-md);
 }
 
 .filter-item {

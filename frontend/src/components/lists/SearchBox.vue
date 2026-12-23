@@ -1,6 +1,10 @@
 <script setup lang="ts">
 /**
- * Debounced text input used as the free-text search box on list views.
+ * The free-text search of a view's toolbar: an icon and a word at rest, a text
+ * field while it has the focus or holds text.
+ *
+ * The input is always there and covers the whole control, so a click, Tab and
+ * a screen reader reach it in either state.
  *
  * Mirrors the keystroke debounce strategy in FilterBar.vue (250ms): emits
  * `update:modelValue` after the user stops typing, plus immediately on clear
@@ -8,8 +12,9 @@
  * the local buffer unless a debounce is in flight — in which case the user's
  * in-progress text wins.
  */
-import { ref, watch, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
+import RlIcon from 'rela-components/components/common/RlIcon.vue'
 
 const TEXT_DEBOUNCE_MS = 250
 
@@ -26,6 +31,9 @@ const emit = defineEmits<{
 
 const inputRef = ref<HTMLInputElement | null>(null)
 const local = ref(props.modelValue)
+const focused = ref(false)
+const expanded = computed(() => focused.value || local.value !== '')
+const hint = computed(() => props.placeholder || t('list.searchPlaceholder'))
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
 watch(
@@ -33,7 +41,7 @@ watch(
   (v) => {
     if (debounceTimer !== null) return
     local.value = v
-  },
+  }
 )
 
 function flushDebounce() {
@@ -85,18 +93,19 @@ defineExpose({ focus })
 </script>
 
 <template>
-  <div class="search-box">
-    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <circle cx="11" cy="11" r="8"/>
-      <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-    </svg>
+  <div class="search-box" :class="{ 'search-box--open': expanded }">
+    <RlIcon name="search" :size="16" />
+    <span v-if="!expanded" class="search-word" aria-hidden="true">{{ t('common.search') }}</span>
     <input
       ref="inputRef"
       v-model="local"
       type="search"
-      :placeholder="placeholder || t('list.searchPlaceholder')"
+      :placeholder="hint"
+      :aria-label="hint"
+      aria-keyshortcuts="/"
       @input="handleInput"
+      @focus="focused = true"
+      @blur="focused = false"
       @keyup.enter="emitNow"
       @keydown="handleKeydown"
     />
@@ -113,42 +122,76 @@ defineExpose({ focus })
 </template>
 
 <style scoped>
+/* At rest the control is as wide as its icon and word, and looks like the
+   toolbar buttons beside it (RlButton's ghost variant). */
 .search-box {
   position: relative;
   display: flex;
+  flex: 0 1 auto;
   align-items: center;
-  flex: 1;
-  min-width: 0;
-}
-
-.search-icon {
-  position: absolute;
-  left: 12px;
-  width: 16px;
-  height: 16px;
+  gap: var(--rl-space-2);
+  box-sizing: border-box;
+  min-height: var(--rl-control-height);
+  padding: 0 var(--rl-space-3);
+  border-radius: var(--rl-radius-md);
   color: var(--rl-color-text-muted);
-  pointer-events: none;
+  font-size: var(--rl-font-size-md);
+  font-weight: var(--rl-font-weight-medium);
+  white-space: nowrap;
 }
 
-input {
-  flex: 1;
-  /* Without this the input keeps its default width and overflows a phone. */
-  min-width: 0;
-  height: var(--rl-control-height);
-  padding: 0 36px 0 36px;
-  border: 1px solid var(--rl-color-border);
-  border-radius: 6px;
-  font-size: 14px;
-  background: var(--rl-color-bg-raised);
+.search-box:hover {
+  background: var(--rl-color-bg-hover);
   color: var(--rl-color-text);
 }
 
+/* `width`, not `flex-basis`: the tools row is sized to its content, and a
+   basis does not count for that. */
+.search-box--open,
+.search-box--open:hover {
+  width: 15rem;
+  min-width: 8rem;
+  background: var(--rl-color-bg-raised);
+  box-shadow: inset 0 0 0 1px var(--rl-color-border-strong);
+  color: var(--rl-color-text-muted);
+}
+
+input {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--rl-space-3);
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--rl-color-text);
+  font: inherit;
+  font-weight: var(--rl-font-weight-normal, 400);
+  appearance: none;
+  cursor: pointer;
+}
+
+.search-box--open input {
+  /* Clear of the icon on the left and the clear button on the right. */
+  padding: 0 36px;
+  cursor: text;
+}
+
+/* The word stands in for the hint while the control is at rest. */
+input::placeholder {
+  color: transparent;
+}
+
+.search-box--open input::placeholder {
+  color: var(--rl-color-text-muted);
+  opacity: 1;
+}
+
 input:focus {
-  outline: none;
-  border-color: var(--rl-color-accent);
-  box-shadow:
-    0 0 0 2px var(--rl-color-bg),
-    0 0 0 4px var(--rl-color-focus);
+  outline: 2px solid var(--rl-color-focus);
+  outline-offset: 2px;
 }
 
 input::-webkit-search-cancel-button,
@@ -158,9 +201,9 @@ input::-webkit-search-decoration {
 
 .clear-btn {
   position: absolute;
-  right: 8px;
-  width: 22px;
-  height: 22px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -179,11 +222,24 @@ input::-webkit-search-decoration {
   color: var(--rl-color-text);
 }
 
-/* On a phone the tools row wraps: the box keeps 10rem, so the buttons move
-   to the next line instead of crushing it. */
-@media (max-width: 768px) {
+@media (pointer: coarse) {
   .search-box {
-    flex-basis: 10rem;
+    min-height: var(--rl-tap-target);
+  }
+}
+
+/* On a phone the tools row spans the screen. The auto margin keeps the items
+   at its right edge, so an opening search box grows into the free space and
+   leaves Filter and Sort where they are. */
+@media (max-width: 767px) {
+  .search-box {
+    margin-left: auto;
+  }
+
+  .search-box--open {
+    flex-grow: 1;
+    width: 8rem;
+    max-width: 15rem;
   }
 }
 </style>
