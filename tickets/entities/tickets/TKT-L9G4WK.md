@@ -20,7 +20,8 @@ now shows `app.logo` when no logo is uploaded.
 
 | # | Threat | Measure |
 |---|--------|---------|
-| T1 | The address of the logo runs a script or loads another site's file. | The server validates the address and escapes it in the page. The browser loads it as an image, which runs no script. |
+| T1 | The address of the logo runs a script. | The server accepts only a path on this host or an `https://` address, and escapes it in the page. The browser loads it as an image, which runs no script. |
+| T2 | A logo on another host learns that a reader opens the app. | Accepted. Only the operator can set `app.logo`, and the server allows an `https://` address on another host. A path on this host, such as `/_custom/logo.svg`, avoids it. |
 
 ## Acceptance criteria
 
