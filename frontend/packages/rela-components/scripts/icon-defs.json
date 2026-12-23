@@ -229,6 +229,8 @@
   ["arrow-left", "ArrowLeft", "Chrome", "Back"],
   ["arrow-right", "ArrowRight", "Chrome", "Forward"],
   ["arrow-up-down", "ArrowUpDown", "Chrome", "Sort"],
+  ["chevrons-up-down", "ChevronsUpDown", "Chrome", "Sort, no order chosen"],
+  ["list-filter", "ListFilter", "Chrome", "Filter button of a toolbar"],
   ["panel-left", "PanelLeft", "Chrome", "Sidebar toggle"],
   ["maximize-2", "Maximize2", "Chrome", "Expand to full screen"],
   ["message-square", "MessageSquare", "Chrome", "Comment count"],

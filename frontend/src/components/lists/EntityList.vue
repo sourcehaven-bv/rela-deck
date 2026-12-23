@@ -515,6 +515,7 @@ const worldBanner = computed<string>(
 )
 const searchBoxRef = ref<InstanceType<typeof SearchBox> | null>(null)
 const filterMenuRef = ref<InstanceType<typeof AdHocFilterMenu> | null>(null)
+const filterBarRef = ref<InstanceType<typeof FilterBar> | null>(null)
 
 // Sort specs: array of { property, direction } for multi-field sorting
 interface SortSpec {
@@ -582,7 +583,7 @@ const { selectedIndex, clearSelection } = useListKeyboard({
     searchBoxRef.value?.focus()
   },
   onOpenFilter: () => {
-    filterMenuRef.value?.open()
+    ;(filterBarRef.value ?? filterMenuRef.value)?.open()
   },
 })
 
@@ -1121,7 +1122,7 @@ function handleSearchUpdate(value: string) {
   writeToQuery(filters.value, value)
 }
 
-// Properties hidden from the AdHocFilterMenu — already covered by the
+// Properties hidden from the ad-hoc picker — already covered by the
 // FilterBar's static widgets (filter_controls), already pinned by the list's
 // `filters:` config, or already active as an ad-hoc chip. Including all three
 // in one set so the menu never offers a duplicate.
@@ -1148,17 +1149,22 @@ function removeAdHocFilter(property: string) {
 // Filters added via the ad-hoc menu are rendered as chips. We treat any
 // active filter that isn't covered by FilterBar (filter_controls) and isn't
 // a static-pinned config filter as ad-hoc.
-const adHocFilterChips = computed(() => {
+const adHocFilters = computed((): FilterState => {
   const filterControlKeys = new Set<string>()
   for (const fc of listConfig.value?.filter_controls || []) {
     if (fc.property) filterControlKeys.add(fc.property)
     if (fc.relation) filterControlKeys.add(fc.relation)
   }
   const pinned = staticFilterProperties()
-  return Object.entries(filters.value)
-    .filter(([prop]) => !filterControlKeys.has(prop) && !pinned.has(prop))
-    .map(([property, fv]) => ({ property, value: fv.value }))
+  return Object.fromEntries(
+    Object.entries(filters.value).filter(
+      ([prop]) => !filterControlKeys.has(prop) && !pinned.has(prop),
+    ),
+  )
 })
+const adHocFilterChips = computed(() =>
+  Object.entries(adHocFilters.value).map(([property, fv]) => ({ property, value: fv.value })),
+)
 
 function handlePageChange(newPage: number) {
   page.value = newPage
@@ -1616,21 +1622,28 @@ watch(searchQuery, () => {
           :placeholder="searchPlaceholder"
           @update:model-value="handleSearchUpdate"
         />
+        <!-- One Filter button. With configured controls its panel holds those
+             and the picker for any other property; without, the picker only. -->
         <FilterBar
           v-if="listConfig.filter_controls?.length"
+          ref="filterBarRef"
           :config="listConfig"
           :entity-type="entityType"
           :filters="filters"
+          :ad-hoc="{ locked: lockedAdHocProperties, filters: adHocFilters }"
           @filter="handleFilter"
+          @apply="handleAdHocApply"
         />
-        <SortMenu :options="sortOptions" :model-value="sortSpecs" @update:model-value="handleSortMenu" />
         <AdHocFilterMenu
+          v-else
           ref="filterMenuRef"
           mode="list"
           :entity-type="entityType"
           :locked-properties="lockedAdHocProperties"
+          :active-count="adHocFilterChips.length"
           @apply="handleAdHocApply"
         />
+        <SortMenu :options="sortOptions" :model-value="sortSpecs" @update:model-value="handleSortMenu" />
       </template>
     </PageHeaderContent>
 

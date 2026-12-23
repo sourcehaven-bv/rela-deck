@@ -1001,7 +1001,9 @@
       "busy": "Bezig"
     },
     "filter": {
+      "button": "Filter",
       "title": "Filters",
+      "addOther": "Filteren op een andere eigenschap",
       "all": "Alle",
       "filterBy": "Filteren op {label}",
       "clear": "Filters wissen",
@@ -1020,7 +1022,6 @@
       "descending": "Aflopend"
     },
     "adhoc": {
-      "button": "+ Filter",
       "entityType": "Itemtype",
       "searchProperties": "Eigenschappen zoeken...",
       "noMatches": "Geen eigenschappen gevonden",

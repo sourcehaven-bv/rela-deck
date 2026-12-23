@@ -194,6 +194,22 @@ describe('useKeyboardShortcuts', () => {
       expect(pushSpy).toHaveBeenCalledWith('/search')
     })
 
+    it('leaves / to a view that shows its own search box', async () => {
+      await mountWithRouter()
+      const pushSpy = vi.spyOn(router, 'push')
+      const box = document.createElement('div')
+      box.className = 'search-box'
+      const input = document.createElement('input')
+      input.getClientRects = () => [{}] as unknown as DOMRectList
+      box.append(input)
+      document.body.append(box)
+
+      document.dispatchEvent(createKeyEvent('/'))
+      box.remove()
+
+      expect(pushSpy).not.toHaveBeenCalled()
+    })
+
     it('does not navigate when already on search page', async () => {
       await mountWithRouter()
       await router.push('/search')

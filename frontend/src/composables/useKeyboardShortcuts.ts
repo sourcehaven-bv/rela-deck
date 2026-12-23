@@ -1,6 +1,6 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { isInputFocused } from '@/utils/dom'
+import { hasVisibleSearchBox, isInputFocused } from '@/utils/dom'
 import { isAnyModalOpen } from './modalStack'
 import { useSchemaStore } from '@/stores/schema'
 import { leaveQuickEntry } from '@/utils/quickEntry'
@@ -131,7 +131,7 @@ export function useKeyboardShortcuts() {
     // would race with the per-list handler and the user would lose their
     // list context on every `/`.
     if (e.key === '/') {
-      if (document.querySelector('.entity-list .search-box')) return
+      if (!isSearchPage() && hasVisibleSearchBox()) return
       e.preventDefault()
       if (!isSearchPage()) {
         router.push('/search')

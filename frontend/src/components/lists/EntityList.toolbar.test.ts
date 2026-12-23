@@ -173,22 +173,51 @@ describe('EntityList toolbar', () => {
     wrapper.unmount()
   })
 
-  it('shows the filter controls behind a Filters button, not inline', async () => {
+  it('shows the filter controls behind the one Filter button, not inline', async () => {
     seedSchema({ filterControls: true })
     const wrapper = await mountList()
 
     expect(wrapper.findComponent(FilterBar).exists()).toBe(true)
-    expect(wrapper.find('[data-testid="filter-menu-button"]').text()).toContain('Filters')
+    expect(wrapper.find('[data-testid="filter-menu-button"]').text()).toBe('Filter')
+    expect(wrapper.find('.filter-btn').exists()).toBe(false)
     // Closed: the controls are not in the document.
     expect(document.querySelector('[data-testid="filter-panel"]')).toBeNull()
     wrapper.unmount()
   })
 
-  it('has no Filters button when the list declares no filter controls', async () => {
+  it('has no controls panel when the list declares no filter controls', async () => {
     seedSchema()
     const wrapper = await mountList()
 
     expect(wrapper.find('[data-testid="filter-menu-button"]').exists()).toBe(false)
+    expect(wrapper.findAll('.filter-btn')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('orders the items Search, Filter, Sort', async () => {
+    seedSchema({ filterControls: true })
+    const wrapper = await mountList()
+
+    const search = wrapper.find('.search-box').element
+    const filter = wrapper.find('[data-testid="filter-menu-button"]').element
+    const sort = wrapper.find('[data-testid="sort-menu-button"]').element
+    const follows = Node.DOCUMENT_POSITION_FOLLOWING
+    expect(search.compareDocumentPosition(filter) & follows).toBeTruthy()
+    expect(filter.compareDocumentPosition(sort) & follows).toBeTruthy()
+    wrapper.unmount()
+  })
+
+  it.each([
+    { filterControls: true, opens: '[data-testid="filter-panel"]' },
+    { filterControls: false, opens: '.filter-menu' },
+  ])('F opens the Filter button of the list (controls: $filterControls)', async (c) => {
+    seedSchema({ filterControls: c.filterControls })
+    const wrapper = await mountList()
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }))
+    await flushPromises()
+
+    expect(document.querySelector(c.opens)).not.toBeNull()
     wrapper.unmount()
   })
 })

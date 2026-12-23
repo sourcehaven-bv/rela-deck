@@ -480,7 +480,7 @@ watch(
         <div class="help-section">
           <h4>{{ t('search.help.filtersTitle') }}</h4>
           <I18nT keypath="search.help.filters" tag="p">
-            <template #button><strong>{{ t('list.adhoc.button') }}</strong></template>
+            <template #button><strong>{{ t('list.filter.button') }}</strong></template>
             <template #key><RlKbd keys="F" /></template>
           </I18nT>
         </div>
@@ -519,6 +519,7 @@ watch(
           ref="filterMenuRef"
           mode="search"
           :locked-properties="lockedFilterProperties"
+          :active-count="activeFilters.length"
           @apply="handleAdHocApply"
         />
 
@@ -730,7 +731,7 @@ watch(
     0 0 0 4px var(--rl-color-focus);
 }
 
-/* Filter dropdown styles live on AdHocFilterMenu (scoped). */
+/* Filter dropdown styles live on AdHocFilterMenu and AdHocFilterPicker (scoped). */
 
 /* Active filters chips */
 .active-filters {

@@ -95,4 +95,46 @@ describe('SearchBox', () => {
     const emits = wrapper.emitted('update:modelValue')
     expect(emits?.[emits.length - 1]).toEqual(['typed'])
   })
+
+  it('is an icon and a word at rest, over a labelled search input', () => {
+    const wrapper = mount(SearchBox, { props: { modelValue: '', placeholder: 'Search tasks...' } })
+
+    expect(wrapper.classes()).not.toContain('search-box--open')
+    expect(wrapper.find('.search-word').text()).toBe('Search')
+    expect(wrapper.find('input[type="search"]').attributes('aria-label')).toBe('Search tasks...')
+  })
+
+  it('opens on focus and closes again when it is left empty', async () => {
+    const wrapper = mount(SearchBox, { props: { modelValue: '' } })
+    const input = wrapper.find('input')
+
+    await input.trigger('focus')
+    expect(wrapper.classes()).toContain('search-box--open')
+    expect(wrapper.find('.search-word').exists()).toBe(false)
+
+    await input.trigger('blur')
+    expect(wrapper.classes()).not.toContain('search-box--open')
+  })
+
+  it('stays open without focus while it has text', async () => {
+    const wrapper = mount(SearchBox, { props: { modelValue: 'foo' } })
+    expect(wrapper.classes()).toContain('search-box--open')
+
+    await wrapper.find('input').trigger('focus')
+    await wrapper.find('input').trigger('blur')
+    expect(wrapper.classes()).toContain('search-box--open')
+
+    await wrapper.setProps({ modelValue: '' })
+    expect(wrapper.classes()).not.toContain('search-box--open')
+  })
+
+  it('focus() opens it and puts the cursor in the input', async () => {
+    const wrapper = mount(SearchBox, { props: { modelValue: '' }, attachTo: document.body })
+    ;(wrapper.vm as unknown as { focus: () => void }).focus()
+    await nextTick()
+
+    expect(document.activeElement).toBe(wrapper.find('input').element)
+    expect(wrapper.classes()).toContain('search-box--open')
+    wrapper.unmount()
+  })
 })
