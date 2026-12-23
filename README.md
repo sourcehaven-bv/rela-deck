@@ -62,7 +62,7 @@ ui:
 ```
 
 - `boards`: per kanban, `hide_card_ids` leaves the ID off the cards.
-  `add_label` is the text of the quick-add control.
+  `add_label` is the text of the add control in each column.
 - `lists`: per list, `listed_groups_only` shows the groups of
   `group_by.groups`, in that order. Another value gets a group at the end
   when a row has it. `add_label` is the text of the add control.

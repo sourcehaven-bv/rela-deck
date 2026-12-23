@@ -1578,6 +1578,7 @@ async function quickAdd(
       :aria-label="boardLabel"
       :sections="boardSections"
       :show-add="showColumnAdd"
+      :add-label="schemaStore.deck.boards?.[id]?.add_label"
       :show-add-section="!!addColumnTarget"
       :can-move="boardCanMove"
       :reorder="reorder.reorderable.value"

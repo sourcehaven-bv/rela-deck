@@ -462,6 +462,6 @@ function onRelease() {
 .rl-board-column__add {
   align-self: flex-start;
   flex: none;
-  margin-top: var(--rl-space-2);
+  margin-top: var(--rl-space-3);
 }
 </style>
