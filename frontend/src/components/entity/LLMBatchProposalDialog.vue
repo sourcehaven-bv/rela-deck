@@ -196,7 +196,6 @@ async function apply() {
 
     <template #actions>
       <RlButtonGroup>
-        <RlButton variant="secondary" @click="emit('close')">{{ t('common.cancel') }}</RlButton>
         <RlButton
           v-if="proposals.length"
           variant="primary"
@@ -205,6 +204,7 @@ async function apply() {
         >
           {{ t('entity.llmProposal.apply') }}
         </RlButton>
+        <RlButton variant="secondary" @click="emit('close')">{{ t('common.cancel') }}</RlButton>
       </RlButtonGroup>
     </template>
   </RlModal>

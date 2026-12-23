@@ -179,9 +179,6 @@ function handleKeydown(e: KeyboardEvent) {
   width: min(760px, 92vw);
   max-width: none;
   max-height: 88vh;
-  display: flex;
-  flex-direction: column;
-  padding: 0;
 }
 
 @media (max-width: 767px) {
@@ -194,28 +191,21 @@ function handleKeydown(e: KeyboardEvent) {
     height: 100dvh;
     max-height: 100dvh;
     border-radius: 0;
-    padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  }
+
+  /* The sheet covers the whole screen, so its header clears the status bar. */
+  :global(.inline-create-panel .rl-modal__header) {
+    padding-top: calc(var(--rl-space-4) + env(safe-area-inset-top, 0px));
   }
 
   :global(.inline-create-panel .rl-modal__body) {
-    /* RlModal pulls the scroll body upward by its focus-ring allowance. That
-       lets the first scrolled editor line peek above the sticky toolbar. */
-    margin-top: 0;
-    padding-top: 0;
     /* The sheet scrolls up and down only. An editor that bled past the
        body's edges once made it scroll sideways, so a swipe or the caret
        moved the form left and cut off its left edge. */
     overflow-x: hidden;
   }
 
-  :global(.inline-create-panel .mobile-actionbar) {
-    /* The action bar pulls out under a page's padding. The sheet's body has
-       no such padding, so the pull made the body wider than the sheet. */
-    margin-left: 0;
-    margin-right: 0;
-  }
-
-  :global(.inline-create-panel .form-actions > .rl-button:first-child) {
+  :global(.inline-create-panel .form-cancel) {
     /* The modal's close button already exits create mode. A second Cancel
        control consumes space needed by the primary actions on narrow screens. */
     display: none;
@@ -228,37 +218,5 @@ function handleKeydown(e: KeyboardEvent) {
     position: relative;
     top: auto;
   }
-}
-
-.inline-create-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-  padding: var(--space-lg) var(--space-lg) 0;
-}
-
-.inline-create-header h2 {
-  margin: 0;
-  font-size: var(--font-size-lg);
-}
-
-.close-btn {
-  background: none;
-  border: none;
-  font-size: var(--font-size-xl);
-  line-height: 1;
-  cursor: pointer;
-  color: var(--rl-color-text-muted);
-  padding: 0 var(--space-xs);
-}
-
-.close-btn:hover {
-  color: var(--rl-color-text);
-}
-
-.inline-create-body {
-  overflow-y: auto;
-  padding: var(--space-lg);
 }
 </style>

@@ -46,7 +46,7 @@ describe('ConfirmModal', () => {
     return el
   }
 
-  /** [cancel, confirm] — DOM order, which is also the tab order. */
+  /** [confirm, cancel] — DOM order, which is also the tab order. */
   function buttons(): HTMLButtonElement[] {
     return Array.from(dialog().querySelectorAll<HTMLButtonElement>('button'))
   }
@@ -87,16 +87,16 @@ describe('ConfirmModal', () => {
     it('uses default labels', () => {
       factory()
       expect(buttons().map((b) => b.textContent?.trim())).toEqual([
-        'Cancel',
         'Confirm',
+        'Cancel',
       ])
     })
 
     it('uses custom labels', () => {
       factory({ confirmLabel: 'Delete', cancelLabel: 'Keep' })
       expect(buttons().map((b) => b.textContent?.trim())).toEqual([
-        'Keep',
         'Delete',
+        'Keep',
       ])
     })
 
@@ -107,12 +107,12 @@ describe('ConfirmModal', () => {
      */
     it('distinguishes a destructive confirm from a neutral one', () => {
       const dangerous = factory({ danger: true })
-      const dangerClasses = buttons()[1].className
+      const dangerClasses = buttons()[0].className
       dangerous.unmount()
       document.body.innerHTML = ''
 
       factory({ danger: false })
-      expect(buttons()[1].className).not.toBe(dangerClasses)
+      expect(buttons()[0].className).not.toBe(dangerClasses)
     })
   })
 
@@ -129,7 +129,7 @@ describe('ConfirmModal', () => {
       await wrapper.setProps({ open: true })
       await flushPromises()
 
-      expect(document.activeElement).toBe(buttons()[0])
+      expect(document.activeElement).toBe(buttons()[1])
       wrapper.unmount()
     })
 
@@ -145,7 +145,7 @@ describe('ConfirmModal', () => {
 
       await wrapper.setProps({ open: true })
       await flushPromises()
-      expect(document.activeElement).toBe(buttons()[0])
+      expect(document.activeElement).toBe(buttons()[1])
 
       await wrapper.setProps({ open: false })
       await flushPromises()
@@ -158,13 +158,13 @@ describe('ConfirmModal', () => {
   describe('emits', () => {
     it('emits confirm when the confirm button is clicked', () => {
       const wrapper = factory()
-      buttons()[1].click()
+      buttons()[0].click()
       expect(wrapper.emitted('confirm')).toHaveLength(1)
     })
 
     it('emits cancel when the cancel button is clicked', () => {
       const wrapper = factory()
-      buttons()[0].click()
+      buttons()[1].click()
       expect(wrapper.emitted('cancel')).toHaveLength(1)
     })
 
@@ -218,7 +218,7 @@ describe('ConfirmModal', () => {
      */
     it('marks the confirm action busy without stranding focus', () => {
       factory({ busy: true })
-      const [, confirm] = buttons()
+      const [confirm] = buttons()
 
       expect(confirm.getAttribute('aria-disabled')).toBe('true')
       expect(confirm.getAttribute('aria-busy')).toBe('true')
@@ -226,13 +226,13 @@ describe('ConfirmModal', () => {
 
     it('does not emit confirm from a click while busy', () => {
       const wrapper = factory({ busy: true })
-      buttons()[1].click()
+      buttons()[0].click()
       expect(wrapper.emitted('confirm')).toBeUndefined()
     })
 
     it('does not emit cancel from the cancel button while busy', () => {
       const wrapper = factory({ busy: true })
-      buttons()[0].click()
+      buttons()[1].click()
       expect(wrapper.emitted('cancel')).toBeUndefined()
     })
 
@@ -272,7 +272,7 @@ describe('ConfirmModal', () => {
       vi.advanceTimersByTime(100)
       await flushPromises()
 
-      expect(buttons()[1].textContent?.trim()).toBe('Delete')
+      expect(buttons()[0].textContent?.trim()).toBe('Delete')
       wrapper.unmount()
     })
   })

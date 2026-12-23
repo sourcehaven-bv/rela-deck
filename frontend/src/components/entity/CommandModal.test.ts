@@ -108,7 +108,7 @@ describe('CommandModal confirm integration', () => {
     // The confirm button label is the command label (matches the bulk-action
     // pattern at EntityList — see TKT-60E9G design review).
     const buttons = modalActionButtons()
-    const confirmBtn = buttons[buttons.length - 1]
+    const confirmBtn = buttons[0]
     expect(confirmBtn?.textContent?.trim()).toContain('Destroy World')
     wrapper.unmount()
   })
@@ -125,7 +125,7 @@ describe('CommandModal confirm integration', () => {
     await flushPromises()
 
     expect(fetchSpy).not.toHaveBeenCalled()
-    modalActionButtons()[1]!.click()
+    modalActionButtons()[0]!.click()
     await flushPromises()
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
@@ -144,7 +144,7 @@ describe('CommandModal confirm integration', () => {
     void runCommand(cmd)
     await flushPromises()
 
-    modalActionButtons()[0]!.click()
+    modalActionButtons()[1]!.click()
     await flushPromises()
 
     expect(fetchSpy).not.toHaveBeenCalled()

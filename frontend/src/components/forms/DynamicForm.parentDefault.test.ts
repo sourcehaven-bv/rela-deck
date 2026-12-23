@@ -320,3 +320,32 @@ describe('DynamicForm controls a form can hide', () => {
     })
   })
 })
+
+describe('DynamicForm button order', () => {
+  const labels = (w: VueWrapper) =>
+    w.findAll('.form-actions button').map((b) => b.text().replace(/\s*(Saving…|Esc|⌘).*$/, ''))
+
+  it('starts with the confirming button in a dialog', async () => {
+    const { wrapper } = await mountForm({ embeddedAddAnother: true })
+    expect(labels(wrapper)).toEqual(['Create', 'Create & add another', 'Cancel'])
+  })
+
+  it('keeps Cancel first on a page', async () => {
+    const { wrapper } = await mountForm({ embedded: false, embeddedLink: undefined })
+    expect(labels(wrapper)).toEqual(['Cancel', 'Create', 'Create & add another'])
+  })
+
+  it('puts the next step first in a dialog with steps', async () => {
+    useSchemaStore().forms.set(FORM_ID, {
+      id: FORM_ID,
+      entity: 'project',
+      steps: [
+        { title: 'One', fields: FORM.fields },
+        { title: 'Two', relations: FORM.relations },
+      ],
+    } as never)
+    const { wrapper } = await mountForm()
+    expect(labels(wrapper)[0]).toMatch(/^Next step/)
+    expect(labels(wrapper).pop()).toBe('Cancel')
+  })
+})

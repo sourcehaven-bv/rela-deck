@@ -668,7 +668,7 @@ describe('CalendarView event click', () => {
     const footerButtons = [...modal.querySelectorAll('.rl-modal__footer a')].map((b) =>
       b.textContent?.trim()
     )
-    expect(footerButtons).toEqual(['Open full page', 'Edit'])
+    expect(footerButtons).toEqual(['Edit', 'Open full page'])
   })
 
   it('omits Edit when the calendar configures no edit form', async () => {

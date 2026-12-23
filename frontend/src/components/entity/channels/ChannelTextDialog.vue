@@ -83,7 +83,6 @@ function submit() {
       />
     </form>
     <template #actions>
-      <RlButton :disabled="busy" @click="emit('close')">{{ t('common.cancel') }}</RlButton>
       <RlButton
         variant="primary"
         :tone="danger ? 'danger' : 'default'"
@@ -95,6 +94,7 @@ function submit() {
       >
         {{ confirmLabel }}
       </RlButton>
+      <RlButton :disabled="busy" @click="emit('close')">{{ t('common.cancel') }}</RlButton>
     </template>
   </RlModal>
 </template>
