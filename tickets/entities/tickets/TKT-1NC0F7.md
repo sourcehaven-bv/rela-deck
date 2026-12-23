@@ -57,3 +57,6 @@ edges it adds and removes, so it cannot remove an edge that was not on screen.
 When somebody else has replaced the source of a full field, the add exceeds
 the maximum and the server refuses the whole PATCH.
 - Titles render as text.
+
+TKT-H4VQ7C replaces criterion 7: the button now also shows for a reader with an
+edit form.

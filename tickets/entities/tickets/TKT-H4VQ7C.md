@@ -14,7 +14,8 @@ status: done
 
 - A file field shows its label above the cards, also with `single_column`.
 - A card has a document icon with a cut corner and a white symbol. The kind and
-the action stay on one line, and the remove button takes no room from the name.
+the action stay on one line. With a pointer that can hover, the remove button takes
+no room from the name.
 - `task_sections.<source>.add_own_type` limits the add control of the section to
 the entity type of the page. One type is left, so the control opens the form
 directly instead of a menu.
