@@ -67,5 +67,5 @@
    * iOS zooms the page when a field under 16px takes focus, so touch gets the
    * larger text regardless of the size prop.
    */
-  .rl-control { min-height: var(--rl-tap-target); font-size: var(--rl-font-size-lg); }
+  .rl-control { min-height: var(--rl-tap-target); font-size: max(16px, var(--rl-font-size-lg)); }
 }

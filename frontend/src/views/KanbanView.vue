@@ -1354,6 +1354,9 @@ const quickAddTitleProperty = computed(
 )
 
 function quickAddLabel(section: Section<BoardCard>, lane?: Swimlane<BoardCard>): string {
+  // The name starts with the text on screen, so voice control finds the field.
+  const own = schemaStore.deck.boards?.[props.id]?.add_label
+  if (own) return [own, lane?.title, section.title].filter(Boolean).join(', ')
   return lane
     ? t('kanban.quickAddLaneLabel', { column: section.title, lane: lane.title })
     : t('kanban.quickAddLabel', { column: section.title })

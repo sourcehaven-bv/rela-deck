@@ -89,14 +89,15 @@ describe('EntityList grouped by a property', () => {
 
   async function mountList(
     response: Partial<ListResponse<Entity>['meta']> = {},
-    pageScope?: { page: string; tab: string; entity: string }
+    pageScope?: { page: string; tab: string; entity: string },
+    rows?: Entity[]
   ) {
     seedSchema({
       property: 'status',
       groups: [{ value: 'doing', label: 'In progress' }],
       max_rows: 300,
     })
-    const data = [
+    const data = rows ?? [
       task('T-1', 'Write docs', 'todo'),
       task('T-2', 'Ship it', 'done'),
       task('T-3', 'Triage'),
@@ -140,6 +141,17 @@ describe('EntityList grouped by a property', () => {
     expect(sectionTitles(wrapper)).toEqual(['To do', 'In progress', 'done', '(none)'])
     expect(wrapper.find('[data-testid="group-truncated"]').exists()).toBe(false)
     expect(wrapper.findComponent({ name: 'Pagination' }).exists()).toBe(false)
+  })
+
+  it('keeps the listed groups and their Add when the list is empty', async () => {
+    useSchemaStore().deck = { lists: { [listId]: { listed_groups_only: true } } }
+    const wrapper = await mountList({}, undefined, [])
+    expect(sectionTitles(wrapper)).toEqual(['In progress'])
+  })
+
+  it('shows the empty message without listed groups', async () => {
+    const wrapper = await mountList({}, undefined, [])
+    expect(wrapper.find('.empty-state').exists()).toBe(true)
   })
 
   it('leaves out the column the list is grouped by', async () => {

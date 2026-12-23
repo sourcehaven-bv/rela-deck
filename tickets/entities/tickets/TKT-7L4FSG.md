@@ -29,3 +29,6 @@ group saved the form's default.
 at startup.
 4. Without `font_scale` every text size is unchanged.
 5. The quick-add control has no border or background until hover or focus.
+6. Buttons do not show their keyboard shortcut. The shortcuts still work and are
+announced with `aria-keyshortcuts`.
+7. An enum list with `styles:` shows those colours while it is being edited.

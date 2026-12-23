@@ -87,7 +87,6 @@ import { PENDING_TIMINGS } from '@/composables/pendingTimings'
 import RlButton from 'rela-components/components/common/RlButton.vue'
 import RlSelect from 'rela-components/components/form/RlSelect.vue'
 import RlStatusRegion from 'rela-components/components/feedback/RlStatusRegion.vue'
-import RlKbd from 'rela-components/components/data/RlKbd.vue'
 import { parseDecimal } from '@/utils/decimal'
 import MarkdownHelp from './MarkdownHelp.vue'
 import TypeNotice from '@/components/common/TypeNotice.vue'
@@ -3081,9 +3080,13 @@ defineExpose({
         -->
         <div v-if="wizard.currentStepDef.value" class="form-actions mobile-actionbar">
           <!-- Leave-the-form control (autosave Back in edit, Cancel in create). -->
-          <RlButton variant="secondary" :disabled="!autoSave && saving" @click="handleCancel">
+          <RlButton
+            variant="secondary"
+            :disabled="!autoSave && saving"
+            aria-keyshortcuts="Escape"
+            @click="handleCancel"
+          >
             {{ autoSave ? t('common.back') : t('common.cancel') }}
-            <template #trailing><RlKbd keys="Esc" /></template>
           </RlButton>
 
           <!-- Step navigation (multi-step only). -->
@@ -3103,9 +3106,9 @@ defineExpose({
             variant="primary"
             :loading="saving"
             :pending-label="t('common.saving')"
+            aria-keyshortcuts="Meta+Enter Control+Enter"
           >
             {{ t('common.create') }}
-            <template #trailing><RlKbd keys="&#8984;+&#8629;" /></template>
           </RlButton>
 
           <!--

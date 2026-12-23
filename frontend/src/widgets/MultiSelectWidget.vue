@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import RlMultiSelect from 'rela-components/components/form/RlMultiSelect.vue'
 import TagSelect from '@/components/ui/TagSelect.vue'
 import Badge from '@/components/ui/Badge.vue'
 import { useSchemaStore } from '@/stores/schema'
@@ -28,6 +29,21 @@ const arrayValue = computed(() => {
   if (props.modelValue) return [String(props.modelValue)]
   return []
 })
+
+// A property with `styles:` colours is picked in those colours, the same as it
+// is displayed. TagSelect cannot colour a chosen value.
+const colored = computed(
+  () =>
+    Object.keys(schemaStore.stylesForProperty(props.propertyName, props.entityType) ?? {}).length >
+    0
+)
+const coloredOptions = computed(() =>
+  options.value.map((value) => ({ value, label: optionLabels.value[value] ?? value }))
+)
+// A denied value that is already chosen can still be removed, as in TagSelect.
+function isOptionDisabled(value: string): boolean {
+  return props.optionVerdicts?.[value] === false && !arrayValue.value.includes(value)
+}
 
 // Long-array fallback threshold (RR-UD2C): above this count, display
 // mode renders a comma-joined string instead of a row of Badges to
@@ -64,6 +80,21 @@ function onUpdate(value: string[]) {
       />
     </template>
   </span>
+  <RlMultiSelect
+    v-else-if="colored"
+    :model-value="arrayValue"
+    :options="coloredOptions"
+    :label="label || propertyName"
+    label-hidden
+    :placeholder="placeholder || t('widgets.select.placeholder')"
+    :disabled="disabled"
+    :is-option-disabled="isOptionDisabled"
+    @update:model-value="onUpdate"
+  >
+    <template #option="{ value: option }">
+      <Badge :value="option" :property="propertyName" :entity-type="entityType" />
+    </template>
+  </RlMultiSelect>
   <TagSelect
     v-else
     :model-value="arrayValue"

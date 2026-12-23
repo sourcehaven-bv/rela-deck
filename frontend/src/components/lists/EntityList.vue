@@ -69,7 +69,6 @@ import RlButton from 'rela-components/components/common/RlButton.vue'
 import RlBanner from 'rela-components/components/feedback/RlBanner.vue'
 import RlEmptyState from 'rela-components/components/feedback/RlEmptyState.vue'
 import RlStatusRegion from 'rela-components/components/feedback/RlStatusRegion.vue'
-import RlKbd from 'rela-components/components/data/RlKbd.vue'
 import RlTable from 'rela-components/components/table/RlTable.vue'
 import RlBusyIndicator, {
   type BusyIndicatorEntry,
@@ -635,6 +634,17 @@ const grouping = useListGrouping({
   pageScope: () => props.pageScope,
   worldParam: () => worldParam.value,
 })
+
+// With only the listed groups shown, an empty list still shows them, so each
+// keeps its Add. A search or filter that matches nothing keeps its message.
+const showEmptyGroups = computed(
+  () =>
+    !!schemaStore.deck.lists?.[props.listId]?.listed_groups_only &&
+    grouping.grouped.value &&
+    grouping.sections.value.length > 0 &&
+    !searchQuery.value &&
+    Object.keys(filters.value).length === 0
+)
 
 // listExportUrlFor builds the export URL for the current list view + chosen
 // transform, forwarding the active filter[...] and q params from the URL so the
@@ -1567,10 +1577,10 @@ watch(searchQuery, () => {
           :to="createFormTarget"
           variant="primary"
           icon="plus"
+          aria-keyshortcuts="n"
           @click.capture="createModal.onClick"
         >
           {{ t('common.new') }}
-          <template #trailing><RlKbd keys="N" /></template>
         </RlButton>
         <RlButton
           v-for="c in multiCreates"
@@ -1691,7 +1701,7 @@ watch(searchQuery, () => {
         wants widening, or nothing exists yet and wants creating.
       -->
       <RlEmptyState
-        v-else-if="entities.length === 0"
+        v-else-if="entities.length === 0 && !showEmptyGroups"
         class="empty-state"
         :icon="searchQuery ? 'search' : 'inbox'"
         :title="
@@ -1883,9 +1893,9 @@ watch(searchQuery, () => {
             :loading="isBatchAction(config) && batchAction.pending.value"
             :pending-label="t('entity.llmBatch.running')"
             data-testid="bulk-action"
+            :aria-keyshortcuts="config.key || undefined"
             @click="(e: MouseEvent) => triggerAction(id, config, e)"
           >
-            <RlKbd v-if="config.key" :keys="config.key" />
             {{ config.label }}
           </RlButton>
           <!--

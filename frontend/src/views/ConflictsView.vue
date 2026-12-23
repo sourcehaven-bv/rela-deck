@@ -9,7 +9,6 @@ import { useGitStore } from '@/stores'
 import RlButton from 'rela-components/components/common/RlButton.vue'
 import RlEmptyState from 'rela-components/components/feedback/RlEmptyState.vue'
 import RlStatusRegion from 'rela-components/components/feedback/RlStatusRegion.vue'
-import RlKbd from 'rela-components/components/data/RlKbd.vue'
 
 const router = useRouter()
 const gitStore = useGitStore()
@@ -241,18 +240,11 @@ onMounted(() => {
 
       <template v-else-if="detail">
         <div class="resolve-actions-top">
-          <!--
-            The shortcut hint goes in `trailing`, outside the label cell: it is
-            identical in both states, so including it would inflate the pending
-            width reservation for nothing.
-          -->
-          <RlButton variant="secondary" @click="selectAllSide('ours')">
+          <RlButton variant="secondary" aria-keyshortcuts="o" @click="selectAllSide('ours')">
             {{ t('conflicts.selectAllOurs') }}
-            <template #trailing><RlKbd keys="O" /></template>
           </RlButton>
-          <RlButton variant="secondary" @click="selectAllSide('theirs')">
+          <RlButton variant="secondary" aria-keyshortcuts="t" @click="selectAllSide('theirs')">
             {{ t('conflicts.selectAllTheirs') }}
-            <template #trailing><RlKbd keys="T" /></template>
           </RlButton>
         </div>
 

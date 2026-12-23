@@ -6,7 +6,6 @@ import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-rout
 import RlButton from 'rela-components/components/common/RlButton.vue'
 import RlIcon from 'rela-components/components/common/RlIcon.vue'
 import RlIconButton from 'rela-components/components/common/RlIconButton.vue'
-import RlKbd from 'rela-components/components/data/RlKbd.vue'
 import { useSchemaStore, useUIStore } from '@/stores'
 import { useScopeNavigation } from '@/composables'
 import { useEvents, type EntityEventData } from '@/composables/useEvents'
@@ -2694,8 +2693,9 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
             variant="secondary"
             size="sm"
             icon="arrow-left"
+            aria-keyshortcuts="p"
           >
-            {{ t('entity.prev') }} <RlKbd keys="P" />
+            {{ t('entity.prev') }}
           </RlButton>
           <RlButton v-else variant="secondary" size="sm" icon="arrow-left" disabled>{{
             t('entity.prev')
@@ -2708,8 +2708,9 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
             :to="scopeTarget('next')!"
             variant="secondary"
             size="sm"
+            aria-keyshortcuts="n"
           >
-            {{ t('common.next') }} <RlKbd keys="N" />
+            {{ t('common.next') }}
           </RlButton>
           <RlButton v-else variant="secondary" size="sm" disabled>{{ t('common.next') }}</RlButton>
           <RlButton
@@ -2882,9 +2883,14 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
           >
             <RlIcon name="edit" :size="18" />
           </RlButton>
-          <RlButton v-else-if="editTarget" :as="RouterLink" :to="editTarget" variant="secondary">
+          <RlButton
+            v-else-if="editTarget"
+            :as="RouterLink"
+            :to="editTarget"
+            variant="secondary"
+            aria-keyshortcuts="e"
+          >
             {{ t('common.edit') }}
-            <template #trailing><RlKbd keys="E" /></template>
           </RlButton>
           <!--
             Gated on a DEPLOYMENT capability, not a permission: version history
@@ -2927,9 +2933,14 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
             <RlButton v-if="canDuplicate" variant="secondary" @click="showDuplicateModal = true">
               {{ t('entity.duplicateAction') }}
             </RlButton>
-            <RlButton v-if="canDelete" variant="secondary" tone="danger" @click="requestDelete">
+            <RlButton
+              v-if="canDelete"
+              variant="secondary"
+              tone="danger"
+              aria-keyshortcuts="Delete"
+              @click="requestDelete"
+            >
               {{ t('common.delete') }}
-              <template #trailing><RlKbd keys="Del" /></template>
             </RlButton>
           </template>
           <EntityActionsMenu v-else :actions="compactOverflowActions" class="desktop-overflow" />
