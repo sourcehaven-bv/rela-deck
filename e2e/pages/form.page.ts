@@ -1194,7 +1194,10 @@ export class FormPage extends BasePage {
 
   /** Remove the file at `index` from a `file` property's list. */
   async removeAttachedFile(property: string, index = 0) {
-    await this.fileWidget(property).locator(".rl-attachment-card__remove").nth(index).click();
+    // The button takes clicks only while the pointer is on its card.
+    const card = this.fileWidget(property).locator(".rl-attachment-card").nth(index);
+    await card.hover();
+    await card.locator(".rl-attachment-card__remove").click();
   }
 
   /** Whether the add/replace control is offered for a `file` property.

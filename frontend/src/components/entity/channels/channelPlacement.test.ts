@@ -72,6 +72,12 @@ describe('withAboveRelationsBlock', () => {
     expect(items[1]!.section).toBeNull()
   })
 
+  it('gives sections with the same id a key of their own', () => {
+    const items = withAboveRelationsBlock([sec('', true), sec('', true), sec('subs'), sec('subs')])
+    const keys = items.map((i) => i.key)
+    expect(keys).toEqual(['', ':1', ABOVE_RELATIONS_KEY, 'subs', 'subs:1'])
+  })
+
   it('keeps the block key when the index moves', () => {
     const a = withAboveRelationsBlock([sec('subs')])
     const b = withAboveRelationsBlock([sec('props', true), sec('subs')])

@@ -419,7 +419,7 @@ const addHint = computed(() => {
   align-items: center;
   gap: 8px;
   min-height: 28px;
-  padding: 0 4px;
+  padding: 0 4px 0 0;
   border-radius: var(--rl-radius-sm);
   color: var(--rl-color-text-muted);
   font-size: 14px;

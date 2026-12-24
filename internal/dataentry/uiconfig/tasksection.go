@@ -23,9 +23,12 @@ type TaskSection struct {
 	Person string `yaml:"person"`
 	// AddLabel is the text of the add control; empty keeps the default.
 	AddLabel string `yaml:"add_label"`
+	// AddOwnType limits the add control to the entity type of the page. It is
+	// not access control: the server still accepts every type it allows.
+	AddOwnType bool `yaml:"add_own_type"`
 }
 
-var taskSectionKeys = []string{"status", "done", "date", "person", "add_label"}
+var taskSectionKeys = []string{"status", "done", "date", "person", "add_label", "add_own_type"}
 
 func validateTaskSections(pages map[string]EntityPage) []string {
 	var errs []string

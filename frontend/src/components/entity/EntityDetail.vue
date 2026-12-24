@@ -152,7 +152,6 @@ import { entityKeys } from '@/queries/entities'
 import EmptyFieldsToggle from '@/components/entity/EmptyFieldsToggle.vue'
 import { useEmptyFieldHiding } from '@/composables/useEmptyFieldHiding'
 import { relationFieldKey, sectionHidesEmptyFields } from '@/utils/emptyFields'
-import { formShowsFields } from '@/utils/formFields'
 
 const {
   entityType,
@@ -573,14 +572,12 @@ const {
   comments: () => commentsByProperty.value,
   getPropertyDef,
   getInverseName: (relation) => schemaStore.getInverseName(relation),
-  toggleOffered: emptyFieldsOffered,
 })
 
-/** Whether the edit form lacks a field this section hides, or there is no form. */
-function emptyFieldsOffered(section: ViewSection): boolean {
-  const form = editTarget.value ? schemaStore.getForm(editFormId.value ?? '') : undefined
-  return !form || !formShowsFields(form, emptyKeys(section))
-}
+/** The one toggle of the page works on every section, and is under the first with an empty field. */
+const emptyFieldsToggleSection = computed(() =>
+  viewData.value?.sections.find((section) => emptyKeys(section).size > 0)
+)
 
 // Comments go to the face on screen, not the bare id a world would re-resolve:
 // a remark on the draft is not a remark on the published version (FEAT-9CD2MX).
@@ -2082,12 +2079,12 @@ const iconBar = computed(() => pageSettings.value.icon_bar === true && !hideActi
  */
 const barActions = computed<EntityAction[]>(() => {
   const out: EntityAction[] = []
-  for (const create of workspaceReadOnly.value ? [] : (viewData.value?.create ?? [])) {
+  for (const { create, label } of workspaceReadOnly.value ? [] : headerCreates.value) {
     for (const target of create.targets) {
       const heading = create.targets.length > 1 ? create.heading : undefined
       out.push({
         id: `create:${create.relation}:${create.linkAs}:${target.formId}:${target.entityType}`,
-        label: heading ? `${heading}: ${target.label}` : target.label,
+        label: label ?? (heading ? `${heading}: ${target.label}` : target.label),
         group: 'command',
         icon: 'plus',
         run: () => startCreate(create, target),
@@ -2117,11 +2114,7 @@ const barActions = computed<EntityAction[]>(() => {
   return [...actions.value.filter((a) => a.id !== 'edit'), ...out]
 })
 
-/**
- * The file field the attachments icon leads to: the first with a file, else
- * the first. A field the page hides for being empty counts only if the reader
- * can show it.
- */
+/** The file field the attachments icon leads to: the first with a file, else the first. */
 const attachmentField = computed(() => {
   const found: { key: string; hidden: boolean; filled: boolean }[] = []
   for (const section of viewData.value?.sections ?? []) {
@@ -2131,7 +2124,6 @@ const attachmentField = computed(() => {
       const files = entry.value?._attachments?.[property]
       if (!files && getPropertyDef(entityType, property)?.type !== 'file') continue
       const hidden = hiddenKeys(section).has(property)
-      if (hidden && !emptyFieldsOffered(section)) continue
       found.push({ key: property, hidden, filled: !!files && Object.keys(files).length > 0 })
     }
   }
@@ -2588,6 +2580,34 @@ function taskLayout(section: ViewSection) {
   return taskSectionLayout(section, settings?.[section.source ?? ''])
 }
 
+const linkKey = (create: ViewSectionCreate) => `${create.linkAs}:${create.relation}`
+
+/** The links of the sections with `add_own_type`, with the text of their add control. */
+const ownTypeLinks = computed(() => {
+  const settings = schemaStore.deck.entity_pages?.[entityType]?.task_sections
+  const out = new Map<string, string | undefined>()
+  for (const section of viewData.value?.sections ?? []) {
+    const setting = settings?.[section.source ?? '']
+    if (section.create && setting?.add_own_type) {
+      out.set(linkKey(section.create), setting.add_label)
+    }
+  }
+  return out
+})
+
+/** What the page offers to create: only its own type where a section says so. */
+function offered(create: ViewSectionCreate): ViewSectionCreate {
+  if (!ownTypeLinks.value.has(linkKey(create))) return create
+  return { ...create, targets: create.targets.filter((target) => target.entityType === entityType) }
+}
+
+const headerCreates = computed(() =>
+  (viewData.value?.create ?? []).map((create) => ({
+    create: offered(create),
+    label: ownTypeLinks.value.get(linkKey(create)),
+  }))
+)
+
 function totalRowsFor(section: ViewSection): TotalRow[] {
   const ent = entry.value
   return sectionTotalRows(
@@ -2993,9 +3013,10 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
             which is every view that predates TKT-R4BMJM.
           -->
           <SectionCreateButton
-            v-for="hc in viewData?.create ?? []"
+            v-for="{ create: hc, label } in headerCreates"
             :key="hc.relation"
             :create="hc"
+            :label="label"
             :menu-label="hc.heading || t('common.new')"
             @select="startCreate"
           />
@@ -3181,6 +3202,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
           <TaskSection
             v-else-if="taskLayout(section)"
             :section="section"
+            :create="section.create && offered(section.create)"
             :layout="taskLayout(section)!"
             :totals="totalRowsFor(section)"
             :anchor="(id: string) => anchorId(section.sectionId, id)"
@@ -3236,7 +3258,7 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
                 >
               </h2>
               <SectionCreateButton
-                :create="section.create"
+                :create="section.create && offered(section.create)"
                 :menu-label="t('common.new')"
                 @select="startCreate"
               />
@@ -3856,10 +3878,9 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
 
             <EmptyFieldsToggle
               v-if="section.display === 'properties' && sectionHidesEmptyFields(section)"
-              :count="emptyKeys(section).size"
               :showing="showEmptyFields"
               :all-empty="allEmpty(section)"
-              :offered="emptyFieldsOffered(section)"
+              :offered="section === emptyFieldsToggleSection"
               @toggle="setShowEmptyFields"
             />
           </section>

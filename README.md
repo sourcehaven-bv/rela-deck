@@ -64,7 +64,13 @@ ui:
         compact_header: true
         comments_open: true
         task_sections:
-          subtasks: { status: status, done: [done], date: due, person: assigned, add_label: Add subtask }
+          subtasks:
+            status: status
+            done: [done]
+            date: due
+            person: assigned
+            add_label: Add subtask
+            add_own_type: true
       project: { single_column: true, subtle_body_heading: true, icon_bar: true }
     dot_colors: { green: "#24C067", red: "#F64644" }
     forms:
@@ -185,6 +191,10 @@ Further columns are not shown.
 - `person` is a relation, shown by title.
 - `add_label` is the text of the add control. The section's `create:` decides
   whether there is one.
+- `add_own_type: true` lets the add control make only the entity type of the
+  page, so it opens the form directly instead of a menu. The page header offers
+  the same for that relation. It changes what the page offers, not what a user
+  may do: the API and edit forms still accept every type the schema allows.
 
 The date and the person are green when the task is done, and red when the date
 has passed and the task is not done. A task due today is not late, and neither
@@ -236,6 +246,10 @@ until one is removed.
 Under `hide_empty_fields`, an empty field stays on the page for a reader who
 can fill it: the field is editable, the server allows adding and the relation
 has an inverse. For other readers it hides like any empty field.
+
+The page has one button that shows the empty fields of every section with
+`hide_empty_fields`. It is under the first of those sections with an empty field.
+The browser remembers the choice.
 
 A change is a PATCH that names only the relations it adds and removes. It
 sends no `If-Match` and no `preconditions`. If someone else has given a

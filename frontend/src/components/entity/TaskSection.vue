@@ -21,6 +21,8 @@ import { taskRow, type TaskSectionLayout } from './taskSection'
 
 const props = defineProps<{
   section: ViewSection
+  /** What the add control offers. */
+  create?: ViewSectionCreate
   layout: TaskSectionLayout
   totals: TotalRow[]
   /** The element id of the row of an entity. */
@@ -162,7 +164,7 @@ function header(index: number): string {
     <p v-if="section.incomplete" class="task-section__note">{{ t('entity.sectionIncomplete') }}</p>
     <SectionCreateButton
       class="task-section__create"
-      :create="section.create"
+      :create="create"
       :label="layout.config.add_label"
       plain
       @select="(create, target) => emit('create', create, target)"
