@@ -219,7 +219,7 @@ func TestConfigRoute_DeckForms(t *testing.T) {
 // TestConfigRoute_DeckTaskSections pins the JSON of the task sections, and
 // that one is served only when it fits a table section of a view of its type.
 func TestConfigRoute_DeckTaskSections(t *testing.T) {
-	tasks := uiconfig.TaskSection{Status: "status", Done: []string{"done"}, Date: "due", Person: "assigned", AddLabel: "Add"}
+	tasks := uiconfig.TaskSection{Status: "status", Done: []string{"done"}, Date: "due", Person: "assigned", AddLabel: "Add", AddOwnType: true}
 	plain := uiconfig.TaskSection{Status: "status", Done: []string{"done"}}
 	ui := uiconfig.Config{EntityPages: map[string]uiconfig.EntityPage{"todo": {
 		TaskSections: map[string]uiconfig.TaskSection{
@@ -248,7 +248,7 @@ func TestConfigRoute_DeckTaskSections(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := `{"entity_pages":{"todo":{"task_sections":{"subs":` +
-		`{"status":"status","done":["done"],"date":"due","person":"assigned","add_label":"Add"}}}}}`
+		`{"status":"status","done":["done"],"date":"due","person":"assigned","add_label":"Add","add_own_type":true}}}}}`
 	if string(got) != want {
 		t.Errorf("deck = %s, want %s", got, want)
 	}

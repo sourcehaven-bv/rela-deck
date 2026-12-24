@@ -140,7 +140,7 @@ func TestValidate_UIDeck(t *testing.T) {
 		{"form unknown key", "ui: {deck: {forms: {new_todo: {template_label: x, label: y}}}}",
 			`ui.deck.forms.new_todo: unknown key "label"`},
 		{"task section", "ui: {deck: {entity_pages: {crm.todo: {task_sections: {subs: {status: s, done: [d], " +
-			"date: due, person: owns, add_label: Add}}}}}}", ""},
+			"date: due, person: owns, add_label: Add, add_own_type: true}}}}}}", ""},
 		{"task section without status", "ui: {deck: {entity_pages: {crm.todo: {task_sections: {subs: {done: [d]}}}}}}",
 			"ui.deck.entity_pages.crm.todo.task_sections.subs: status is required"},
 		{"task section without done", "ui: {deck: {entity_pages: {crm.todo: {task_sections: {subs: {status: s}}}}}}",

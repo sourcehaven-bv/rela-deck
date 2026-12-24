@@ -11,8 +11,6 @@
  */
 import { computed } from 'vue'
 import type { Attachment, AttachmentKind } from '../../types'
-import type { IconName } from '../common/icons'
-import RlIcon from '../common/RlIcon.vue'
 import RlIconButton from '../common/RlIconButton.vue'
 import { useMessages } from '../../composables/useMessages'
 
@@ -39,14 +37,17 @@ const kindLabel = computed<Record<AttachmentKind, string>>(() => ({
   other: messages.chromeText({ key: 'fileKindOther' }),
 }))
 
-const kindIcon: Record<AttachmentKind, IconName> = {
-  pdf: 'file',
-  doc: 'document',
-  sheet: 'spreadsheet',
-  image: 'image',
-  text: 'document',
-  archive: 'archive',
-  other: 'file',
+const lines = 'M11 13h18M11 19h18M11 25h18M11 31h11'
+
+/** The white symbol of each kind, as a path on a 40x40 grid. */
+const kindSymbol: Record<AttachmentKind, string> = {
+  pdf: 'M19 9c3 0 2.5 6.5 0 12.5S12.5 31 10 31s-1.5-4 5-6.2 15.5-2.3 15.5.7-5.5 1-9-2.8S16 9 19 9z',
+  doc: lines,
+  sheet: 'M11 13h18v18H11zM11 19h18M11 25h18M20 13v18',
+  image: 'M11 13h18v18H11zM11 28l6-6 4 4 3-3 5 5M23.5 18h.01',
+  text: lines,
+  archive: 'M10 12h20v5H10zM12 17v14h16V17M17.5 22h5',
+  other: 'M12 20h.01M20 20h.01M28 20h.01',
 }
 
 const isButton = computed(() => !attachment.href && !isStatic)
@@ -72,8 +73,13 @@ const action = computed(
         class="rl-attachment-card__icon rl-attachment-card__preview"
       />
       <span v-else class="rl-attachment-card__icon" :class="`rl-attachment-card__icon--${attachment.kind}`">
-        <span v-if="attachment.kind === 'pdf'" class="rl-attachment-card__letters" aria-hidden="true">PDF</span>
-        <RlIcon v-else :name="kindIcon[attachment.kind]" :size="22" />
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <path
+            class="rl-attachment-card__sheet"
+            d="M7 0h19.5a7 7 0 0 1 4.8 1.9l6.5 6.3A7 7 0 0 1 40 13.2V33a7 7 0 0 1-7 7H7a7 7 0 0 1-7-7V7a7 7 0 0 1 7-7z"
+          />
+          <path class="rl-attachment-card__symbol" :d="kindSymbol[attachment.kind]" />
+        </svg>
       </span>
       <span class="rl-attachment-card__body">
         <span class="rl-attachment-card__name">{{ attachment.name }}</span>
@@ -109,11 +115,10 @@ const action = computed(
 
 <style scoped>
 .rl-attachment-card {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--rl-space-1);
   min-width: 0;
-  padding-right: var(--rl-space-2);
   border: 1px solid var(--rl-color-border);
   border-radius: var(--rl-radius-md);
   background: var(--rl-color-bg-raised);
@@ -162,9 +167,21 @@ const action = computed(
  * hover, so there it stays visible.
  */
 @media (hover: hover) {
-  .rl-attachment-card__remove { opacity: 0; }
+  /* Over the card, so a hidden button takes no room from the name. */
+  .rl-attachment-card__remove {
+    position: absolute;
+    top: var(--rl-space-1);
+    right: var(--rl-space-1);
+    background: var(--rl-color-bg-sunken);
+    opacity: 0;
+    /* A tap on a hidden button reaches the link under it. */
+    pointer-events: none;
+  }
   .rl-attachment-card:hover .rl-attachment-card__remove,
-  .rl-attachment-card:focus-within .rl-attachment-card__remove { opacity: 1; }
+  .rl-attachment-card:focus-within .rl-attachment-card__remove {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .rl-attachment-card__main:focus-visible {
@@ -173,30 +190,34 @@ const action = computed(
 }
 
 .rl-attachment-card__icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   width: 40px;
   height: 40px;
   flex: none;
+}
+.rl-attachment-card__icon svg { display: block; }
+
+.rl-attachment-card__sheet { fill: currentColor; }
+/* White in both themes: at least 3:1 on every file colour. */
+.rl-attachment-card__symbol {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rl-attachment-card__preview {
+  object-fit: cover;
   border-radius: var(--rl-radius-md);
-  color: var(--rl-color-text-inverse);
 }
 
-.rl-attachment-card__letters {
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.rl-attachment-card__preview { object-fit: cover; }
-
-.rl-attachment-card__icon--pdf   { background: var(--rl-color-file-pdf); }
-.rl-attachment-card__icon--doc   { background: var(--rl-color-file-doc); }
-.rl-attachment-card__icon--sheet { background: var(--rl-color-file-sheet); }
-.rl-attachment-card__icon--image { background: var(--rl-color-file-image); }
+.rl-attachment-card__icon--pdf   { color: var(--rl-color-file-pdf); }
+.rl-attachment-card__icon--doc   { color: var(--rl-color-file-doc); }
+.rl-attachment-card__icon--sheet { color: var(--rl-color-file-sheet); }
+.rl-attachment-card__icon--image { color: var(--rl-color-file-image); }
 .rl-attachment-card__icon--text,
 .rl-attachment-card__icon--archive,
-.rl-attachment-card__icon--other { background: var(--rl-color-file-other); }
+.rl-attachment-card__icon--other { color: var(--rl-color-file-other); }
 
 .rl-attachment-card__body {
   display: flex;
@@ -216,6 +237,9 @@ const action = computed(
 .rl-attachment-card__meta {
   font-size: var(--rl-font-size-xs);
   color: var(--rl-color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .rl-attachment-card__checksum {

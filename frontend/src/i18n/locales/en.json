@@ -450,7 +450,7 @@
     "createdNotShown": "Created {id}.",
     "unknownError": "unknown error",
     "emptyFields": {
-      "show": "Show {n} empty field | Show {n} empty fields",
+      "show": "Show empty fields",
       "hide": "Hide empty fields",
       "none": "No values"
     },

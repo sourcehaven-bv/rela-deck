@@ -6,6 +6,7 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { PiniaColada } from '@pinia/colada'
 import EntityDetail from './EntityDetail.vue'
+import EntityActionsMenu from './EntityActionsMenu.vue'
 import { useSchemaStore, useUIStore } from '@/stores'
 import { i18n } from '@/i18n'
 import type { ViewResponse, ViewRow, ViewSection } from '@/api'
@@ -122,12 +123,20 @@ describe('EntityDetail task section', () => {
     vi.useRealTimers()
   })
 
-  async function show(sec: ViewSection, setting: TaskSectionConfig | null = config) {
+  async function show(
+    sec: ViewSection,
+    setting: TaskSectionConfig | null = config,
+    create?: ViewResponse['create'],
+    page: object = {}
+  ) {
     const schema = useSchemaStore()
-    schema.deck = setting ? { entity_pages: { job: { task_sections: { subs: setting } } } } : {}
+    schema.deck = setting
+      ? { entity_pages: { job: { ...page, task_sections: { subs: setting } } } }
+      : {}
     const view: ViewResponse = {
       entry: { id: 'J-1', type: 'job', properties: { title: 'Parent' } },
       sections: [sec],
+      create,
     }
     fetchViewMock.mockResolvedValue(view)
     wrapper = mount(EntityDetail, {
@@ -211,6 +220,51 @@ describe('EntityDetail task section', () => {
     w.unmount()
     w = await show(section())
     expect(w.find('.task-section .section-create').exists()).toBe(false)
+  })
+
+  describe('with several types to create', () => {
+    const several = {
+      ...create,
+      heading: 'Subtasks',
+      targets: [{ entityType: 'chore', formId: 'create_chore', label: 'Chore' }, ...create.targets],
+    }
+    const own = { ...config, add_label: 'Add subtask', add_own_type: true }
+    const header = (w: VueWrapper) =>
+      w.findAll('.section-create').filter((el) => !el.element.closest('.task-section'))
+
+    it('opens the form of the own type directly, from the section and the header', async () => {
+      const w = await show(section({ create: several }), own, [several])
+      const buttons = [w.find('.task-section .section-create button'), header(w)[0]!.find('button')]
+      for (const button of buttons) {
+        expect(button.text()).toBe('Add subtask')
+        expect(button.attributes('aria-haspopup')).toBeUndefined()
+        push.mockReset()
+        await button.trigger('click')
+        expect(push).toHaveBeenCalledWith(expect.objectContaining({ path: '/form/create_job' }))
+      }
+    })
+
+    it('offers the own type in the menu of the icon bar', async () => {
+      const w = await show(section({ create: several }), own, [several], { icon_bar: true })
+      const actions = w.getComponent(EntityActionsMenu).props('actions') as { label: string }[]
+      const labels = actions.map((a) => a.label)
+      expect(labels).toContain('Add subtask')
+      expect(labels.filter((l) => l.includes('Chore') || l.includes('Job'))).toEqual([])
+    })
+
+    it('offers nothing without the right to create the own type', async () => {
+      const others = { ...several, targets: several.targets.slice(0, 1) }
+      const w = await show(section({ create: others }), own, [others])
+      expect(w.find('.section-create').exists()).toBe(false)
+    })
+
+    it('keeps the menu without the setting, and for another relation', async () => {
+      let w = await show(section({ create: several }), config, [several])
+      expect(w.find('.task-section [aria-haspopup="menu"]').exists()).toBe(true)
+      w.unmount()
+      w = await show(section({ create: several }), own, [{ ...several, relation: 'blocks' }])
+      expect(header(w)[0]!.find('[aria-haspopup="menu"]').exists()).toBe(true)
+    })
   })
 
   it('shows the empty message and still offers to create', async () => {

@@ -62,11 +62,12 @@ type entityPageWire struct {
 }
 
 type taskSectionWire struct {
-	Status   string   `json:"status"`
-	Done     []string `json:"done"`
-	Date     string   `json:"date,omitempty"`
-	Person   string   `json:"person,omitempty"`
-	AddLabel string   `json:"add_label,omitempty"`
+	Status     string   `json:"status"`
+	Done       []string `json:"done"`
+	Date       string   `json:"date,omitempty"`
+	Person     string   `json:"person,omitempty"`
+	AddLabel   string   `json:"add_label,omitempty"`
+	AddOwnType bool     `json:"add_own_type,omitempty"`
 }
 
 type formWire struct {

@@ -9,7 +9,7 @@
 <style scoped>
 .rl-attachment-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
-  gap: var(--rl-space-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: var(--rl-space-3) var(--rl-space-4);
 }
 </style>

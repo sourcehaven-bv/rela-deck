@@ -52,6 +52,16 @@ describe('RlAttachmentCard', () => {
     expect(w.emitted('remove')).toEqual([[attachment]])
   })
 
+  it('draws a symbol for every kind, hidden from screen readers', () => {
+    const kinds = ['pdf', 'doc', 'sheet', 'image', 'text', 'archive', 'other'] as const
+    for (const kind of kinds) {
+      const w = mount(RlAttachmentCard, { props: { attachment: { id: 'a', name: 'x', kind } } })
+      const svg = w.find(`.rl-attachment-card__icon--${kind} svg`)
+      expect(svg.attributes('aria-hidden')).toBe('true')
+      expect(svg.find('.rl-attachment-card__symbol').attributes('d')).toBeTruthy()
+    }
+  })
+
   it('shows a preview in place of the kind icon', () => {
     const w = mount(RlAttachmentCard, {
       props: { attachment: { id: 'a', name: 'shot.png', kind: 'image', preview: '/thumb' } },
@@ -65,7 +75,11 @@ describe('attachmentKind', () => {
     ['report.pdf', undefined, 'pdf'],
     ['scan', 'application/pdf', 'pdf'],
     ['photo.bin', 'image/png', 'image'],
-    ['Notes.DOCX', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'doc'],
+    [
+      'Notes.DOCX',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'doc',
+    ],
     ['budget.xlsx', undefined, 'sheet'],
     ['archive.zip', 'application/zip', 'archive'],
     ['notes.txt', 'text/plain', 'text'],

@@ -54,16 +54,19 @@ export type PageItem<S> =
  * The view sections with the above_relations block among them, at
  * [aboveRelationsIndex]. The page renders them in one keyed list, so when
  * the sections change the block moves with its own key rather than
- * remounting, and keeps an open channel and its draft.
+ * remounting, and keeps an open channel and its draft. Sections without a
+ * heading share the empty id, so a repeated id gets its occurrence number.
  */
 export function withAboveRelationsBlock<S extends { sectionId: string; source?: string }>(
   sections: readonly S[]
 ): PageItem<S>[] {
-  const items: PageItem<S>[] = sections.map((section, sectionIndex) => ({
-    key: section.sectionId,
-    section,
-    sectionIndex,
-  }))
+  const seen = new Map<string, number>()
+  const items: PageItem<S>[] = sections.map((section, sectionIndex) => {
+    const n = seen.get(section.sectionId) ?? 0
+    seen.set(section.sectionId, n + 1)
+    const key = n === 0 ? section.sectionId : `${section.sectionId}:${n}`
+    return { key, section, sectionIndex }
+  })
   items.splice(aboveRelationsIndex(sections), 0, {
     key: ABOVE_RELATIONS_KEY,
     section: null,

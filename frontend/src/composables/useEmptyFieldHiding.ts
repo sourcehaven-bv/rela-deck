@@ -22,11 +22,6 @@ export interface EmptyFieldHidingOptions {
   comments: () => unknown
   getPropertyDef: (entityType: string, property: string) => PropertyDef | undefined
   getInverseName: (relation: string) => string | undefined
-  /**
-   * Whether the page offers the toggle on this section. False keeps its empty
-   * fields hidden, whatever the reader chose where it is offered.
-   */
-  toggleOffered: (section: ViewSection) => boolean
 }
 
 /**
@@ -107,7 +102,7 @@ export function useEmptyFieldHiding(opts: EmptyFieldHidingOptions) {
   }
 
   function hiddenKeys(section: ViewSection): ReadonlySet<string> {
-    return showEmptyFields.value && opts.toggleOffered(section) ? NONE : emptyKeys(section)
+    return showEmptyFields.value ? NONE : emptyKeys(section)
   }
 
   function visibleFields(section: ViewSection): ViewSectionField[] | undefined {
