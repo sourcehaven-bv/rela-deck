@@ -84,6 +84,14 @@ export interface EntityPageSettings {
   icon_bar?: boolean
   /** By the `source` of a table section of the page. */
   task_sections?: Record<string, TaskSectionConfig>
+  parent_line?: ParentLineConfig
+}
+
+/** The section with this `source` as a line of links above the title. */
+export interface ParentLineConfig {
+  source: string
+  /** The incoming relation behind the section; set, the page offers to unlink. */
+  relation?: string
 }
 
 export type DotColorName = 'grey' | 'red' | 'orange' | 'green' | 'blue' | 'purple'

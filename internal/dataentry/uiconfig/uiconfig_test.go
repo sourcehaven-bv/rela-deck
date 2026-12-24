@@ -136,6 +136,10 @@ func TestValidate_UIDeck(t *testing.T) {
 			`ui.deck.forms.new_todo: unknown key "label"`},
 		{"task section", "ui: {deck: {entity_pages: {crm.todo: {task_sections: {subs: {status: s, done: [d], " +
 			"date: due, person: owns, add_label: Add, add_own_type: true}}}}}}", ""},
+		{"parent line without source", "ui: {deck: {entity_pages: {crm.todo: {parent_line: {relation: has}}}}}",
+			"ui.deck.entity_pages.crm.todo.parent_line: source is required"},
+		{"parent line unknown key", "ui: {deck: {entity_pages: {crm.todo: {parent_line: {source: up, label: x}}}}}",
+			`ui.deck.entity_pages.crm.todo.parent_line: unknown key "label"`},
 		{"task section without status", "ui: {deck: {entity_pages: {crm.todo: {task_sections: {subs: {done: [d]}}}}}}",
 			"ui.deck.entity_pages.crm.todo.task_sections.subs: status is required"},
 		{"task section without done", "ui: {deck: {entity_pages: {crm.todo: {task_sections: {subs: {status: s}}}}}}",
