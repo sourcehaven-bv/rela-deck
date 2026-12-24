@@ -121,8 +121,11 @@ ui:
   is optional: the "⋯" menu then offers to remove the link. For that, an entry
   section of the view needs a field with `relation: has_subtask` and
   `direction: incoming`. The page does not draw that field; it carries the
-  right to remove the link. Without `icon_bar` or `compact_header`, the menu
-  shows only when the header buttons do not fit.
+  right to remove the link. The schema must give the relation an `inverse`.
+  With several parents, the page offers this only if the reader may remove
+  every link. A relation without such a field gives an error in the log.
+  Without `icon_bar` or `compact_header`, the menu shows only when the header
+  buttons do not fit.
 - `dot_colors`: the color of the status dots, as a quoted `#rrggbb`. The
   names are `grey`, `red`, `orange`, `green`, `blue` and `purple`. Badges
   keep their color. Dark mode keeps the standard dots.

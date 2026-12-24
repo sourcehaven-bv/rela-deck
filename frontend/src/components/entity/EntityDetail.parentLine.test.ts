@@ -199,6 +199,30 @@ describe('EntityDetail parent line', () => {
     expect(unlinks(w)).toEqual([])
   })
 
+  it('takes the cards section only, when another one has the same source', async () => {
+    const v = view()
+    v.sections.unshift({
+      sectionId: 'rows',
+      source: 'parent',
+      display: 'table',
+      heading: 'Tabel',
+      rows: [],
+      isEmpty: true,
+    } as unknown as ViewResponse['sections'][number])
+    fetchViewMock.mockResolvedValue(v)
+    const w = await mountDetail(LINE)
+    expect(w.find('#rows').exists()).toBe(true)
+    expect(w.find('#up').exists()).toBe(false)
+    expect(w.find('.parent-line').exists()).toBe(true)
+  })
+
+  it('offers to unlink only a parent that the line shows', async () => {
+    const v = view()
+    v.sections[0].fields![1].targets!.push({ id: 'P-9', title: 'Elders' })
+    fetchViewMock.mockResolvedValue(v)
+    expect(unlinks(await mountDetail(LINE)).map((a) => a.id)).toEqual(['unlink:P-1'])
+  })
+
   it('offers no unlink in a read-only workspace', async () => {
     workspaceReadOnly.value = true
     expect(unlinks(await mountDetail(LINE))).toEqual([])

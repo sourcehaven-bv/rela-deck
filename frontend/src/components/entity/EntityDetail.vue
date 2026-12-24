@@ -316,9 +316,13 @@ const parentLine = computed(() =>
     schemaStore.deck.entity_pages?.[entityType]?.parent_line
   )
 )
+/** The sections the page draws. */
+const drawnSections = computed(() =>
+  parentLine.value.sections.filter((_, i) => i !== parentLine.value.index)
+)
 const pageItems = computed(() =>
   withAboveRelationsBlock(parentLine.value.sections).filter(
-    ({ section }) => !section || !parentLine.value.isParent(section)
+    ({ sectionIndex }) => sectionIndex === -1 || sectionIndex !== parentLine.value.index
   )
 )
 // The world viewData was fetched in. Reference links in the rendered content
@@ -526,7 +530,7 @@ const entryContentSection = computed(() => {
 // the operator-authored name from app.yaml, which is why it is anchorable
 // at all: it is a NAME, not an offset, so it survives edits to the entity body.
 const commentSectionIds = computed(
-  () => viewData.value?.sections?.map((s) => s.sectionId).filter(Boolean) ?? []
+  () => drawnSections.value.map((s) => s.sectionId).filter(Boolean)
 )
 
 // Unlike entryContentSection this also finds the section of an empty body.
@@ -1515,7 +1519,7 @@ function editEntity() {
 
 // Each entity's `#<id>` anchor sits on its first row on the page; see
 // anchorSections.
-const anchorOwners = computed(() => anchorSections(viewData.value?.sections ?? []))
+const anchorOwners = computed(() => anchorSections(drawnSections.value))
 function anchorId(sectionId: string, id: string): string | undefined {
   return anchorOwners.value.get(id) === sectionId ? id : undefined
 }
@@ -1564,6 +1568,7 @@ async function requestDelete() {
 /** Removes the link to a parent in the line above the title, after a confirmation. */
 async function requestUnlink(parent: { id: string; title: string }) {
   const address = servedRef.value
+  const type = entityType
   const relation = pageSettings.value.parent_line?.relation
   if (address === null || !relation) return
   const ok = await confirm({
@@ -1571,7 +1576,11 @@ async function requestUnlink(parent: { id: string; title: string }) {
     message: t('entity.unlink.message', { title: parent.title }),
     confirmLabel: t('entity.unlink.confirm'),
     onConfirm: withConfirmError(
-      () => session.write(() => deleteRelation(entityType, address, relation, parent.id, 'incoming')),
+      () =>
+        session.write(
+          () => deleteRelation(type, address, relation, parent.id, 'incoming'),
+          rowKey({ type, id: address })
+        ),
       t('entity.unlink.failed'),
       uiStore
     ),
@@ -2155,7 +2164,7 @@ const barActions = computed<EntityAction[]>(() => {
 /** The file field the attachments icon leads to: the first with a file, else the first. */
 const attachmentField = computed(() => {
   const found: { key: string; hidden: boolean; filled: boolean }[] = []
-  for (const section of viewData.value?.sections ?? []) {
+  for (const section of parentLine.value.sections) {
     if (section.display !== 'properties') continue
     for (const { property } of section.fields ?? []) {
       if (!property) continue

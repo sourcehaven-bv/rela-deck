@@ -6,7 +6,8 @@ kind: enhancement
 priority: medium
 effort: s
 started: "2026-12-24"
-status: in-progress
+completed: "2026-12-24"
+status: done
 ---
 
 ## Description
@@ -40,7 +41,8 @@ relation and the ID of the parent. The ID is taken when the user opens the
 confirmation, so a later page change does not alter it.
 - **T5, a title runs as markup:** titles are text bindings.
 - **T6, a wrong setting hides a section:** the server reports an unknown key and a
-missing `source`. A `source` that no section uses changes nothing.
+missing `source`. A `source` without a cards section changes nothing. The log
+names it, and a `relation` without its field.
 
 Design review: no new endpoint and no new stored data. The page uses the existing
 route to remove a relation. No finding is open.

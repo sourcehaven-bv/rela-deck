@@ -11,24 +11,27 @@ export interface ParentLine {
 
 /**
  * Takes the parent line out of the sections. `sections` keeps its length,
- * because the page addresses a section by its index; `isParent` tells which
- * one not to draw. The incoming field of `relation` only carries the right to
+ * because the page addresses a section by its index; `index` is the one not to
+ * draw, or -1. The incoming field of `relation` only carries the right to
  * unlink, so it is taken out of its entry section.
  */
 export function splitParentLine(all: ViewSection[], config: ParentLineConfig | undefined) {
-  const isParent = (section: ViewSection) => !!config && section.source === config.source
-  const parent = all.find(isParent)
-  if (!config || !parent) return { line: null, sections: all, isParent: () => false }
+  const index = config
+    ? all.findIndex((s) => s.source === config.source && s.display === 'cards')
+    : -1
+  if (!config || index === -1) return { line: null, sections: all, index: -1 }
 
   const isRightsField = (field: NonNullable<ViewSection['fields']>[number]) =>
     !!config.relation && field.relation === config.relation && field.direction === 'incoming'
   const rights = all.flatMap((section) => section.fields ?? []).find(isRightsField)
-  const parents = parent.entities ?? []
+  const parents = all[index].entities ?? []
+  const shown = new Set(parents.map((p) => p.id))
   const line: ParentLine | null = parents.length
     ? {
-        heading: parent.heading,
+        heading: all[index].heading,
         parents,
-        unlinkable: rights?.removable === true ? (rights.targets ?? []) : [],
+        unlinkable:
+          rights?.removable === true ? (rights.targets ?? []).filter((p) => shown.has(p.id)) : [],
       }
     : null
   const sections = all.map((section) =>
@@ -36,5 +39,5 @@ export function splitParentLine(all: ViewSection[], config: ParentLineConfig | u
       ? { ...section, fields: section.fields.filter((field) => !isRightsField(field)) }
       : section
   )
-  return { line, sections, isParent }
+  return { line, sections, index }
 }

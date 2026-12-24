@@ -275,13 +275,25 @@ func parentLineToWire(id string, p *uiconfig.ParentLine, api v1.Config) *parentL
 	if p == nil {
 		return nil
 	}
+	cards, rights := false, p.Relation == ""
 	for _, view := range api.Views {
+		if view.Entry.Type != id {
+			continue
+		}
 		for _, sec := range view.Sections {
-			if view.Entry.Type == id && sec.Source == p.Source && sec.Display == "cards" {
-				w := parentLineWire(*p)
-				return &w
+			cards = cards || sec.Source == p.Source && sec.Display == "cards"
+			for _, f := range sec.Fields {
+				rights = rights || sec.Source == "entry" && f.Relation == p.Relation && f.Direction == "incoming"
 			}
 		}
+	}
+	if cards {
+		if !rights {
+			slog.Error("dataentry: ui.deck.entity_pages parent_line offers no unlink: no entry section has an incoming field of the relation",
+				"type", id, "relation", p.Relation)
+		}
+		w := parentLineWire(*p)
+		return &w
 	}
 	slog.Error("dataentry: ui.deck.entity_pages parent_line not used: no view of the type has a cards section with this source",
 		"type", id, "source", p.Source)
