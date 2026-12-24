@@ -25,8 +25,9 @@ status: done
 
 **Review Responses:** RR-SB9R1O and RR-J8C0RI from the author's review.
 RR-QIX7T6, RR-P9DJYV, RR-GUTSBM, RR-TWM71M, RR-6GGQVY, RR-2EOW00, RR-47OW00,
-RR-3C6V8W, RR-IKHTIU from the independent review. The design review gave the
-other seven.
+RR-3C6V8W, RR-IKHTIU from the independent review. RR-8M7VW3, RR-O2J6BT,
+RR-HNN87N, RR-URKEYW, RR-OGM265 and RR-5XHKU3 from its second round. The design
+review gave the other seven.
 
 ## Acceptance Verification
 

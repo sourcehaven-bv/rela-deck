@@ -63,7 +63,9 @@ async function type(value: string) {
 }
 
 async function press(key: string, init: KeyboardEventInit = {}) {
-  input().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }))
+  input().dispatchEvent(
+    new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+  )
   await flushPromises()
 }
 
@@ -116,11 +118,39 @@ describe('CommandPaletteModal, capture and commands', () => {
     document.body.innerHTML = ''
   })
 
+  it('keeps Tab between the input and Retry when the rights did not load', async () => {
+    useSchemaStore().setInlineCreate({})
+    useNavigationStore().loaded = false
+    useNavigationStore().fail()
+    await open('create')
+    // Vue skips an event as old as the listener itself, and the clock is faked.
+    vi.advanceTimersByTime(1)
+    const retry = document.querySelector<HTMLButtonElement>('.cmdk-error button')!
+    const tab = (el: HTMLElement) => {
+      const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      el.dispatchEvent(e)
+      expect(e.defaultPrevented).toBe(true)
+    }
+    tab(input())
+    expect(document.activeElement).toBe(retry)
+    tab(retry)
+    expect(document.activeElement).toBe(input())
+    retry.focus()
+    useNavigationStore().set([])
+    await flushPromises()
+    expect(document.activeElement).toBe(input())
+  })
+
   it('groups the matches under accessible names', async () => {
     await open()
     await type('task')
     const groups = Array.from(document.querySelectorAll('[role="listbox"] > [role="group"]'))
-    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['New', 'Lists', 'Actions', 'Items'])
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual([
+      'New',
+      'Lists',
+      'Actions',
+      'Items',
+    ])
     expect(labels()).toEqual(['New Task', 'All tasks', 'Tidy tasks', 'Task seven'])
   })
 
@@ -178,7 +208,12 @@ describe('CommandPaletteModal, capture and commands', () => {
     expect(document.querySelector('.cmdk-option b')).toBeNull()
     await press('Enter')
     expect(create).toHaveBeenCalledWith('idea', { properties: { title: '<b>x</b>' } })
-    expect(toast.mock.calls[0]).toMatchObject(['success', 'Created Call.', undefined, { label: 'Open' }])
+    expect(toast.mock.calls[0]).toMatchObject([
+      'success',
+      'Created Call.',
+      undefined,
+      { label: 'Open' },
+    ])
     expect(isOpen()).toBe(false)
   })
 
@@ -278,7 +313,9 @@ describe('CommandPaletteModal, capture and commands', () => {
     it('says so when there is nothing this person may create', async () => {
       useSchemaStore().setInlineCreate({})
       await open('create')
-      expect(document.querySelector('.cmdk-hint')?.textContent).toBe('You cannot create items here.')
+      expect(document.querySelector('.cmdk-hint')?.textContent).toBe(
+        'You cannot create items here.'
+      )
       await press('Enter')
       expect(create).not.toHaveBeenCalled()
     })

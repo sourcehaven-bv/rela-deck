@@ -1828,6 +1828,8 @@
     "wrongType": "This entry does not accept that kind of item"
   },
   "quickEntry": {
+    "stillSaving": "The item is still being saved. If you leave now, you may not see whether it was saved.",
+    "textNotUsed": "This form has no field for your text: {text}",
     "title": "Quick entry",
     "notConfigured": "Quick entry is not configured.",
     "noDefaults": "The list defaults could not be loaded. The new item may not appear in the list.",

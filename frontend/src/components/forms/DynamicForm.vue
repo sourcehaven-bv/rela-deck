@@ -2707,6 +2707,7 @@ onMounted(async () => {
   if (isEdit.value) {
     await loadEntity()
   } else {
+    dirty.value = (props.embeddedPrefill?.typed?.length ?? 0) > 0
     initializeDefaults()
     void parentDefaults.load()
     await Promise.all([loadTemplates(), relationDefaults.load(props.formId, formConfig.value)])
@@ -2714,7 +2715,6 @@ onMounted(async () => {
     // defaults: the user asked for a copy of THIS entity, not for a fresh one.
     applyEmbeddedPrefill()
     applyRelationDefaults()
-    dirty.value = (props.embeddedPrefill?.typed?.length ?? 0) > 0
     loadState.value = 'loaded' // create mode: no entity to fetch
   }
   loading.value = false

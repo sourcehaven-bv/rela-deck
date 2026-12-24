@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router'
@@ -23,13 +23,14 @@ vi.mock('@/composables/useConfirm', () => {
   return { useConfirm: () => ({ confirm }) }
 })
 
-const { FormStub, dirty } = vi.hoisted(() => ({
+const { FormStub, dirty, saving } = vi.hoisted(() => ({
   dirty: { value: false },
+  saving: { value: false },
   FormStub: {
     name: 'DynamicForm',
     props: ['formId', 'embedded', 'embeddedPrefill', 'embeddedWorld'],
     emits: ['inline-created', 'inline-cancelled'],
-    methods: { isDirty: () => dirty.value, isSaving: () => false },
+    methods: { isDirty: () => dirty.value, isSaving: () => saving.value },
     template: '<div class="form-stub"><input class="form-field" /></div>',
   },
 }))
@@ -89,6 +90,7 @@ describe('QuickEntryView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     dirty.value = false
+    saving.value = false
     document.body.innerHTML = ''
     delete (window as unknown as { wails?: unknown }).wails
     vi.mocked(getAssign).mockResolvedValue({
@@ -189,6 +191,43 @@ describe('QuickEntryView', () => {
       if (refused) expect(form().props('embeddedPrefill').properties.title).toBe('Call')
     })
 
+    describe('when a save never ends', () => {
+      const NEVER = new Promise<never>(() => {})
+      const inTheForm = async (view: Awaited<ReturnType<typeof mountAt>>) => {
+        await view.enter('Call', true)
+        saving.value = true
+      }
+      const inTheInput = async (view: Awaited<ReturnType<typeof mountAt>>) => {
+        create.mockReturnValue(NEVER)
+        await view.enter('Call')
+      }
+      afterEach(() => vi.useRealTimers())
+
+      it.each([
+        ['a link, from the input', inTheInput, 'link', true, '/'],
+        ['a link, from the input', inTheInput, 'link', false, '/quick'],
+        ['Escape, from the input', inTheInput, 'escape', true, '/'],
+        ['a link, from the form', inTheForm, 'link', true, '/'],
+        ['Cancel, from the form', inTheForm, 'cancel', true, '/'],
+      ] as const)('asks after a while: %s', async (_name, start, by, answer, path) => {
+        const { confirm } = useConfirm()
+        vi.mocked(confirm).mockResolvedValue(answer)
+        const view = await mountAt('/quick')
+        await start(view)
+        window.history.replaceState({}, '')
+        vi.useFakeTimers()
+        if (by === 'link') void view.router.push('/')
+        else if (by === 'escape') await view.input().trigger('keydown', { key: 'Escape' })
+        else view.form().vm.$emit('inline-cancelled')
+        await vi.advanceTimersByTimeAsync(4000)
+        expect(confirm).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(2000)
+        expect(confirm).toHaveBeenCalledTimes(1)
+        expect(vi.mocked(confirm).mock.calls[0][0].message).toContain('still being saved')
+        expect(view.router.currentRoute.value.path).toBe(path)
+      })
+    })
+
     it.each([
       [false, '/quick'],
       [true, '/'],
@@ -250,6 +289,7 @@ describe('QuickEntryView', () => {
       expect(close).not.toHaveBeenCalled()
       const second = await mountAt('/quick?popup=1')
       await second.input().trigger('keydown', { key: 'Escape' })
+      await flushPromises()
       expect(close).toHaveBeenCalledTimes(1)
     })
 

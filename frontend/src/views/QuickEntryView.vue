@@ -29,6 +29,10 @@ import {
   fitQuickEntryPopup,
   leaveQuickEntry,
 } from '@/utils/quickEntry'
+import { settlesWithin } from '@/utils/settlesWithin'
+
+/** How long leaving waits for a running save before it asks. */
+const SAVE_WAIT_MS = 5000
 
 const { t } = useI18n()
 const route = useRoute()
@@ -44,7 +48,9 @@ const root = ref<HTMLElement | null>(null)
 const panel = ref<InstanceType<typeof CommandPalettePanel> | null>(null)
 const form = shallowRef<CaptureFormRequest>()
 const formRef = ref<InstanceType<typeof DynamicForm> | null>(null)
-let running: Promise<void> | undefined
+/** Whether Escape or Cancel is being handled, and whether the person agreed to go. */
+let leaving = false
+let leaveAgreed = false
 
 const capture = useQuickCapture({
   onCreated,
@@ -60,40 +66,64 @@ function onCreated(entity: Entity, notified: boolean) {
 }
 
 function create(target: CaptureTarget, text: string) {
-  running = capture.create(target, text)
+  void capture.create(target, text)
 }
 
 function openForm(target: CaptureTarget, text: string) {
   void capture.openForm(target, text)
 }
 
+const saving = () => capture.saving.value || !!formRef.value?.isSaving()
+
+const saveEnds = () => settlesWithin(() => !saving(), SAVE_WAIT_MS)
+
 /**
- * Whether the text here is saved or given up. It waits for a running save,
- * since a refused one opens the form with the text.
+ * Whether the text here is saved or given up. `shown` is the form from before
+ * the wait: another one now means that a save was refused, and it has the text.
+ * `settled` is false when a save still runs, so a silent server becomes a
+ * question instead of holding the person here.
  */
-async function mayLeave(): Promise<boolean> {
-  if (capture.saving.value) {
-    await running
-    if (form.value) return false
-  }
-  if (formRef.value?.isSaving()) return false
-  if (!formRef.value?.isDirty()) return true
-  return confirm({
+async function mayDiscard(shown: CaptureFormRequest | undefined, settled: boolean) {
+  const refused = () => !!form.value && form.value !== shown
+  if (refused()) return false
+  if (settled && !formRef.value?.isDirty()) return true
+  const agreed = await confirm({
     title: t('form.leave.title'),
-    message: t('form.leave.message'),
-    confirmLabel: t('form.leave.leave'),
+    message: settled ? t('form.leave.message') : t('quickEntry.stillSaving'),
+    confirmLabel: settled ? t('form.leave.leave') : t('form.leave.anyway'),
     danger: true,
   })
+  return agreed && !refused()
 }
-onBeforeRouteLeave(mayLeave)
 
+onBeforeRouteLeave(async () => {
+  const shown = form.value
+  return leaveAgreed || mayDiscard(shown, await saveEnds())
+})
+
+/** Escape or Cancel. A save that ends in time decides itself what shows next. */
 async function leave() {
-  if (capture.saving.value) return
-  capture.cancelOpening()
-  if (!(await mayLeave())) return
+  if (leaving) return
+  leaving = true
+  try {
+    capture.cancelOpening()
+    const shown = form.value
+    const wasSaving = saving()
+    const settled = await saveEnds()
+    if (wasSaving && settled) return
+    if (!(await mayDiscard(shown, settled))) return
+    leaveAgreed = true
+    await unmountForm()
+    leaveQuickEntry(router, route)
+  } finally {
+    leaving = false
+  }
+}
+
+/** A mounted form with changes would make the browser ask once more. */
+async function unmountForm() {
   form.value = undefined
   await nextTick()
-  leaveQuickEntry(router, route)
 }
 
 let stopFit = () => {}

@@ -60,7 +60,8 @@ interface QuickCaptureHost {
  * A host that outlives the palette owns this, so a create that is refused after
  * the palette closed still opens the form with the text. `create` saves only
  * what the untouched form would save plus the text. When that is not certain,
- * or the server refuses, `onForm` gets the text. `cancelOpening` drops a form
+ * or the server refuses, `onForm` gets the text; without a field for it, the
+ * text stays in a notice until dismissed. `cancelOpening` drops a form
  * still being prepared; a running create goes on.
  */
 export function useQuickCapture(host: QuickCaptureHost) {
@@ -115,6 +116,13 @@ export function useQuickCapture(host: QuickCaptureHost) {
     }
   }
 
+  function showForm(request: CaptureFormRequest, text: string): void {
+    if (text && request.prefill.typed.length === 0) {
+      ui.showToast('warning', t('quickEntry.textNotUsed', { text }), 0)
+    }
+    host.onForm(request)
+  }
+
   async function listDefaults(target: CaptureTarget): Promise<AssignValues | undefined> {
     return target.list ? getAssign({ list: target.list }) : undefined
   }
@@ -127,7 +135,7 @@ export function useQuickCapture(host: QuickCaptureHost) {
     if (run !== opening) return
     phase.value = 'idle'
     if (list.failed) ui.warning(t('quickEntry.noDefaults'))
-    host.onForm(formRequest(target, text, list.value))
+    showForm(formRequest(target, text, list.value), text)
   }
 
   function cancelOpening(): void {
@@ -155,7 +163,7 @@ export function useQuickCapture(host: QuickCaptureHost) {
     const request = { ...formRequest(target, text, assigned), world }
     if (failed) ui.warning(t('quickEntry.noDefaults'))
     if (!plan.value) {
-      host.onForm(request)
+      showForm(request, text)
       return
     }
     const { unfilled } = plan.value
@@ -164,7 +172,7 @@ export function useQuickCapture(host: QuickCaptureHost) {
       entity = await entitiesStore.create(target.entityType, createBody(plan.value, world))
     } catch (err) {
       ui.error(createErrorMessage(err))
-      host.onForm(request)
+      showForm(request, text)
       return
     }
     const warned = reportWarnings(entity)
@@ -273,9 +281,15 @@ function lacksEntity(me: MeResponse | undefined): boolean {
   return !!me && !me.person
 }
 
+/** A proxy lost the answer (502, 504); the server may have done the work. */
+function isGatewayError(status: number | undefined): boolean {
+  return status === 502 || status === 504
+}
+
 /** Without an answer the item may exist, so saving again must be a choice. */
 function createErrorMessage(err: unknown): string {
-  if (err instanceof ApiError && err.kind === 'network') return t('quickEntry.noAnswer')
+  const lost = err instanceof ApiError && (err.kind === 'network' || isGatewayError(err.status))
+  if (lost) return t('quickEntry.noAnswer')
   return getErrorMessage(err, t('quickEntry.failed'))
 }
 

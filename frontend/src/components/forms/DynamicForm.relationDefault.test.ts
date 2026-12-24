@@ -160,6 +160,15 @@ describe('DynamicForm, relation defaults', () => {
     expect((w.vm as unknown as { isDirty: () => boolean }).isDirty()).toBe(dirty)
   })
 
+  it('counts typed text as unsaved while the defaults still load', async () => {
+    vi.mocked(getAssign).mockReturnValue(new Promise(() => {}))
+    const { w } = await mountForm({
+      prefill: { properties: { title: 'Call' }, relations: {}, typed: ['title'] },
+    })
+    expect(w.find('form').exists()).toBe(false)
+    expect((w.vm as unknown as { isDirty: () => boolean }).isDirty()).toBe(true)
+  })
+
   it('gives way to a link in the URL', async () => {
     query.value = { 'rel.owner': 'P-4' }
     const { w } = await mountForm({})

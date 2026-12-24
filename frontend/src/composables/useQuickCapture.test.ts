@@ -202,17 +202,22 @@ describe('useQuickCapture', () => {
       }
     )
 
-    it('says that the item may exist when the server does not answer', async () => {
-      seed()
-      const error = vi.spyOn(useUIStore(), 'error')
-      create.mockRejectedValue(
-        new ApiError('Network Error', { kind: 'network', original: undefined })
-      )
-      const api = await setup()
-      await api.create(api.targets.value[0], 'x')
-      expect(error).toHaveBeenCalledWith(expect.stringContaining('may already exist'))
-      expect(onForm.mock.calls[0][0].prefill.properties.title).toBe('x')
-    })
+    it.each([
+      ['network', undefined],
+      ['http', 502],
+      ['http', 504],
+    ] as const)(
+      'says that the item may exist when the answer is lost (%s %s)',
+      async (kind, status) => {
+        seed()
+        const error = vi.spyOn(useUIStore(), 'error')
+        create.mockRejectedValue(new ApiError('Lost', { kind, status, original: undefined }))
+        const api = await setup()
+        await api.create(api.targets.value[0], 'x')
+        expect(error).toHaveBeenCalledWith(expect.stringContaining('may already exist'))
+        expect(onForm.mock.calls[0][0].prefill.properties.title).toBe('x')
+      }
+    )
 
     it('drops a form default that the list clears', async () => {
       seed({ fields: [{ property: 'status', default: 'open' }] })
@@ -292,16 +297,14 @@ describe('useQuickCapture', () => {
         { relations: [{ relation: 'project' }] },
         {},
         () =>
-          vi
-            .mocked(getTemplates)
-            .mockResolvedValue([
-              {
-                name: '',
-                properties: {},
-                content: '',
-                relations: [{ relation: 'project', target: 'P' }],
-              },
-            ]),
+          vi.mocked(getTemplates).mockResolvedValue([
+            {
+              name: '',
+              properties: {},
+              content: '',
+              relations: [{ relation: 'project', target: 'P' }],
+            },
+          ]),
       ],
       ['the templates fail', {}, {}, () => vi.mocked(getTemplates).mockRejectedValue(refused)],
       ['the id is chosen by hand', {}, { id_type: 'manual' }, () => {}],
@@ -332,6 +335,18 @@ describe('useQuickCapture', () => {
   })
 
   describe('openForm', () => {
+    it.each(['create', 'openForm'] as const)(
+      'keeps text that the type has no field for in a notice (%s)',
+      async (method) => {
+        seed({ fields: [] }, { primary: undefined, properties: { count: { type: 'integer' } } })
+        const toast = vi.spyOn(useUIStore(), 'showToast')
+        const api = await setup()
+        await api[method](api.targets.value[0], 'Call')
+        expect(toast).toHaveBeenCalledWith('warning', expect.stringContaining('Call'), 0)
+        expect(onForm.mock.calls[0][0].prefill.typed).toEqual([])
+      }
+    )
+
     it('fills in the list defaults and the text', async () => {
       seed()
       answers({

@@ -82,6 +82,7 @@ const loading = ref(false)
 const errorMsg = ref('')
 /** The highlighted row. Null, or a row that is gone, means the first one. */
 const highlighted = ref<string | null>(null)
+const panelRef = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLInputElement | null>(null)
 
 const listboxId = `cmdk-listbox-${useId()}`
@@ -263,6 +264,13 @@ function moveHighlight(delta: number): void {
   void nextTick(() => document.getElementById(row.id)?.scrollIntoView({ block: 'nearest' }))
 }
 
+/** Moves between the input and Retry, the only two stops of the dialog. */
+function moveFocus(): void {
+  const retry = panelRef.value?.querySelector<HTMLElement>('.cmdk-error button')
+  if (document.activeElement === inputRef.value) retry?.focus()
+  else inputRef.value?.focus()
+}
+
 /** Enter that confirms an input-method composition is text, not a choice. */
 function handleKeydown(e: KeyboardEvent): void {
   if (e.isComposing) return
@@ -284,7 +292,9 @@ function handleKeydown(e: KeyboardEvent): void {
       moveHighlight(-1)
       return
     case 'Tab':
-      if (!props.inline && !loadFailed.value) e.preventDefault()
+      if (props.inline) return
+      e.preventDefault()
+      if (loadFailed.value) moveFocus()
       return
   }
 }
@@ -294,6 +304,10 @@ const empty = computed(() => rows.value.length === 0 && !loading.value && !error
 const loadFailed = computed(
   () => !!capture.value && props.targets.length === 0 && navigation.failed
 )
+// Retry goes away once it worked, and the focus with it.
+watch(loadFailed, (failed) => {
+  if (!failed) void nextTick(() => inputRef.value?.focus())
+})
 const hint = computed(() => {
   if (loadFailed.value) return ''
   if (capture.value) return props.targets.length === 0 ? t('quickEntry.unavailable') : ''
@@ -316,7 +330,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="cmdk-panel" @keydown="handleKeydown">
+  <div ref="panelRef" class="cmdk-panel" @keydown="handleKeydown">
     <div class="cmdk-input-wrap">
       <input
         ref="inputRef"
