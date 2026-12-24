@@ -309,7 +309,7 @@ const pageState = computed<'pending' | 'loaded' | 'error'>(() => {
   return loading.value ? 'pending' : 'loaded'
 })
 const viewData = ref<ViewResponse | null>(null)
-/** The view sections with the above_relations channels block among them. */
+/** The parent line above the title, and the sections without it. */
 const parentLine = computed(() =>
   splitParentLine(
     viewData.value?.sections ?? [],
@@ -320,6 +320,7 @@ const parentLine = computed(() =>
 const drawnSections = computed(() =>
   parentLine.value.sections.filter((_, i) => i !== parentLine.value.index)
 )
+/** The view sections with the above_relations channels block among them. */
 const pageItems = computed(() =>
   withAboveRelationsBlock(parentLine.value.sections).filter(
     ({ sectionIndex }) => sectionIndex === -1 || sectionIndex !== parentLine.value.index
