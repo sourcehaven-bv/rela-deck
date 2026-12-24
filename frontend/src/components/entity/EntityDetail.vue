@@ -11,7 +11,7 @@ import { useScopeNavigation } from '@/composables'
 import { useEvents, type EntityEventData } from '@/composables/useEvents'
 import { useBackTarget } from '@/composables/useBackTarget'
 import { isCancelledFetch } from '@/api/errors'
-import { fetchView, getCommands, getErrorMessage } from '@/api'
+import { deleteRelation, fetchView, getCommands, getErrorMessage } from '@/api'
 import { ApiError } from '@/api/errors'
 import { liveViewPath } from '@/api/live'
 import { accessRefusal } from '@/api/workspaceAccess'
@@ -120,6 +120,7 @@ import type { CopyOffer, CopyRefusal, ConversionOffer, Face } from '@/types'
 import SectionEditForm, { type SectionEditField } from '@/components/forms/SectionEditForm.vue'
 import AutoSaveIndicator from '@/components/forms/AutoSaveIndicator.vue'
 import EntityTitle from './EntityTitle.vue'
+import { splitParentLine } from './parentLine'
 import PresenceAvatars from './PresenceAvatars.vue'
 import LeaseBadge from '@/components/common/LeaseBadge.vue'
 import { usePresence } from '@/composables/usePresence'
@@ -309,7 +310,17 @@ const pageState = computed<'pending' | 'loaded' | 'error'>(() => {
 })
 const viewData = ref<ViewResponse | null>(null)
 /** The view sections with the above_relations channels block among them. */
-const pageItems = computed(() => withAboveRelationsBlock(viewData.value?.sections ?? []))
+const parentLine = computed(() =>
+  splitParentLine(
+    viewData.value?.sections ?? [],
+    schemaStore.deck.entity_pages?.[entityType]?.parent_line
+  )
+)
+const pageItems = computed(() =>
+  withAboveRelationsBlock(parentLine.value.sections).filter(
+    ({ section }) => !section || !parentLine.value.isParent(section)
+  )
+)
 // The world viewData was fetched in. Reference links in the rendered content
 // carry it rather than the live `worldParam`, so a link opens its target in
 // the world its title was resolved in, also while a world switch refetches.
@@ -565,7 +576,7 @@ const {
   allEmpty,
   keep: keepField,
 } = useEmptyFieldHiding({
-  sections: () => viewData.value?.sections ?? [],
+  sections: () => parentLine.value.sections,
   entry: () => entry.value,
   servedRef: () => servedRef.value,
   hasComments: (property) => commentsByProperty.value.has(property),
@@ -576,7 +587,7 @@ const {
 
 /** The one toggle of the page works on every section, and is under the first with an empty field. */
 const emptyFieldsToggleSection = computed(() =>
-  viewData.value?.sections.find((section) => emptyKeys(section).size > 0)
+  parentLine.value.sections.find((section) => emptyKeys(section).size > 0)
 )
 
 // Comments go to the face on screen, not the bare id a world would re-resolve:
@@ -1550,6 +1561,24 @@ async function requestDelete() {
   router.push(backTargetAfterDelete())
 }
 
+/** Removes the link to a parent in the line above the title, after a confirmation. */
+async function requestUnlink(parent: { id: string; title: string }) {
+  const address = servedRef.value
+  const relation = pageSettings.value.parent_line?.relation
+  if (address === null || !relation) return
+  const ok = await confirm({
+    title: t('entity.unlink.title'),
+    message: t('entity.unlink.message', { title: parent.title }),
+    confirmLabel: t('entity.unlink.confirm'),
+    onConfirm: withConfirmError(
+      () => session.write(() => deleteRelation(entityType, address, relation, parent.id, 'incoming')),
+      t('entity.unlink.failed'),
+      uiStore
+    ),
+  })
+  if (ok && servedRef.value === address) await loadView()
+}
+
 // --- Copy affordances (RULING 9) ---------------------------------------
 //
 // Offers ride the entity response as `_copies`, so there is nothing to fetch:
@@ -2008,6 +2037,15 @@ const actions = computed<EntityAction[]>(() => {
       group: 'manage',
       icon: 'refresh',
       run: () => (conversionOffer.value = offer),
+    })
+  }
+  for (const parent of workspaceReadOnly.value ? [] : (parentLine.value.line?.unlinkable ?? [])) {
+    out.push({
+      id: `unlink:${parent.id}`,
+      label: t('entity.unlink.action', { title: parent.title }),
+      group: 'manage',
+      icon: 'close',
+      run: () => void requestUnlink(parent),
     })
   }
   if (canDuplicate.value) {
@@ -2935,6 +2973,18 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
           <RouterLink v-if="ownerHref" :to="ownerHref" class="owner-link">
             {{ t('entity.partOf', { title: viewData?.entry?._owner?.title }) }}
           </RouterLink>
+          <p v-if="parentLine.line" class="parent-line">
+            {{ parentLine.line.heading }}
+            <template v-for="(parent, i) in parentLine.line.parents" :key="parent.id">
+              <template v-if="i > 0">, </template>
+              <component
+                :is="entityTarget(parent) ? RouterLink : 'span'"
+                v-bind="entityTarget(parent) ? { to: entityTarget(parent) } : {}"
+                class="parent-link"
+                >{{ parent.title || parent.id }}</component
+              >
+            </template>
+          </p>
           <!-- Keyed per row: a route change closes an open edit. -->
           <EntityTitle
             :key="servedRef ?? ''"
@@ -4870,6 +4920,23 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
     border-bottom: 1px solid var(--rl-color-border);
     padding-bottom: 16px;
   }
+}
+
+.parent-line {
+  margin: 0 0 4px;
+  font-size: var(--font-size-sm);
+  line-height: 24px;
+  color: var(--rl-color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.parent-link {
+  font-weight: 600;
+  color: inherit;
+}
+
+.parent-link:is(a):hover {
+  text-decoration: underline;
 }
 
 .owner-link {

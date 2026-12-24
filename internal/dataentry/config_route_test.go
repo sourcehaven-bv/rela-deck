@@ -247,6 +247,34 @@ func TestConfigRoute_DeckTaskSections(t *testing.T) {
 	}
 }
 
+// TestConfigRoute_DeckParentLine pins the JSON of the parent line, and that one
+// is served only when a view of its type has the cards section it names.
+func TestConfigRoute_DeckParentLine(t *testing.T) {
+	line := func(source string) uiconfig.EntityPage {
+		return uiconfig.EntityPage{ParentLine: &uiconfig.ParentLine{Source: source, Relation: "has"}}
+	}
+	ui := uiconfig.Config{EntityPages: map[string]uiconfig.EntityPage{
+		"todo": line("parent"), "table": line("parent"), "gone": line("other"),
+	}}
+	var api v1.Config
+	if err := json.Unmarshal([]byte(`{"views":{`+
+		`"todo":{"entry":{"type":"todo"},"sections":[{"source":"parent","display":"cards"}]},`+
+		`"table":{"entry":{"type":"table"},"sections":[{"source":"parent","display":"table"}]},`+
+		`"gone":{"entry":{"type":"gone"},"sections":[{"source":"parent","display":"cards"}]}}}`), &api); err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(newDeckWire(ui, api, func() uihost.SchemaSummary {
+		return uihost.SchemaSummary{EntityTypes: []string{"todo", "table", "gone"}}
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"entity_pages":{"gone":{},"table":{},"todo":{"parent_line":{"source":"parent","relation":"has"}}}}`
+	if string(got) != want {
+		t.Errorf("deck = %s, want %s", got, want)
+	}
+}
+
 func TestOtherType(t *testing.T) {
 	schema := uihost.SchemaSummary{Properties: []uihost.PropertySummary{
 		{Name: "due", Type: "datetime"}, {Name: "note", Type: "string"},
