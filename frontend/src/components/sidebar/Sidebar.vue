@@ -28,6 +28,7 @@ import WorldSwitcher from './WorldSwitcher.vue'
 import AsOfPicker from './AsOfPicker.vue'
 import AccountMenu from './AccountMenu.vue'
 import InlineCreateFormModal from '@/components/forms/InlineCreateFormModal.vue'
+import { useNavigationStore } from '@/stores/navigation'
 import { spaceOf, stripSpace, useSpaceStore, withSpace } from '@/stores/space'
 import { usePageStore } from '@/stores/pages'
 import { PILE_NAV_PREFIX } from '@/composables/pileNav'
@@ -69,6 +70,7 @@ const schemaStore = useSchemaStore()
 const uiStore = useUIStore()
 const { reportResult, reportError } = useActionFeedback()
 const spaceStore = useSpaceStore()
+const navigationStore = useNavigationStore()
 const pageStore = usePageStore()
 const route = useRoute()
 const router = useRouter()
@@ -402,6 +404,7 @@ async function loadSidebar() {
     }
     sidebarAppName.value = data.app.name
     sidebarGroups.value = data.navigation
+    navigationStore.set(data.navigation)
     hiddenBuiltins.value = new Set(data.hidden_builtins ?? [])
     phoneHiddenBuiltins.value = new Set(data.phone_hidden_builtins ?? [])
     builtinsKnown.value = true
@@ -413,7 +416,10 @@ async function loadSidebar() {
     schemaStore.setHeaderButtons(data.header_buttons)
     schemaStore.setListButtons(data.list_buttons)
   } catch (err) {
-    if (request === sidebarRequest) navLoaded.value = true
+    if (request === sidebarRequest) {
+      navLoaded.value = true
+      navigationStore.fail()
+    }
     if (isCancelledFetch(err)) return
     console.error('Failed to load sidebar:', err)
   }

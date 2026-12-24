@@ -827,6 +827,7 @@
     }
   },
   "form": {
+    "relationDefaultsFailed": "The default relations could not be loaded.",
     "workspaceReadOnly": "This workspace is read-only. New records cannot be saved.",
     "saveFailed": "Save failed",
     "allChangesSaved": "All changes saved",
@@ -869,7 +870,7 @@
     "newOfType": "New {type}",
     "picker": {
       "unknownType": "Unknown",
-      "placeholder": "Type to search entities…",
+      "placeholder": "Search items, or go to a list or page…",
       "hint": "Type to search entities"
     },
     "taskItem": {
@@ -1291,7 +1292,18 @@
     "noMatches": "No matches",
     "failed": "Search failed",
     "unknownType": "Unknown",
-    "inOwner": "in {title}"
+    "inOwner": "in {title}",
+    "results": "Results",
+    "create": "Create {type}: {title}",
+    "createPlaceholder": "Type a title to create an item…",
+    "captureKeys": "Enter creates the item. Shift+Enter opens the full form.",
+    "group": {
+      "new": "New",
+      "lists": "Lists",
+      "pages": "Pages",
+      "actions": "Actions",
+      "items": "Items"
+    }
   },
   "shortcuts": {
     "title": "Keyboard Shortcuts",
@@ -1817,9 +1829,11 @@
   },
   "quickEntry": {
     "title": "Quick entry",
-    "saved": "Saved",
     "notConfigured": "Quick entry is not configured.",
-    "noDefaults": "The list defaults could not be loaded. The new item may not appear in the list."
+    "noDefaults": "The list defaults could not be loaded. The new item may not appear in the list.",
+    "unavailable": "You cannot create items here.",
+    "failed": "The item could not be created",
+    "warnings": "Item created with warnings: {warnings}"
   },
   "grid": {
     "unknown": "This grid is not configured.",

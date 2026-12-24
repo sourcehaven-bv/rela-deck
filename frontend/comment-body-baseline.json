@@ -124,7 +124,6 @@
   "src/components/piles/useEntityPileActions.ts": 1,
   "src/components/settings/RelationDefaultPicker.vue": 1,
   "src/components/ui/Badge.vue": 1,
-  "src/components/ui/CommandPaletteModal.vue": 4,
   "src/components/ui/HelpModal.vue": 3,
   "src/components/ui/WorldBadge.vue": 1,
   "src/composables/collab/collabRoom.ts": 10,

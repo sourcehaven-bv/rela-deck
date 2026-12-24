@@ -254,9 +254,7 @@ func (c configRoute) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	out := s.APIConfig(r)
 	out.App.About = aboutWire(ui.About)
-	if q := ui.QuickEntry; q != nil {
-		out.App.QuickEntry = &v1.QuickEntry{Form: q.Form, List: q.List, Shortcut: q.Shortcut}
-	}
+	out.App.QuickEntry = quickEntryWire(ui.QuickEntry)
 	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 	uihost.WriteJSON(w, configWire{Config: out, Deck: newDeckWire(ui, out, s.Schema)})
 }
@@ -272,4 +270,20 @@ func aboutWire(a uiconfig.AboutConfig) *v1.AppAbout {
 		return nil
 	}
 	return &out
+}
+
+// quickEntryWire builds the `quick_entry` of `/_config`. With targets, Form
+// and List repeat the first one, for a client that does not read Targets.
+func quickEntryWire(q *uiconfig.QuickEntry) *v1.QuickEntry {
+	if q == nil {
+		return nil
+	}
+	out := &v1.QuickEntry{Form: q.Form, List: q.List, Shortcut: q.Shortcut}
+	for _, t := range q.Targets {
+		out.Targets = append(out.Targets, v1.QuickEntryTarget{Prefix: t.Prefix, Form: t.Form, List: t.List})
+	}
+	if len(q.Targets) > 0 {
+		out.Form, out.List = q.Targets[0].Form, q.Targets[0].List
+	}
+	return out
 }

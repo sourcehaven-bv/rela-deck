@@ -8,7 +8,10 @@ import { api } from './client'
  */
 
 /** Names one block: a list, or a page plus the entry's entity id. */
-export type AssignSource = { list: string } | { page: string; target: string }
+export type AssignBlockSource = { list: string } | { page: string; target: string }
+
+/** What `getAssign` resolves: a block, or a form's relation defaults. */
+export type AssignSource = AssignBlockSource | { form: string }
 
 interface AssignPeer {
   type: string
@@ -35,7 +38,10 @@ export async function getAssign(src: AssignSource, signal?: AbortSignal): Promis
   return api.get<AssignValues>('/_assign', { ...src }, signal)
 }
 
-export async function postAssign(src: AssignSource, entities: string[]): Promise<AssignResult[]> {
+export async function postAssign(
+  src: AssignBlockSource,
+  entities: string[]
+): Promise<AssignResult[]> {
   const res = await api.post<{ results: AssignResult[] }>('/_assign', { ...src, entities })
   return res.results
 }

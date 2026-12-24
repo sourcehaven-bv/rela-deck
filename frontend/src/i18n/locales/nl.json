@@ -827,6 +827,7 @@
     }
   },
   "form": {
+    "relationDefaultsFailed": "De standaardrelaties konden niet worden geladen.",
     "workspaceReadOnly": "Deze werkruimte is alleen-lezen. Nieuwe records kunnen niet worden opgeslagen.",
     "saveFailed": "Opslaan mislukt",
     "allChangesSaved": "Alle wijzigingen opgeslagen",
@@ -869,7 +870,7 @@
     "newOfType": "Nieuw: {type}",
     "picker": {
       "unknownType": "Onbekend",
-      "placeholder": "Typ om items te zoeken…",
+      "placeholder": "Zoek items, of ga naar een lijst of pagina…",
       "hint": "Typ om items te zoeken"
     },
     "taskItem": {
@@ -1291,7 +1292,18 @@
     "noMatches": "Geen resultaten",
     "failed": "Zoeken mislukt",
     "unknownType": "Onbekend",
-    "inOwner": "in {title}"
+    "inOwner": "in {title}",
+    "results": "Resultaten",
+    "create": "{type} aanmaken: {title}",
+    "createPlaceholder": "Typ een titel om een item aan te maken…",
+    "captureKeys": "Enter maakt het item aan. Shift+Enter opent het volledige formulier.",
+    "group": {
+      "new": "Nieuw",
+      "lists": "Lijsten",
+      "pages": "Pagina's",
+      "actions": "Acties",
+      "items": "Items"
+    }
   },
   "shortcuts": {
     "title": "Sneltoetsen",
@@ -1817,9 +1829,11 @@
   },
   "quickEntry": {
     "title": "Snel invoeren",
-    "saved": "Opgeslagen",
     "notConfigured": "Snel invoeren is niet ingesteld.",
-    "noDefaults": "De standaardwaarden van de lijst konden niet worden geladen. Het nieuwe item staat misschien niet in de lijst."
+    "noDefaults": "De standaardwaarden van de lijst konden niet worden geladen. Het nieuwe item staat misschien niet in de lijst.",
+    "unavailable": "Je kunt hier geen items aanmaken.",
+    "failed": "Het item kon niet worden aangemaakt",
+    "warnings": "Item aangemaakt met waarschuwingen: {warnings}"
   },
   "grid": {
     "unknown": "Dit raster is niet ingesteld.",

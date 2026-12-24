@@ -1,15 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, nextTick } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
-import { paletteOpen, shortcutsModalOpen, useKeyboardShortcuts } from './useKeyboardShortcuts'
+import { paletteMode, paletteOpen, shortcutsModalOpen, useKeyboardShortcuts } from './useKeyboardShortcuts'
 import { _resetModalStack, registerModal } from './modalStack'
 import { createPinia, setActivePinia } from 'pinia'
 import { useSchemaStore } from '@/stores/schema'
 
 // Helper to create a keyboard event
 function createKeyEvent(key: string, options: Partial<KeyboardEvent> = {}): KeyboardEvent {
-  return new KeyboardEvent('keydown', { key, bubbles: true, ...options })
+  return new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options })
 }
 
 // Test component that uses the composable
@@ -49,11 +49,14 @@ describe('useKeyboardShortcuts', () => {
   })
 
   afterEach(() => {
+    wrapper?.unmount()
     vi.useRealTimers()
   })
 
+  let wrapper: VueWrapper | undefined
+
   async function mountWithRouter() {
-    const wrapper = mount(TestComponent, {
+    wrapper = mount(TestComponent, {
       global: {
         plugins: [router],
       },
@@ -80,12 +83,38 @@ describe('useKeyboardShortcuts', () => {
   })
 
   describe('quick entry', () => {
-    it('opens /quick with q when configured', async () => {
+    it('opens the palette in create mode with q when configured', async () => {
+      useSchemaStore().quickEntry = { form: 'f' }
+      await mountWithRouter()
+      const event = createKeyEvent('q')
+      document.dispatchEvent(event)
+      expect(paletteOpen.value).toBe(true)
+      expect(paletteMode.value).toBe('create')
+      expect(event.defaultPrevented).toBe(true)
+    })
+
+    it('Cmd+K switches an open create palette to a search', async () => {
       useSchemaStore().quickEntry = { form: 'f' }
       await mountWithRouter()
       document.dispatchEvent(createKeyEvent('q'))
-      await vi.runAllTimersAsync()
-      expect(router.currentRoute.value.name).toBe('quick')
+      document.dispatchEvent(createKeyEvent('k', { metaKey: true }))
+      expect(paletteOpen.value).toBe(true)
+      expect(paletteMode.value).toBe('normal')
+    })
+
+    it.each(['/quick', '/quick?popup=1'])('q does nothing on %s', async (path) => {
+      useSchemaStore().quickEntry = { form: 'f' }
+      await router.push(path)
+      await mountWithRouter()
+      document.dispatchEvent(createKeyEvent('q'))
+      expect(paletteOpen.value).toBe(false)
+    })
+
+    it('Cmd+K does nothing in the desktop popup', async () => {
+      await router.push('/quick?popup=1')
+      await mountWithRouter()
+      document.dispatchEvent(createKeyEvent('k', { metaKey: true }))
+      expect(paletteOpen.value).toBe(false)
     })
 
     it('ignores Cmd+Q and Ctrl+Q', async () => {
@@ -95,7 +124,7 @@ describe('useKeyboardShortcuts', () => {
       document.dispatchEvent(createKeyEvent('q', { metaKey: true }))
       document.dispatchEvent(createKeyEvent('q', { ctrlKey: true }))
       await vi.runAllTimersAsync()
-      expect(router.currentRoute.value.name).toBe('home')
+      expect(paletteOpen.value).toBe(false)
     })
 
     it('Escape on /quick with no history goes to the start page', async () => {
@@ -125,7 +154,7 @@ describe('useKeyboardShortcuts', () => {
       await mountWithRouter()
       document.dispatchEvent(createKeyEvent('q'))
       await vi.runAllTimersAsync()
-      expect(router.currentRoute.value.name).toBe('home')
+      expect(paletteOpen.value).toBe(false)
     })
   })
 
