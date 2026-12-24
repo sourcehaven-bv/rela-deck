@@ -33,6 +33,7 @@ import {
 import { isClearedForType } from '@/utils/formValue'
 import { resolveUserToken, USER_TOKEN } from '@/utils/userToken'
 import { useUserToken } from '@/composables/useUserToken'
+import { useFormRelationDefaults } from '@/composables/useFormRelationDefaults'
 import { useParentRelationDefaults, type FormParent } from '@/composables/useParentRelationDefaults'
 import { useCreateFace } from '@/composables/useCreateFace'
 import { useEntityIDControls } from '@/composables/useEntityIDControls'
@@ -175,6 +176,8 @@ const props = defineProps<{
     properties: Record<string, unknown>
     content?: string
     relations?: Record<string, { id: string; type: string }[]>
+    /** Properties the person typed before the form opened: they count as unsaved. */
+    typed?: string[]
   }
 }>()
 
@@ -820,14 +823,6 @@ function initializeDefaults() {
       const value = resolveUserToken(field.default, signedInUser.value)
       if (value !== undefined) formData.value[field.property] = value
     }
-    if (field.relation && field.default !== undefined) {
-      const defaultValue = field.default
-      if (Array.isArray(defaultValue)) {
-        relations.value[field.relation] = defaultValue as string[]
-      } else {
-        relations.value[field.relation] = [defaultValue as string]
-      }
-    }
   }
 
   // Apply query param overrides (highest priority)
@@ -1025,6 +1020,22 @@ watch(
 )
 
 /**
+ * Takes the current values as unchanged, except what the person typed before
+ * the form opened: that stays an unsaved change, so leaving asks first.
+ */
+function setCreateBaseline() {
+  const unchanged = { ...formData.value }
+  for (const property of props.embeddedPrefill?.typed ?? []) {
+    if (property in unchanged) unchanged[property] = ''
+  }
+  originalData.value = JSON.stringify({
+    formData: unchanged,
+    relations: relations.value,
+    content: content.value,
+  })
+}
+
+/**
  * Applies a template's properties, content and relations to the form.
  *
  * `preserveUserInput` is set on the automatic application that follows the
@@ -1052,11 +1063,7 @@ function applyTemplate(template: Template, preserveUserInput = false) {
       relations.value[rel.relation].push(rel.target)
     }
   }
-  originalData.value = JSON.stringify({
-    formData: formData.value,
-    relations: relations.value,
-    content: content.value,
-  })
+  setCreateBaseline()
 }
 
 /**
@@ -1133,11 +1140,7 @@ function applyEmbeddedPrefill(keepContent = false) {
   // routePrefilledCardRelations then deletes the keys it took ownership of —
   // so without this the form reads dirty the moment it opens and the discard
   // guard stops distinguishing anything.
-  originalData.value = JSON.stringify({
-    formData: formData.value,
-    relations: relations.value,
-    content: content.value,
-  })
+  setCreateBaseline()
 }
 
 /**
@@ -1191,6 +1194,34 @@ function routePrefilledCardRelations(prefilled: Record<string, { id: string; typ
   }
 }
 
+const relationDefaults = useFormRelationDefaults()
+
+/**
+ * Fills the form's relation defaults into the relations nothing else set. It
+ * runs last, so a template, a host's prefill and the URL all win.
+ */
+function applyRelationDefaults() {
+  const open = Object.entries(relationDefaults.peers.value).filter(
+    ([relation]) => !relationHasSource(relation)
+  )
+  if (open.length === 0) return
+  for (const [relation, peers] of open) {
+    relations.value[relation] = peers.map((peer) => peer.id)
+    pickerTypes.value[relation] = new Map(peers.map((peer) => [peer.id, peer.type]))
+  }
+  routePrefilledCardRelations(Object.fromEntries(open))
+  setCreateBaseline()
+}
+
+/** Whether a template, a prefill or this create's own link sets `relation`. */
+function relationHasSource(relation: string): boolean {
+  return (
+    (relations.value[relation]?.length ?? 0) > 0 ||
+    prefilledRelations.value.has(relation) ||
+    (linkParams.value?.as === 'from' && linkParams.value.relation === relation)
+  )
+}
+
 function selectTemplate(name: string) {
   selectedTemplate.value = name
   const template = templates.value.find((t) => t.name === name)
@@ -1205,6 +1236,7 @@ function selectTemplate(name: string) {
     // A host's prefill (a board column's status, a list section's value) is
     // not part of the template, so it survives the switch.
     applyEmbeddedPrefill(true)
+    applyRelationDefaults()
   }
 }
 
@@ -1395,6 +1427,7 @@ async function resetCreateForm() {
   // record and force-selects templates[0], discarding the user's template choice.
   const chosen = templates.value.find((t) => t.name === selectedTemplate.value)
   if (chosen) applyTemplate(chosen)
+  applyRelationDefaults()
 
   // Kept values are re-applied AFTER defaults and the template, both of which
   // write formData — otherwise either would clobber the carried-over value.
@@ -2674,12 +2707,14 @@ onMounted(async () => {
   if (isEdit.value) {
     await loadEntity()
   } else {
+    dirty.value = (props.embeddedPrefill?.typed?.length ?? 0) > 0
     initializeDefaults()
     void parentDefaults.load()
-    await loadTemplates()
+    await Promise.all([loadTemplates(), relationDefaults.load(props.formId, formConfig.value)])
     // After templates, so a duplicate's copied values win over the template's
     // defaults: the user asked for a copy of THIS entity, not for a fresh one.
     applyEmbeddedPrefill()
+    applyRelationDefaults()
     loadState.value = 'loaded' // create mode: no entity to fetch
   }
   loading.value = false

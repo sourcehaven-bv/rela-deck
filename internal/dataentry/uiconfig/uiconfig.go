@@ -177,6 +177,7 @@ func unknownKeys(sec uiconf.UISection) []string {
 	errs := uiconf.UnknownKeysIn("", raw, deckKeys)
 	if q, ok := raw["quick_entry"].(map[string]any); ok {
 		errs = append(errs, uiconf.UnknownKeysIn("quick_entry", q, quickEntryKeys)...)
+		errs = append(errs, uiconf.UnknownKeysInList("quick_entry.targets", q["targets"], quickEntryTargetKeys)...)
 	}
 	about, _ := raw["about"].(map[string]any)
 	errs = append(errs, uiconf.UnknownKeysIn("about", about, aboutKeys)...)

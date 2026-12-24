@@ -827,6 +827,7 @@
     }
   },
   "form": {
+    "relationDefaultsFailed": "The default relations could not be loaded.",
     "workspaceReadOnly": "This workspace is read-only. New records cannot be saved.",
     "saveFailed": "Save failed",
     "allChangesSaved": "All changes saved",
@@ -1286,12 +1287,23 @@
   },
   "palette": {
     "label": "Quick jump",
-    "placeholder": "Type to search entities…",
+    "placeholder": "Search items, or go to a list or page…",
     "hint": "Type to search entities",
     "noMatches": "No matches",
     "failed": "Search failed",
     "unknownType": "Unknown",
-    "inOwner": "in {title}"
+    "inOwner": "in {title}",
+    "results": "Results",
+    "create": "Create {type}: {title}",
+    "createPlaceholder": "Type a title to create an item…",
+    "captureKeys": "Enter creates the item. Shift+Enter opens the full form.",
+    "group": {
+      "new": "New",
+      "lists": "Lists",
+      "pages": "Pages",
+      "actions": "Actions",
+      "items": "Items"
+    }
   },
   "shortcuts": {
     "title": "Keyboard Shortcuts",
@@ -1816,10 +1828,17 @@
     "wrongType": "This entry does not accept that kind of item"
   },
   "quickEntry": {
+    "stillSaving": "The item is still being saved. If you leave now, you may not see whether it was saved.",
+    "textNotUsed": "This form has no field for your text: {text}",
     "title": "Quick entry",
-    "saved": "Saved",
     "notConfigured": "Quick entry is not configured.",
-    "noDefaults": "The list defaults could not be loaded. The new item may not appear in the list."
+    "noDefaults": "The list defaults could not be loaded. The new item may not appear in the list.",
+    "unavailable": "You cannot create items here.",
+    "failed": "The item could not be created",
+    "warnings": "Item created with warnings: {warnings}",
+    "leftEmpty": "Item created. Left empty: {fields}.",
+    "noAnswer": "The server did not answer. The item may already exist. Check this before you save again.",
+    "loadFailed": "Could not check what you can create."
   },
   "grid": {
     "unknown": "This grid is not configured.",

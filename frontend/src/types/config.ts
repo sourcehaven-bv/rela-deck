@@ -13,10 +13,19 @@ interface ResolvedPalette {
   darkDisabled?: boolean
 }
 
+/** One item type the palette can create from a line of text. */
+interface QuickEntryTarget {
+  prefix: string
+  form: string
+  list?: string
+}
+
 export interface QuickEntryConfig {
+  /** With `targets`, the form and list of the first one. */
   form: string
   list?: string
   shortcut?: string
+  targets?: QuickEntryTarget[]
 }
 
 export interface Config {
@@ -340,6 +349,8 @@ interface FormRelation {
   /** Markdown behind an info button next to the label. */
   hint?: string
   required?: boolean
+  /** The server holds a default for this relation; `/_assign?form=` resolves it. */
+  has_default?: boolean
   widget?: string
   properties?: RelationProperty[]
   /** Condition expression; the relation widget is hidden when it evaluates false. */
@@ -367,6 +378,8 @@ export interface FormFieldOrRelation {
   direction?: 'outgoing' | 'incoming'
   target_type?: string
   required?: boolean
+  /** See FormRelation. */
+  has_default?: boolean
   properties?: RelationProperty[]
   // Common props
   label?: string

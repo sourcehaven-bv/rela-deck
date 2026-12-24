@@ -81,6 +81,7 @@ const props = defineProps<{
   prefill?: {
     properties: Record<string, unknown>
     relations?: Record<string, { id: string; type: string }[]>
+    typed?: string[]
   }
 }>()
 

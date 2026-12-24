@@ -3,7 +3,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { hasVisibleSearchBox, isInputFocused } from '@/utils/dom'
 import { isAnyModalOpen } from './modalStack'
 import { useSchemaStore } from '@/stores/schema'
-import { leaveQuickEntry } from '@/utils/quickEntry'
+import { isQuickEntryPopup, leaveQuickEntry } from '@/utils/quickEntry'
 
 /**
  * Shared state for keyboard shortcuts modal.
@@ -18,11 +18,20 @@ export const shortcutsModalOpen = ref(false)
 // Module-level ref so the global Cmd+K handler can flip it and the App-level
 // CommandPaletteModal can react. Same single-instance rationale as above.
 export const paletteOpen = ref(false)
+/** `create` puts text without a prefix in a new item instead of a search. */
+export const paletteMode = ref<'normal' | 'create'>('normal')
+
+/** Opens the palette, or switches an open one to `mode` and keeps its text. */
+export function openPalette(mode: 'normal' | 'create'): void {
+  paletteMode.value = mode
+  paletteOpen.value = true
+}
 
 /**
  * Global keyboard shortcuts composable.
  * Should be called once at App.vue level to register global handlers.
- * Handles G-prefix navigation sequences and modal toggling.
+ * Handles G-prefix navigation sequences and modal toggling. The palette stays
+ * closed in the desktop popup, which has only quick entry in it.
  */
 export function useKeyboardShortcuts() {
   const router = useRouter()
@@ -48,7 +57,7 @@ export function useKeyboardShortcuts() {
     // Idempotent: already-open is a no-op.
     if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
       e.preventDefault()
-      paletteOpen.value = true
+      if (!isQuickEntryPopup(route)) openPalette('normal')
       return
     }
 
@@ -110,7 +119,8 @@ export function useKeyboardShortcuts() {
     }
 
     if (e.key === 'q' && !e.metaKey && !e.ctrlKey && !e.altKey && schemaStore.quickEntry) {
-      router.push('/quick')
+      e.preventDefault()
+      if (route.name !== 'quick') openPalette('create')
       return
     }
 
@@ -151,6 +161,7 @@ export function useKeyboardShortcuts() {
 
   return {
     shortcutsModalOpen,
+    paletteMode,
     paletteOpen,
   }
 }

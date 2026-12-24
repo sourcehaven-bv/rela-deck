@@ -15,6 +15,7 @@ import {
   useKeyboardShortcuts,
   useShellCommands,
   shortcutsModalOpen,
+  paletteMode,
   paletteOpen,
   useEvents,
   useVisualViewportOffset,
@@ -470,7 +471,12 @@ watch(
 
   <!-- Mounted unconditionally so Cmd+K works during schema loading and on
        the error screen, mirroring the ConfirmModal hoist below. -->
-  <CommandPaletteModal :open="paletteOpen" @close="paletteOpen = false" />
+  <CommandPaletteModal
+    v-if="!quickPopup"
+    :open="paletteOpen"
+    :mode="paletteMode"
+    @close="paletteOpen = false"
+  />
 
   <!-- Mounted unconditionally (outside the loading/error/loaded branches) so
        any caller of useConfirm() resolves to a rendered modal even during
