@@ -101,6 +101,11 @@ onBeforeRouteLeave(async () => {
   return leaveAgreed || mayDiscard(shown, await saveEnds())
 })
 
+watch(
+  () => route.fullPath,
+  () => (leaveAgreed = false)
+)
+
 /** Escape or Cancel. A save that ends in time decides itself what shows next. */
 async function leave() {
   if (leaving) return

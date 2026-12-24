@@ -243,6 +243,26 @@ describe('QuickEntryView', () => {
       expect(router.currentRoute.value.path).toBe(path)
       expect(form().exists()).toBe(!answer)
     })
+
+    it('asks again on the next page of quick entry', async () => {
+      const { confirm } = useConfirm()
+      vi.mocked(confirm).mockResolvedValue(true)
+      const { enter, form, router } = await mountAt('/quick')
+      await router.push('/quick?new=task-form')
+      await enter('Call', true)
+      dirty.value = true
+      window.history.replaceState({ back: '/quick' }, '')
+      form().vm.$emit('inline-cancelled')
+      await flushPromises()
+      window.history.replaceState({}, '')
+      expect(router.currentRoute.value.fullPath).toBe('/quick')
+      vi.mocked(confirm).mockClear()
+      vi.mocked(confirm).mockResolvedValue(false)
+      await enter('Mail', true)
+      await router.push('/')
+      expect(confirm).toHaveBeenCalledTimes(1)
+      expect(router.currentRoute.value.path).toBe('/quick')
+    })
   })
 
   it('says so when quick entry is not configured', async () => {
