@@ -8,12 +8,13 @@
  * sidebar in it, so this view reads what the person may create itself.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { getSidebar } from '@/api'
 import DynamicForm from '@/components/forms/DynamicForm.vue'
 import CommandPalettePanel from '@/components/ui/CommandPalettePanel.vue'
+import { useConfirm } from '@/composables/useConfirm'
 import { useCreatedToast } from '@/composables/useCreatedToast'
+import { useOffered } from '@/composables/useOffered'
 import {
   useQuickCapture,
   type CaptureFormRequest,
@@ -35,47 +36,64 @@ const router = useRouter()
 const schemaStore = useSchemaStore()
 const navigation = useNavigationStore()
 const announce = useCreatedToast()
+const { confirm } = useConfirm()
+const offered = useOffered()
 
 const popup = computed(() => route.query.popup === '1')
 const root = ref<HTMLElement | null>(null)
 const panel = ref<InstanceType<typeof CommandPalettePanel> | null>(null)
 const form = shallowRef<CaptureFormRequest>()
+const formRef = ref<InstanceType<typeof DynamicForm> | null>(null)
+let running: Promise<void> | undefined
 
 const capture = useQuickCapture({
   onCreated,
   onForm: (request) => (form.value = request),
 })
 
-function onCreated(entity: Entity) {
-  if (closeQuickEntryPopup(route)) return
+/** The popup stays open when a warning about the item is on screen. */
+function onCreated(entity: Entity, notified: boolean) {
+  if (!notified && closeQuickEntryPopup(route)) return
   announce(entity)
   form.value = undefined
   panel.value?.clear()
 }
 
 function create(target: CaptureTarget, text: string) {
-  void capture.create(target, text)
+  running = capture.create(target, text)
 }
 
 function openForm(target: CaptureTarget, text: string) {
   void capture.openForm(target, text)
 }
 
-/** Stays while a save runs: closing the window would drop a refused text. */
-function leave() {
+/**
+ * Whether the text here is saved or given up. It waits for a running save,
+ * since a refused one opens the form with the text.
+ */
+async function mayLeave(): Promise<boolean> {
+  if (capture.saving.value) {
+    await running
+    if (form.value) return false
+  }
+  if (formRef.value?.isSaving()) return false
+  if (!formRef.value?.isDirty()) return true
+  return confirm({
+    title: t('form.leave.title'),
+    message: t('form.leave.message'),
+    confirmLabel: t('form.leave.leave'),
+    danger: true,
+  })
+}
+onBeforeRouteLeave(mayLeave)
+
+async function leave() {
   if (capture.saving.value) return
   capture.cancelOpening()
+  if (!(await mayLeave())) return
+  form.value = undefined
+  await nextTick()
   leaveQuickEntry(router, route)
-}
-
-async function loadOffered() {
-  try {
-    const data = await getSidebar()
-    schemaStore.setInlineCreate(data.inline_create ?? {})
-    navigation.set(data.navigation)
-  } catch {
-    navigation.fail()
-  }
 }
 
 let stopFit = () => {}
@@ -88,7 +106,7 @@ function focusFirstField() {
 
 onMounted(() => {
   if (!popup.value || !root.value) return
-  void loadOffered()
+  void offered.load()
   stopFit = fitQuickEntryPopup(root.value)
   focusFirstField()
 })
@@ -118,14 +136,15 @@ const stopRequested = watch(
     <p v-if="!schemaStore.quickEntry">{{ t('quickEntry.notConfigured') }}</p>
     <DynamicForm
       v-else-if="form"
+      ref="formRef"
       :form-id="form.target.form"
       embedded
       :embedded-world="form.world"
       :embedded-prefill="form.prefill"
-      @inline-created="onCreated"
+      @inline-created="onCreated($event, !!$event.warnings?.length)"
       @inline-cancelled="leave"
     />
-    <div v-else-if="navigation.loaded" class="quick-entry-panel">
+    <div v-else-if="navigation.loaded || navigation.failed" class="quick-entry-panel">
       <CommandPalettePanel
         ref="panel"
         mode="create"

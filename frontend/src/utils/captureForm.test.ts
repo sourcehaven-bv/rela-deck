@@ -4,7 +4,8 @@ import {
   captureFields,
   captureTextProperty,
   hasRelationDefaults,
-  missesRequiredField,
+  planCapture,
+  type CaptureSources,
 } from './captureForm'
 
 const type = (extra: Record<string, unknown> = {}) =>
@@ -79,50 +80,152 @@ describe('captureTextProperty', () => {
   })
 })
 
-describe('missesRequiredField', () => {
-  const title = { title: 'x' }
+const template = (extra: Record<string, unknown>) =>
+  ({ name: '', properties: {}, content: '', relations: [], ...extra }) as never
+
+function plan(config: Record<string, unknown>, sources: Partial<CaptureSources> = {}) {
+  return planCapture(
+    {
+      form: form(config),
+      type: type(),
+      templates: [],
+      listRelations: [],
+      defaults: {},
+      ...sources,
+    },
+    'title',
+    'x'
+  )
+}
+
+describe('planCapture, required fields', () => {
   it.each([
-    ['no required field', { fields: [{ property: 'title' }] }, title, {}, false],
-    ['an empty required property', { fields: [{ property: 'due' }] }, title, {}, true],
-    ['a schema default counts', { fields: [{ property: 'size' }] }, title, {}, false],
-    ['required by the form', { fields: [{ property: 'note', required: true }] }, title, {}, true],
-    ['a hidden field', { fields: [{ property: 'due', hidden: true }] }, title, {}, false],
+    ['no required field', { fields: [{ property: 'title' }] }, {}, false],
+    ['an empty required property', { fields: [{ property: 'due' }] }, {}, true],
+    ['a schema default counts', { fields: [{ property: 'size' }] }, {}, false],
+    ['required by the form', { fields: [{ property: 'note', required: true }] }, {}, true],
+    ['a hidden field', { fields: [{ property: 'due', hidden: true }] }, {}, false],
     [
       'a field its condition hides',
       { fields: [{ property: 'due', visible_when: "form.title == 'y'" }] },
-      title,
       {},
       false,
     ],
     [
       'a field its condition shows',
       { fields: [{ property: 'due', visible_when: "form.title == 'x'" }] },
-      title,
       {},
       true,
     ],
     [
       'required_when that holds',
       { fields: [{ property: 'note', required_when: "form.title == 'x'" }] },
-      title,
       {},
       true,
     ],
     [
       'an empty required relation',
       { relations: [{ relation: 'owner', required: true }] },
-      title,
       {},
       true,
     ],
     [
       'a filled required relation',
       { relations: [{ relation: 'owner', required: true }] },
-      title,
       { owner: [{ id: 'P-1', type: 'person' }] },
       false,
     ],
-  ])('%s', (_name, config, properties, relations, want) => {
-    expect(missesRequiredField(form(config), type(), properties, relations)).toBe(want)
+  ])('%s', (_name, config, defaults, opens) => {
+    expect(plan(config, { defaults }) === undefined).toBe(opens)
+  })
+})
+
+describe('planCapture, values', () => {
+  const note = (extra: Record<string, unknown> = {}) => ({
+    fields: [{ property: 'title' }, { property: 'note', default: 'form', ...extra }],
+  })
+
+  it.each([
+    ['holds', "form.title == 'x'", { title: 'x', note: 'form' }],
+    ['does not hold', "form.title == 'y'", { title: 'x' }],
+    ['does not parse', 'form.title ==', { title: 'x' }],
+  ])('keeps a conditional default only while its condition holds: %s', (_n, visible_when, want) => {
+    expect(plan(note({ visible_when }))?.properties).toEqual(want)
+  })
+
+  it('judges a condition on the template and list values', () => {
+    const config = note({ visible_when: "form.kind == 'a' and form.size == 3" })
+    const sources = {
+      templates: [template({ properties: { kind: 'a' } })],
+      list: { entity_type: 'task', properties: { size: 3 } },
+    }
+    expect(plan(config, sources)?.properties).toEqual({ title: 'x', note: 'form', size: 3 })
+  })
+
+  it('lets the default template win over the form, and the server apply it', () => {
+    const templates = [template({ properties: { note: 'template' }, content: 'Body' })]
+    expect(plan(note(), { templates })).toMatchObject({
+      properties: { title: 'x' },
+      content: undefined,
+    })
+  })
+
+  it('sends a named first template, which the server does not apply itself', () => {
+    const templates = [template({ name: 'big', properties: { note: 'big' }, content: 'Body' })]
+    expect(plan(note(), { templates })).toMatchObject({
+      properties: { title: 'x', note: 'big' },
+      content: 'Body',
+    })
+  })
+
+  it('lets the list win over the template', () => {
+    const sources = {
+      templates: [template({ properties: { note: 'template' } })],
+      list: { entity_type: 'task', properties: { note: 'list' } },
+    }
+    expect(plan(note(), sources)?.properties.note).toBe('list')
+  })
+
+  it.each([
+    ['a schema default', { size: null }, {}],
+    ['the template', { note: null }, { note: 'template' }],
+  ])(
+    'needs the form when the list clears what %s fills in again',
+    (_n, properties, fromTemplate) => {
+      const templates = [template({ properties: fromTemplate })]
+      const list = { entity_type: 'task', properties }
+      expect(plan(note(), { templates, list })).toBeUndefined()
+    }
+  )
+
+  it('needs the form when a condition hides the text field', () => {
+    expect(
+      plan({ fields: [{ property: 'title', visible_when: "form.title == 'y'" }] })
+    ).toBeUndefined()
+  })
+})
+
+describe('planCapture, relations', () => {
+  const owner = (extra: Record<string, unknown> = {}) => ({
+    relations: [{ relation: 'owner', has_default: true, ...extra }],
+  })
+  const relations = [{ relation: 'owner', target: 'P-1' }]
+
+  it('needs the form for a template relation the form saves', () => {
+    expect(plan(owner(), { templates: [template({ relations })] })).toBeUndefined()
+  })
+
+  it('ignores a template relation the form does not save either', () => {
+    expect(plan({}, { templates: [template({ relations })] })).toBeDefined()
+    const incoming = owner({ direction: 'incoming', has_default: false })
+    expect(plan(incoming, { templates: [template({ relations })] })).toBeDefined()
+  })
+
+  it('names the defaults that gave no entity, unless a condition hides them', () => {
+    expect(plan(owner(), { listRelations: ['watcher', 'owner'] })?.unfilled).toEqual([
+      'owner',
+      'watcher',
+    ])
+    expect(plan(owner({ visible_when: "form.title == 'y'" }))?.unfilled).toEqual([])
   })
 })

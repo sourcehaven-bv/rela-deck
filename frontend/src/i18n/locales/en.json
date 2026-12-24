@@ -870,7 +870,7 @@
     "newOfType": "New {type}",
     "picker": {
       "unknownType": "Unknown",
-      "placeholder": "Search items, or go to a list or page…",
+      "placeholder": "Type to search entities…",
       "hint": "Type to search entities"
     },
     "taskItem": {
@@ -1287,7 +1287,7 @@
   },
   "palette": {
     "label": "Quick jump",
-    "placeholder": "Type to search entities…",
+    "placeholder": "Search items, or go to a list or page…",
     "hint": "Type to search entities",
     "noMatches": "No matches",
     "failed": "Search failed",
@@ -1833,7 +1833,10 @@
     "noDefaults": "The list defaults could not be loaded. The new item may not appear in the list.",
     "unavailable": "You cannot create items here.",
     "failed": "The item could not be created",
-    "warnings": "Item created with warnings: {warnings}"
+    "warnings": "Item created with warnings: {warnings}",
+    "leftEmpty": "Item created. Left empty: {fields}.",
+    "noAnswer": "The server did not answer. The item may already exist. Check this before you save again.",
+    "loadFailed": "Could not check what you can create."
   },
   "grid": {
     "unknown": "This grid is not configured.",

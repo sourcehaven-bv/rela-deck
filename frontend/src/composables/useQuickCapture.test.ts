@@ -3,8 +3,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { getMe } from '@/api'
+import { getMe, getTemplates } from '@/api'
 import { getAssign } from '@/api/assign'
+import { ApiError } from '@/api/errors'
 import { workspaceReadOnly } from '@/api/workspaceReadOnly'
 import { useEntitiesStore } from '@/stores/entities'
 import { useSchemaStore } from '@/stores/schema'
@@ -16,6 +17,7 @@ vi.mock('@/api/assign', () => ({ getAssign: vi.fn() }))
 vi.mock('@/api', async () => ({
   ...(await vi.importActual<typeof import('@/api')>('@/api')),
   getMe: vi.fn(),
+  getTemplates: vi.fn(),
 }))
 
 const onCreated = vi.fn()
@@ -84,6 +86,7 @@ describe('useQuickCapture', () => {
     vi.clearAllMocks()
     workspaceReadOnly.value = false
     vi.mocked(getMe).mockResolvedValue({ user: 'P-9' } as never)
+    vi.mocked(getTemplates).mockResolvedValue([])
     answers({})
     create = vi.spyOn(useEntitiesStore(), 'create').mockResolvedValue(CREATED) as never
   })
@@ -152,8 +155,63 @@ describe('useQuickCapture', () => {
           part_of: { data: [{ id: 'PR-2', type: 'project' }] },
         },
       })
-      expect(onCreated).toHaveBeenCalledWith(CREATED)
+      expect(onCreated).toHaveBeenCalledWith(CREATED, false)
       expect(onForm).not.toHaveBeenCalled()
+    })
+
+    it('sends a default whose condition holds', async () => {
+      const visible_when = "form.title == 'x'"
+      seed({
+        fields: [{ property: 'status', default: 'open', visible_when }],
+        relations: [{ relation: 'owner', has_default: true, visible_when }],
+      })
+      answers({}, { relations: { owner: { data: [{ id: 'P-9', type: 'person' }] } } })
+      const api = await setup()
+      await api.create(api.targets.value[0], 'x')
+      expect(create).toHaveBeenCalledWith('task', {
+        properties: { title: 'x', status: 'open' },
+        relations: { owner: { data: [{ id: 'P-9', type: 'person' }] } },
+      })
+    })
+
+    it('leaves a property of the default template to the server, as it wins in the form', async () => {
+      seed({ fields: [{ property: 'status', default: 'open' }] })
+      vi.mocked(getTemplates).mockResolvedValue([
+        { name: '', properties: { status: 'triage' }, content: '', relations: [] },
+      ])
+      const api = await setup()
+      await api.create(api.targets.value[0], 'x')
+      expect(create).toHaveBeenCalledWith('task', { properties: { title: 'x' } })
+    })
+
+    it.each([
+      ['form', { relations: [{ relation: 'owner', label: 'Owner', has_default: true }] }, {}],
+      ['list', {}, { assign: { relations: { owner: '$user' } } }],
+    ])(
+      'names an owner of the %s left empty for a user without an entity',
+      async (_n, form, list) => {
+        seed(form)
+        useSchemaStore().lists.set('inbox', { entity: 'task', ...list } as never)
+        useSchemaStore().relationTypes.set('owner', { label: 'Owner' } as never)
+        const warn = vi.spyOn(useUIStore(), 'warning')
+        const api = await setup()
+        await api.create(api.targets.value[0], 'x')
+        expect(create).toHaveBeenCalledWith('task', { properties: { title: 'x' } })
+        expect(warn).toHaveBeenCalledWith('Item created. Left empty: Owner.')
+        expect(onCreated).toHaveBeenCalledWith(CREATED, true)
+      }
+    )
+
+    it('says that the item may exist when the server does not answer', async () => {
+      seed()
+      const error = vi.spyOn(useUIStore(), 'error')
+      create.mockRejectedValue(
+        new ApiError('Network Error', { kind: 'network', original: undefined })
+      )
+      const api = await setup()
+      await api.create(api.targets.value[0], 'x')
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('may already exist'))
+      expect(onForm.mock.calls[0][0].prefill.properties.title).toBe('x')
     })
 
     it('drops a form default that the list clears', async () => {
@@ -196,6 +254,7 @@ describe('useQuickCapture', () => {
       const api = await setup()
       await api.create(api.targets.value[0], 'x')
       expect(warn).toHaveBeenCalledWith('Item created with warnings: Too short')
+      expect(onCreated.mock.calls[0][1]).toBe(true)
     })
   })
 
@@ -216,7 +275,35 @@ describe('useQuickCapture', () => {
         {},
         () => vi.mocked(getMe).mockResolvedValue({} as never),
       ],
-      ['a required field stays empty', { fields: [{ property: 'status', required: true }] }, {}, () => {}],
+      [
+        'a required field stays empty',
+        { fields: [{ property: 'status', required: true }] },
+        {},
+        () => {},
+      ],
+      [
+        'the server leaves out a default although the user has an entity',
+        { relations: [{ relation: 'project', has_default: true }] },
+        {},
+        () => vi.mocked(getMe).mockResolvedValue({ user: 'P-9', person: { id: 'P-9' } } as never),
+      ],
+      [
+        'the template has a relation of the form',
+        { relations: [{ relation: 'project' }] },
+        {},
+        () =>
+          vi
+            .mocked(getTemplates)
+            .mockResolvedValue([
+              {
+                name: '',
+                properties: {},
+                content: '',
+                relations: [{ relation: 'project', target: 'P' }],
+              },
+            ]),
+      ],
+      ['the templates fail', {}, {}, () => vi.mocked(getTemplates).mockRejectedValue(refused)],
       ['the id is chosen by hand', {}, { id_type: 'manual' }, () => {}],
       ['the face is not known', {}, { faces: { draft: {} } }, () => {}],
     ])('when %s', async (name, form, type, arrange) => {
@@ -229,7 +316,7 @@ describe('useQuickCapture', () => {
       expect(onForm).toHaveBeenCalledTimes(1)
       expect(onForm.mock.calls[0][0]).toMatchObject({
         target: { form: 'quick_task' },
-        prefill: { properties: { title: 'Call' } },
+        prefill: { properties: { title: 'Call' }, typed: ['title'] },
       })
       expect(create).toHaveBeenCalledTimes(name === 'the server refuses' ? 1 : 0)
       expect(api.busy.value).toBe(false)
@@ -256,6 +343,7 @@ describe('useQuickCapture', () => {
       expect(onForm.mock.calls[0][0].prefill).toEqual({
         properties: { status: 'inbox', title: 'Call' },
         relations: { in: [{ id: 'L', type: 'list' }] },
+        typed: ['title'],
       })
     })
 

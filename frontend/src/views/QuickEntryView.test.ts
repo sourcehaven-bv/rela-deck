@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { createRouter, createMemoryHistory } from 'vue-router'
+import { createRouter, createMemoryHistory, RouterView } from 'vue-router'
 import { i18n } from '@/i18n'
 import { getSidebar } from '@/api'
 import { getAssign } from '@/api/assign'
+import { useConfirm } from '@/composables/useConfirm'
 import { useEntitiesStore } from '@/stores/entities'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSchemaStore } from '@/stores/schema'
@@ -14,14 +15,21 @@ import QuickEntryView from './QuickEntryView.vue'
 vi.mock('@/api', async () => ({
   ...(await vi.importActual<typeof import('@/api')>('@/api')),
   getSidebar: vi.fn(),
+  getTemplates: vi.fn(async () => []),
 }))
 vi.mock('@/api/assign', () => ({ getAssign: vi.fn() }))
+vi.mock('@/composables/useConfirm', () => {
+  const confirm = vi.fn()
+  return { useConfirm: () => ({ confirm }) }
+})
 
-const { FormStub } = vi.hoisted(() => ({
+const { FormStub, dirty } = vi.hoisted(() => ({
+  dirty: { value: false },
   FormStub: {
     name: 'DynamicForm',
     props: ['formId', 'embedded', 'embeddedPrefill', 'embeddedWorld'],
     emits: ['inline-created', 'inline-cancelled'],
+    methods: { isDirty: () => dirty.value, isSaving: () => false },
     template: '<div class="form-stub"><input class="form-field" /></div>',
   },
 }))
@@ -56,7 +64,7 @@ async function mountAt(path: string) {
     ],
   })
   await router.push(path)
-  const w = mount(QuickEntryView, {
+  const w = mount(RouterView, {
     global: { plugins: [router, i18n, pinia] },
     attachTo: document.body,
   })
@@ -80,6 +88,7 @@ function desktop() {
 describe('QuickEntryView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    dirty.value = false
     document.body.innerHTML = ''
     delete (window as unknown as { wails?: unknown }).wails
     vi.mocked(getAssign).mockResolvedValue({
@@ -113,6 +122,7 @@ describe('QuickEntryView', () => {
     expect(form().props('embeddedPrefill')).toEqual({
       properties: { status: 'inbox', title: 'Call' },
       relations: { in: [{ id: 'P-1', type: 'project' }] },
+      typed: ['title'],
     })
     expect(document.activeElement).toBe(w.find('.form-field').element)
   })
@@ -153,6 +163,47 @@ describe('QuickEntryView', () => {
     await input().trigger('keydown', { key: 'Escape' })
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  describe('leaving', () => {
+    it.each([
+      ['a refused save keeps the page and the text', true, '/quick'],
+      ['a finished save lets it go on', false, '/'],
+    ])('waits for a running save: %s', async (_name, refused, path) => {
+      const { enter, form, router } = await mountAt('/quick')
+      let settle!: () => void
+      create.mockReturnValue(
+        new Promise((resolve, reject) => {
+          settle = () =>
+            refused ? reject(new Error('nope')) : resolve({ id: 'T-1', type: 'task' })
+        })
+      )
+      await enter('Call')
+      const left = router.push('/')
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe('/quick')
+      settle()
+      await left
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe(path)
+      if (refused) expect(form().props('embeddedPrefill').properties.title).toBe('Call')
+    })
+
+    it.each([
+      [false, '/quick'],
+      [true, '/'],
+    ])('asks before it discards the form (answer %s)', async (answer, path) => {
+      const { confirm } = useConfirm()
+      vi.mocked(confirm).mockResolvedValue(answer)
+      const { enter, form, router } = await mountAt('/quick')
+      await enter('Call', true)
+      dirty.value = true
+      form().vm.$emit('inline-cancelled')
+      await flushPromises()
+      expect(confirm).toHaveBeenCalledTimes(1)
+      expect(router.currentRoute.value.path).toBe(path)
+      expect(form().exists()).toBe(!answer)
+    })
   })
 
   it('says so when quick entry is not configured', async () => {
@@ -202,10 +253,29 @@ describe('QuickEntryView', () => {
       expect(close).toHaveBeenCalledTimes(1)
     })
 
-    it('offers nothing when the sidebar cannot be read', async () => {
-      vi.mocked(getSidebar).mockRejectedValue(new Error('boom'))
+    it('stays open when the save gave a warning', async () => {
+      const close = desktop()
+      const { enter, input } = await mountAt('/quick?popup=1')
+      create.mockResolvedValue({
+        id: 'T-1',
+        type: 'task',
+        properties: {},
+        warnings: [{ code: 'c' }],
+      })
+      await enter('Call')
+      expect(close).not.toHaveBeenCalled()
+      expect(input().element.value).toBe('')
+    })
+
+    it('shows a load error with a retry when the sidebar cannot be read', async () => {
+      vi.mocked(getSidebar).mockRejectedValueOnce(new Error('boom'))
       const { w } = await mountAt('/quick?popup=1')
-      expect(w.text()).toContain('You cannot create items here.')
+      expect(w.text()).toContain('Could not check what you can create.')
+      expect(w.text()).not.toContain('You cannot create items here.')
+      await w.find('.cmdk-error button').trigger('click')
+      await flushPromises()
+      expect(w.find('.cmdk-error').exists()).toBe(false)
+      expect(w.text()).toContain('New Task')
     })
   })
 })

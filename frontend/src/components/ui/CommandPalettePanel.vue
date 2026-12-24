@@ -16,15 +16,18 @@ import { searchEntities } from '@/api'
 import { SEARCH_DEBOUNCE_MS } from '@/utils/searchTiming'
 import { entityDisplayTitle } from '@/utils/entityDisplay'
 import { useSchemaStore } from '@/stores'
+import { useNavigationStore } from '@/stores/navigation'
 import type { RowlessAction } from '@/composables/useActionRunner'
 import type { CaptureTarget } from '@/composables/useQuickCapture'
 import { newEntry, usePaletteEntries, type PaletteEntry } from '@/composables/usePaletteEntries'
 import { isCancelledFetch } from '@/api/errors'
+import { useOffered } from '@/composables/useOffered'
 import { useWorld } from '@/composables/useWorld'
 import { parseCapture } from '@/utils/capturePrefix'
 import { ownedEntityHref } from '@/utils/entityRoute'
 import { shouldDeferToBrowser } from '@/utils/openIntent'
 import type { Entity } from '@/types'
+import RlButton from 'rela-components/components/common/RlButton.vue'
 import RlSpinner from 'rela-components/components/common/RlSpinner.vue'
 
 // Minimum characters before we hit /_search. 1-letter queries return
@@ -69,6 +72,8 @@ interface RowGroup {
 const { t } = useI18n()
 const router = useRouter()
 const schemaStore = useSchemaStore()
+const navigation = useNavigationStore()
+const offered = useOffered()
 const { worldParam } = useWorld()
 
 const query = ref('')
@@ -118,7 +123,7 @@ const groups = computed<RowGroup[]>(() => {
   if (capture.value) {
     const { targets, text } = capture.value
     if (targets.length === 0) return []
-    const rows = targets.map((target) => commandRow(newEntry(target, text), text))
+    const rows = targets.map((target) => commandRow(newEntry(target, worldParam.value, text), text))
     return [{ key: 'new', label: t('palette.group.new'), rows }]
   }
   const found: RowGroup[] = commandGroups.value.map(({ key, label, entries }) => ({
@@ -279,16 +284,22 @@ function handleKeydown(e: KeyboardEvent): void {
       moveHighlight(-1)
       return
     case 'Tab':
-      if (!props.inline) e.preventDefault()
+      if (!props.inline && !loadFailed.value) e.preventDefault()
       return
   }
 }
 
 const empty = computed(() => rows.value.length === 0 && !loading.value && !errorMsg.value)
+/** Whether it is unknown what this person may create. */
+const loadFailed = computed(
+  () => !!capture.value && props.targets.length === 0 && navigation.failed
+)
 const hint = computed(() => {
+  if (loadFailed.value) return ''
   if (capture.value) return props.targets.length === 0 ? t('quickEntry.unavailable') : ''
   if (errorMsg.value) return ''
-  if (searchText.value.length < MIN_QUERY_LEN) return rows.value.length === 0 ? t('palette.hint') : ''
+  if (searchText.value.length < MIN_QUERY_LEN)
+    return rows.value.length === 0 ? t('palette.hint') : ''
   return empty.value ? t('palette.noMatches') : ''
 })
 const keysHint = computed(() =>
@@ -332,6 +343,12 @@ defineExpose({
     </div>
 
     <div v-if="hint" class="cmdk-hint">{{ hint }}</div>
+    <div v-else-if="loadFailed" class="cmdk-hint cmdk-error" role="alert">
+      {{ t('quickEntry.loadFailed') }}
+      <RlButton variant="secondary" :loading="offered.loading.value" @click="offered.load()">
+        {{ t('list.retry') }}
+      </RlButton>
+    </div>
     <div v-else-if="errorMsg" class="cmdk-hint cmdk-error">{{ errorMsg }}</div>
 
     <div

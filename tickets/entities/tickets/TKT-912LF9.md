@@ -26,4 +26,9 @@ target the person may create.
 A create form now takes the relation defaults of its form from the server (`GET
 /_assign?form=`), so `$user` works for a relation too.
 
+Capture saves directly only what the untouched form would save plus the typed
+text. Otherwise it opens the filled form. When the signed-in user has no entity,
+a relation default stays empty and a notice names it. Text that is not a create
+is a search, and a search sends it in the `/_search?q=` request.
+
 This is the web UI part of sourcehaven-bv/rela#520.

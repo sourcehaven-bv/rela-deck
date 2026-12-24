@@ -102,6 +102,9 @@ test('q creates without a prefix, and Shift+Enter opens the filled form', async 
   await expect(palette.formDialog).toBeVisible();
   await expect(palette.formDialog).toContainText('New Task');
   await expect(palette.formField('title')).toHaveValue('Water the plants');
+
+  await palette.formField('title').press('Escape');
+  await expect(palette.discardPrompt).toContainText('Your input will be lost');
 });
 
 test('finds lists and pages of the sidebar and opens them', async ({ appPage }) => {

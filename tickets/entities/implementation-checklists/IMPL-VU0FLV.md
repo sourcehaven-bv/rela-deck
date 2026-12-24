@@ -37,10 +37,11 @@ status: done
 prefix with form and list defaults (property, relations and the served result),
 `q` and Shift+Enter, lists and pages of the sidebar, `/quick`, and a user who
 may not create one of the targets. All 5 tests pass.
-- 109 tests of related specs (keyboard, forms, templates, create flows, spaces,
-sidebar, settings) pass too.
+- Before the review fixes, 109 tests of related specs (keyboard, forms, templates, create flows, spaces,
+sidebar, settings) passed too.
 - Unit tests cover refused creates, failed defaults, a second Enter while
-saving, unknown prefixes, conditional fields and the popup.
+saving, unknown prefixes, conditional fields, templates, a user without an
+entity, a lost reply, leaving during a save and the popup.
 - Not verified: the desktop popup in a real desktop build, and a screen reader.
 
 ## Quality

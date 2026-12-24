@@ -20,7 +20,12 @@ vi.mock('@/api', async () => ({
   ...(await vi.importActual<Record<string, unknown>>('@/api')),
   getTemplates: vi.fn(),
   getEntity: vi.fn(async () => ({ id: 'T-1', type: 'ticket', properties: {} })),
-  dryRunCreateEntity: vi.fn(async () => ({ properties: {}, _fields: {}, _relations: {}, warnings: [] })),
+  dryRunCreateEntity: vi.fn(async () => ({
+    properties: {},
+    _fields: {},
+    _relations: {},
+    warnings: [],
+  })),
 }))
 
 const wrappers: VueWrapper[] = []
@@ -29,7 +34,11 @@ afterEach(() => wrappers.splice(0).forEach((w) => w.unmount()))
 async function mountForm(options: {
   hasDefault?: boolean
   widget?: string
-  prefill?: { properties: Record<string, unknown>; relations: Record<string, { id: string; type: string }[]> }
+  prefill?: {
+    properties: Record<string, unknown>
+    relations: Record<string, { id: string; type: string }[]>
+    typed?: string[]
+  }
 }) {
   const schema = useSchemaStore()
   schema.forms.set('ticket-form', {
@@ -139,6 +148,16 @@ describe('DynamicForm, relation defaults', () => {
       prefill: { properties: {}, relations: { owner: [{ id: 'P-3', type: 'person' }] } },
     })
     expect(await owner()).toEqual({ add: [{ id: 'P-3', type: 'person' }] })
+  })
+
+  it.each([
+    [['title'], true],
+    [undefined, false],
+  ])('counts typed text in a prefill as unsaved (typed: %s)', async (typed, dirty) => {
+    const { w } = await mountForm({
+      prefill: { properties: { title: 'Call' }, relations: {}, typed },
+    })
+    expect((w.vm as unknown as { isDirty: () => boolean }).isDirty()).toBe(dirty)
   })
 
   it('gives way to a link in the URL', async () => {

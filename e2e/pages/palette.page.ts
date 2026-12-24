@@ -6,12 +6,14 @@ export class PalettePage extends BasePage {
   readonly input: Locator;
   readonly dialog: Locator;
   readonly formDialog: Locator;
+  readonly discardPrompt: Locator;
 
   constructor(page: Page) {
     super(page);
     this.input = page.locator('.cmdk-input');
     this.dialog = page.getByRole('dialog', { name: 'Quick jump' });
     this.formDialog = page.locator('.inline-create-panel');
+    this.discardPrompt = page.getByRole('alertdialog');
   }
 
   async openSearch() {

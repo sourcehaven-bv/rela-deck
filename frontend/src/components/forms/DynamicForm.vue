@@ -176,6 +176,8 @@ const props = defineProps<{
     properties: Record<string, unknown>
     content?: string
     relations?: Record<string, { id: string; type: string }[]>
+    /** Properties the person typed before the form opened: they count as unsaved. */
+    typed?: string[]
   }
 }>()
 
@@ -1018,6 +1020,22 @@ watch(
 )
 
 /**
+ * Takes the current values as unchanged, except what the person typed before
+ * the form opened: that stays an unsaved change, so leaving asks first.
+ */
+function setCreateBaseline() {
+  const unchanged = { ...formData.value }
+  for (const property of props.embeddedPrefill?.typed ?? []) {
+    if (property in unchanged) unchanged[property] = ''
+  }
+  originalData.value = JSON.stringify({
+    formData: unchanged,
+    relations: relations.value,
+    content: content.value,
+  })
+}
+
+/**
  * Applies a template's properties, content and relations to the form.
  *
  * `preserveUserInput` is set on the automatic application that follows the
@@ -1045,11 +1063,7 @@ function applyTemplate(template: Template, preserveUserInput = false) {
       relations.value[rel.relation].push(rel.target)
     }
   }
-  originalData.value = JSON.stringify({
-    formData: formData.value,
-    relations: relations.value,
-    content: content.value,
-  })
+  setCreateBaseline()
 }
 
 /**
@@ -1126,11 +1140,7 @@ function applyEmbeddedPrefill(keepContent = false) {
   // routePrefilledCardRelations then deletes the keys it took ownership of —
   // so without this the form reads dirty the moment it opens and the discard
   // guard stops distinguishing anything.
-  originalData.value = JSON.stringify({
-    formData: formData.value,
-    relations: relations.value,
-    content: content.value,
-  })
+  setCreateBaseline()
 }
 
 /**
@@ -1200,11 +1210,7 @@ function applyRelationDefaults() {
     pickerTypes.value[relation] = new Map(peers.map((peer) => [peer.id, peer.type]))
   }
   routePrefilledCardRelations(Object.fromEntries(open))
-  originalData.value = JSON.stringify({
-    formData: formData.value,
-    relations: relations.value,
-    content: content.value,
-  })
+  setCreateBaseline()
 }
 
 /** Whether a template, a prefill or this create's own link sets `relation`. */
@@ -2708,6 +2714,7 @@ onMounted(async () => {
     // defaults: the user asked for a copy of THIS entity, not for a fresh one.
     applyEmbeddedPrefill()
     applyRelationDefaults()
+    dirty.value = (props.embeddedPrefill?.typed?.length ?? 0) > 0
     loadState.value = 'loaded' // create mode: no entity to fetch
   }
   loading.value = false

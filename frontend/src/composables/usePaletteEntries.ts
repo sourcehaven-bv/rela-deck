@@ -109,7 +109,11 @@ export function usePaletteEntries(options: {
   async function readOffered(type: string, signal: AbortSignal): Promise<void> {
     const world = toValue(options.world)
     try {
-      const page = await entitiesStore.fetchList(type, { per_page: 1, ...(world && { world }) }, signal)
+      const page = await entitiesStore.fetchList(
+        type,
+        { per_page: 1, ...(world && { world }) },
+        signal
+      )
       if (!signal.aborted) offered.value[type] = page._actions
     } catch {
       if (!signal.aborted) offered.value[type] = undefined
@@ -126,7 +130,9 @@ export function usePaletteEntries(options: {
     return [...byId.values()]
   })
 
-  const news = computed(() => toValue(options.targets).map((target) => newEntry(target)))
+  const news = computed(() =>
+    toValue(options.targets).map((target) => newEntry(target, toValue(options.world)))
+  )
 
   return computed<PaletteGroup[]>(() => {
     if (!toValue(options.enabled)) return []
@@ -157,8 +163,16 @@ function linkOf(item: SidebarItem): string | undefined {
   return safeInternalHref(item.href) ? item.href : undefined
 }
 
-/** The palette row that opens the full form of `target`, or creates `text`. */
-export function newEntry(target: CaptureTarget, text?: string): PaletteEntry {
+/**
+ * The palette row that opens the full form of `target`, or creates `text`. Its
+ * link carries the world, so a new tab creates in the same one.
+ */
+export function newEntry(
+  target: CaptureTarget,
+  world: string | undefined,
+  text?: string
+): PaletteEntry {
+  const query = new URLSearchParams({ new: target.key, ...(world && { world }) })
   return {
     key: `new-${target.key}`,
     label:
@@ -166,7 +180,7 @@ export function newEntry(target: CaptureTarget, text?: string): PaletteEntry {
         ? t('palette.create', { type: target.label, title: text })
         : t('form.newOfType', { type: target.label }),
     detail: target.prefix ? `${target.prefix}:` : undefined,
-    href: `/quick?new=${encodeURIComponent(target.key)}`,
+    href: `/quick?${query}`,
     target,
   }
 }

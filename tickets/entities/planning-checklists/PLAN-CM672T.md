@@ -27,8 +27,9 @@ rela server part, which is a separate change in sourcehaven-bv/rela.
 1. `task: buy milk` + Enter creates one item with the form and list defaults.
 Test: composable and palette unit tests check the body of the create call.
 2. Shift+Enter opens the full form with the text filled in. Test: palette test.
-3. A refused create, a missing required field or defaults that do not load open
-the form and keep the text. Test: one composable test for each case.
+3. A refused create, a missing required field, a template relation, or defaults
+that do not load or resolve open the form and keep the text. Test: one
+composable test for each case.
 4. A second Enter while saving creates nothing. Test: composable test with an
 unresolved create.
 5. An unknown prefix stays a search. Test: parser table and palette test.
@@ -99,7 +100,7 @@ reads one row per entity type, only for sidebar lists that declare
 
 - Taking lists and pages from `/_config`: it serves every entry to everyone, so
 the client would have to judge permissions.
-- Passing the text to the form in the URL: it would land in history and logs.
+- Passing the text to the form in the URL: it would land in the history.
 - Filling form defaults after the form shows: a person could save without them.
 
 **Files to modify:** `internal/dataentry/uiconfig/quickentry.go`,
@@ -127,11 +128,13 @@ authorized; the operator config to the browser; the typed text to the page.
 | Threat | Mitigation |
 | --- | --- |
 | Typed text runs as HTML | Vue text interpolation only, no `v-html` |
-| Typed text changes a route or query | The text goes into a JSON body or a prop, never into a URL |
+| Typed text changes a route or query | Text to create goes into a JSON body or a prop. A search sends the text as the encoded `q` of `/_search`, also when its prefix is unknown, so it can appear in the access log of the server. It never becomes a route or enters the browser history |
 | A prefix such as `constructor` or `http` picks a target | Comparison with the list of configured prefixes; no match stays a search |
 | Double Enter creates two items | A synchronous guard in the composable that owns the create |
 | Item created in the wrong world or face | The body carries the page's world; a type that needs a chosen face opens the form |
-| Item created without its list or owner | Any failed or unresolved default opens the form |
+| Item created without its list or owner | Capture saves only what the untouched form would save plus the text. A default that fails, or that the server leaves out, opens the form. Only for a user without an entity is the relation left empty, and a notice names it |
+| Typed text is lost | The page waits for a running save before it is left; a form with typed text asks before it closes |
+| A lost reply leads to a second item | The message says that the item may already exist, and the form stays open |
 | Defaults reveal a hidden entity | The server leaves out a default this person cannot use; the client adds no lookup |
 | The palette shows what a person may not use | Server-filtered sources only, see above; the server authorizes each call again |
 | An action runs without its confirm | The palette uses the same runner as the list header |

@@ -18,13 +18,15 @@ status: done
 
 ## Code Review
 
-- [x] ~~Run `/code-review` command~~ (N/A: the author reviewed the diff for correctness and security; no separate reviewer ran)
+- [x] ~~Run `/code-review` command~~ (N/A: the author reviewed the diff, and an independent review of the first commit gave nine findings)
 - [x] All critical review-responses addressed
 - [x] All significant review-responses addressed
 - [x] Self-reviewed the diff for unrelated changes
 
-**Review Responses:** RR-SB9R1O and RR-J8C0RI from the code review; the design
-review gave the other seven.
+**Review Responses:** RR-SB9R1O and RR-J8C0RI from the author's review.
+RR-QIX7T6, RR-P9DJYV, RR-GUTSBM, RR-TWM71M, RR-6GGQVY, RR-2EOW00, RR-47OW00,
+RR-3C6V8W, RR-IKHTIU from the independent review. The design review gave the
+other seven.
 
 ## Acceptance Verification
 

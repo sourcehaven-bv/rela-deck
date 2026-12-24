@@ -46,7 +46,10 @@ describe('usePaletteEntries', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     const schema = useSchemaStore()
-    schema.lists.set('tasks', { entity: 'task', toolbar_actions: ['tidy', 'purge', 'gone'] } as never)
+    schema.lists.set('tasks', {
+      entity: 'task',
+      toolbar_actions: ['tidy', 'purge', 'gone'],
+    } as never)
     schema.lists.set('hidden', { entity: 'secret', toolbar_actions: ['tidy'] } as never)
     schema.actions.set('tidy', { label: 'Tidy tasks', script: 'x' } as never)
     schema.actions.set('purge', { label: 'Purge tasks', script: 'x' } as never)
@@ -65,7 +68,11 @@ describe('usePaletteEntries', () => {
     ] as never)
     fetchList = vi
       .spyOn(useEntitiesStore(), 'fetchList')
-      .mockResolvedValue({ data: [], meta: {}, _actions: { 'action:tidy': true } } as never) as never
+      .mockResolvedValue({
+        data: [],
+        meta: {},
+        _actions: { 'action:tidy': true },
+      } as never) as never
   })
 
   it('offers only New without a query', () => {
@@ -87,6 +94,12 @@ describe('usePaletteEntries', () => {
   it('matches New on the prefix and links it without the text', () => {
     const { groups } = setup('tod')
     expect(groups.value[0].entries[0]).toMatchObject({ detail: 'todo:', href: '/quick?new=todo' })
+  })
+
+  it('links New in the world the page shows', () => {
+    const { groups, world } = setup()
+    world.value = 'draft'
+    expect(groups.value[0].entries[0].href).toBe('/quick?new=todo&world=draft')
   })
 
   it('keeps links in the current space', () => {

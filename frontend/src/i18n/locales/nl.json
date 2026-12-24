@@ -870,7 +870,7 @@
     "newOfType": "Nieuw: {type}",
     "picker": {
       "unknownType": "Onbekend",
-      "placeholder": "Zoek items, of ga naar een lijst of pagina…",
+      "placeholder": "Typ om items te zoeken…",
       "hint": "Typ om items te zoeken"
     },
     "taskItem": {
@@ -1287,7 +1287,7 @@
   },
   "palette": {
     "label": "Snel naar",
-    "placeholder": "Typ om items te zoeken…",
+    "placeholder": "Zoek items, of ga naar een lijst of pagina…",
     "hint": "Typ om items te zoeken",
     "noMatches": "Geen resultaten",
     "failed": "Zoeken mislukt",
@@ -1833,7 +1833,10 @@
     "noDefaults": "De standaardwaarden van de lijst konden niet worden geladen. Het nieuwe item staat misschien niet in de lijst.",
     "unavailable": "Je kunt hier geen items aanmaken.",
     "failed": "Het item kon niet worden aangemaakt",
-    "warnings": "Item aangemaakt met waarschuwingen: {warnings}"
+    "warnings": "Item aangemaakt met waarschuwingen: {warnings}",
+    "leftEmpty": "Item aangemaakt. Leeg gelaten: {fields}.",
+    "noAnswer": "De server gaf geen antwoord. Het item bestaat misschien al. Controleer dit voordat je opnieuw opslaat.",
+    "loadFailed": "Kan niet controleren wat je kunt aanmaken."
   },
   "grid": {
     "unknown": "Dit raster is niet ingesteld.",
