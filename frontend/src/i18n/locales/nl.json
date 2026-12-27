@@ -507,6 +507,13 @@
       "next": "Volgende rij"
     },
     "partOf": "Onderdeel van {title}",
+    "unlink": {
+      "action": "Loskoppelen van {title}",
+      "title": "Loskoppelen?",
+      "message": "Dit verwijdert de koppeling met '{title}'. Beide items blijven bestaan.",
+      "confirm": "Loskoppelen",
+      "failed": "Loskoppelen mislukt"
+    },
     "addToNewPile": "Toevoegen aan nieuwe stapel…",
     "gitCrypt": {
       "title": "Dit item is versleuteld met git-crypt.",

@@ -59,6 +59,12 @@ type entityPageWire struct {
 	IconBar           bool `json:"icon_bar,omitempty"`
 	// TaskSections is keyed by the source of a section of the page.
 	TaskSections map[string]taskSectionWire `json:"task_sections,omitempty"`
+	ParentLine   *parentLineWire            `json:"parent_line,omitempty"`
+}
+
+type parentLineWire struct {
+	Source   string `json:"source"`
+	Relation string `json:"relation,omitempty"`
 }
 
 type taskSectionWire struct {
@@ -256,10 +262,42 @@ func entityPagesWire(ui uiconfig.Config, api v1.Config, schema uihost.SchemaSumm
 				BodyCommentsOnly: p.BodyCommentsOnly, SingleColumn: p.SingleColumn,
 				SubtleBodyHeading: p.SubtleBodyHeading, IconBar: p.IconBar,
 				TaskSections: taskSectionsWire(id, p.TaskSections, api, schema),
+				ParentLine:   parentLineToWire(id, p.ParentLine, api),
 			}
 		}
 	}
 	return out
+}
+
+// parentLineToWire is the parent line of entity type id. Nil: when p is nil, or
+// when no view of the type has its cards section, which is logged.
+func parentLineToWire(id string, p *uiconfig.ParentLine, api v1.Config) *parentLineWire {
+	if p == nil {
+		return nil
+	}
+	cards, rights := false, p.Relation == ""
+	for _, view := range api.Views {
+		if view.Entry.Type != id {
+			continue
+		}
+		for _, sec := range view.Sections {
+			cards = cards || sec.Source == p.Source && sec.Display == "cards"
+			for _, f := range sec.Fields {
+				rights = rights || sec.Source == "entry" && f.Relation == p.Relation && f.Direction == "incoming"
+			}
+		}
+	}
+	if cards {
+		if !rights {
+			slog.Error("dataentry: ui.deck.entity_pages parent_line offers no unlink: no entry section has an incoming field of the relation",
+				"type", id, "relation", p.Relation)
+		}
+		w := parentLineWire(*p)
+		return &w
+	}
+	slog.Error("dataentry: ui.deck.entity_pages parent_line not used: no view of the type has a cards section with this source",
+		"type", id, "source", p.Source)
+	return nil
 }
 
 // taskSectionsWire are the task sections of entity type id that fit a section

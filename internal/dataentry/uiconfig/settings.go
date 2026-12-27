@@ -73,6 +73,18 @@ type EntityPage struct {
 	IconBar bool `yaml:"icon_bar"`
 	// TaskSections is keyed by the `source:` of a section of the page.
 	TaskSections map[string]TaskSection `yaml:"task_sections"`
+	// ParentLine shows a section as a line above the title; nil keeps every
+	// section in place.
+	ParentLine *ParentLine `yaml:"parent_line"`
+}
+
+// ParentLine is `ui.deck.entity_pages.<entity type>.parent_line:`.
+type ParentLine struct {
+	// Source is the `source:` of a `display: cards` section of the page.
+	Source string `yaml:"source"`
+	// Relation is the incoming relation behind the section. It lets the page
+	// offer to remove the link; empty offers nothing.
+	Relation string `yaml:"relation"`
 }
 
 // Form is `ui.deck.forms.<form>:`.
@@ -112,7 +124,8 @@ var (
 	boardKeys      = []string{"hide_card_ids", "add_label", "card_footer", "card_avatar"}
 	entityTypeKeys = []string{"marker"}
 	listKeys       = []string{"listed_groups_only", "add_label", "hide_checkboxes", "plain_links"}
-	entityPageKeys = []string{"compact_header", "comments_open", "body_comments_only", "single_column", "subtle_body_heading", "icon_bar", "task_sections"}
+	entityPageKeys = []string{"compact_header", "comments_open", "body_comments_only", "single_column", "subtle_body_heading", "icon_bar", "task_sections", "parent_line"}
+	parentLineKeys = []string{"source", "relation"}
 	formKeys       = []string{"template_label", "template_select", "add_another", "relation_from_parent"}
 	checklistKeys  = []string{"dashboard", "list", "property", "done", "date"}
 )
@@ -160,7 +173,25 @@ func validateSettings(ui Config, cfg *uiconf.Config) []string {
 		errs = append(errs, validateForm("forms."+id, ui.Forms[id])...)
 	}
 	errs = append(errs, validateTaskSections(ui.EntityPages)...)
+	for _, id := range slices.Sorted(maps.Keys(ui.EntityPages)) {
+		if p := ui.EntityPages[id].ParentLine; p != nil && isBlank(p.Source) {
+			errs = append(errs, fmt.Sprintf("entity_pages.%s.parent_line: source is required", id))
+		}
+	}
 	return append(errs, validateChecklists(ui.Checklists, cfg)...)
+}
+
+// unknownParentLineKeys reports the unknown keys in the parent lines of v, the
+// raw `entity_pages:`.
+func unknownParentLineKeys(v any) []string {
+	pages, _ := v.(map[string]any)
+	errs := make([]string, 0, len(pages))
+	for _, id := range slices.Sorted(maps.Keys(pages)) {
+		page, _ := pages[id].(map[string]any)
+		line, _ := page["parent_line"].(map[string]any)
+		errs = append(errs, uiconf.UnknownKeysIn("entity_pages."+id+".parent_line", line, parentLineKeys)...)
+	}
+	return errs
 }
 
 func validateForm(at string, f Form) []string {

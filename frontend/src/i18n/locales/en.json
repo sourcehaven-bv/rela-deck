@@ -507,6 +507,13 @@
       "next": "Next item"
     },
     "partOf": "Part of {title}",
+    "unlink": {
+      "action": "Unlink from {title}",
+      "title": "Unlink?",
+      "message": "This removes the link to '{title}'. Both items stay.",
+      "confirm": "Unlink",
+      "failed": "Failed to unlink"
+    },
     "addToNewPile": "Add to new pile…",
     "gitCrypt": {
       "title": "This entity is git-crypt encrypted.",
