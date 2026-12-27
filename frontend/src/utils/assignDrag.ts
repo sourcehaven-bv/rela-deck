@@ -1,4 +1,4 @@
-import type { AssignSource } from '@/api/assign'
+import type { AssignBlockSource } from '@/api/assign'
 
 /** The drag payload MIME type of list rows that can be assigned. */
 const ASSIGN_MIME = 'application/x-rela-assign'
@@ -41,7 +41,7 @@ interface AssignLookup {
 export function assignTargetForHref(
   href: string,
   lookup: AssignLookup
-): { src: AssignSource; entityType: string } | null {
+): { src: AssignBlockSource; entityType: string } | null {
   const path = href.split(/[?#]/)[0]
   let m = /\/list\/([^/]+)$/.exec(path)
   if (m) {

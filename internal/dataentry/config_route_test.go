@@ -79,6 +79,13 @@ func TestConfigRoute_WireShape(t *testing.T) {
 			t.Errorf("body lacks %s: %s", frag, body)
 		}
 	}
+	w = serveConfig(t, configFrom(t, "ui: {deck: {quick_entry: {shortcut: Alt+F2, "+
+		"targets: [{prefix: task, form: f, list: l}, {prefix: idea, form: g}]}}}\n"), http.MethodGet)
+	want := `"quick_entry":{"form":"f","list":"l","shortcut":"Alt+F2",` +
+		`"targets":[{"prefix":"task","form":"f","list":"l"},{"prefix":"idea","form":"g"}]}`
+	if !strings.Contains(w.Body.String(), want) {
+		t.Errorf("body lacks %s: %s", want, w.Body.String())
+	}
 	w = serveConfig(t, configFrom(t, "version: '1'\n"), http.MethodGet)
 	if strings.Contains(w.Body.String(), "quick_entry") || strings.Contains(w.Body.String(), `"about"`) {
 		t.Errorf("unset keys served: %s", w.Body.String())

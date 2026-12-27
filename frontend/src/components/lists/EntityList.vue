@@ -32,6 +32,7 @@ import { defaultSortParam, groupedSort, listBaseParams, sortParam } from '@/util
 import { editFormRoute, entityDetailHref } from '@/utils/entityRoute'
 import { entityRef } from '@/utils/entityRef'
 import { getAssign, type AssignValues } from '@/api/assign'
+import { assignRelations } from '@/utils/assignRelations'
 import { writeAssignDrag } from '@/utils/assignDrag'
 import { worldText } from '@/utils/worldText'
 import { safeInternalHref } from '@/utils/openIntent'
@@ -224,13 +225,9 @@ watch(
 const effectivePrefill = computed(() => {
   const a = assignDefaults.value
   if (!a) return createPrefill.value
-  const relations: Record<string, { id: string; type: string }[]> = {}
-  for (const [rel, ops] of Object.entries(a.relations ?? {})) {
-    relations[rel] = ops.data ?? ops.add ?? []
-  }
   return {
     properties: { ...(a.properties ?? {}), ...(createPrefill.value?.properties ?? {}) },
-    relations: { ...relations, ...(createPrefill.value?.relations ?? {}) },
+    relations: { ...assignRelations(a), ...(createPrefill.value?.relations ?? {}) },
   }
 })
 function onTableAdd(section: ListSection | { prefill?: undefined; prefillRelations?: undefined }) {

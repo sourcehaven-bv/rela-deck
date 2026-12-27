@@ -2,7 +2,7 @@ import { onBeforeUnmount, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUIStore } from '@/stores/ui'
 import { useSpaceStore, withSpace } from '@/stores/space'
-import { paletteOpen, shortcutsModalOpen } from './useKeyboardShortcuts'
+import { openPalette, shortcutsModalOpen } from './useKeyboardShortcuts'
 
 /**
  * The event a native shell dispatches on `window` to drive the SPA. The
@@ -46,7 +46,7 @@ export function useShellCommands() {
         router.forward()
         break
       case 'palette':
-        paletteOpen.value = true
+        openPalette('normal')
         break
       case 'shortcuts':
         shortcutsModalOpen.value = true

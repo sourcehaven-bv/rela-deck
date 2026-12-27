@@ -1,6 +1,6 @@
 import { ref, type Ref } from 'vue'
 import { useSchemaStore, useUIStore } from '@/stores'
-import { postAssign, type AssignSource } from '@/api/assign'
+import { postAssign, type AssignBlockSource } from '@/api/assign'
 import { getErrorMessage } from '@/api/errors'
 import { t } from '@/i18n'
 import { assignTargetForHref, hasAssignDrag, readAssignDrag } from '@/utils/assignDrag'
@@ -11,7 +11,7 @@ import { assignTargetForHref, hasAssignDrag, readAssignDrag } from '@/utils/assi
  */
 function useAssign() {
   const uiStore = useUIStore()
-  async function assign(src: AssignSource, addresses: string[]): Promise<boolean> {
+  async function assign(src: AssignBlockSource, addresses: string[]): Promise<boolean> {
     try {
       const results = await postAssign(src, addresses)
       const refused = results.filter((r) => !r.ok).length

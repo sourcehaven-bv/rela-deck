@@ -3,6 +3,7 @@ package uiconfig
 import (
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,36 +23,27 @@ var quickEntryModifiers = map[string]bool{
 const quickEntrySPAKey = "q"
 
 // quickEntryKeys are the keys `ui.deck.quick_entry:` accepts.
-var quickEntryKeys = []string{"form", "list", "shortcut"}
+var quickEntryKeys = []string{"form", "list", "shortcut", "targets"}
+
+// quickEntryTargetKeys are the keys one `targets:` entry accepts.
+var quickEntryTargetKeys = []string{"prefix", "form", "list"}
+
+// quickEntryPrefix is one word. The palette splits "<prefix>: <text>" with the
+// same character set (frontend/src/utils/capturePrefix.ts).
+var quickEntryPrefix = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 // validateQuickEntry checks the `ui.deck.quick_entry:` block
-// (TKT-24L1H36): the form and list exist, the list has an `assign:` over
-// the form's entity type, and the shortcut is an accelerator the desktop
-// app can register.
+// (TKT-24L1H36): its form or its targets, and that the shortcut is an
+// accelerator the desktop app can register.
 func validateQuickEntry(q *QuickEntry, cfg *uiconf.Config) []string {
 	if q == nil {
 		return nil
 	}
 	var errs []string
-	formType, ok := cfg.FormEntityType(q.Form)
-	switch {
-	case q.Form == "":
-		errs = append(errs, "quick_entry: form is required")
-	case !ok:
-		errs = append(errs, fmt.Sprintf("quick_entry: references unknown form %q", q.Form))
-	}
-	if q.List != "" {
-		listType, hasAssign, found := cfg.ListAssign(q.List)
-		switch {
-		case !found:
-			errs = append(errs, fmt.Sprintf("quick_entry: references unknown list %q", q.List))
-		case !hasAssign:
-			errs = append(errs, fmt.Sprintf("quick_entry: list %q has no assign: block to take defaults from", q.List))
-		case ok && listType != formType:
-			errs = append(errs, fmt.Sprintf(
-				"quick_entry: list %q is over %q but form %q creates %q",
-				q.List, listType, q.Form, formType))
-		}
+	if q.Targets == nil {
+		errs = validateCaptureForm("quick_entry", q.Form, q.List, cfg)
+	} else {
+		errs = validateQuickEntryTargets(q, cfg)
 	}
 	keys := cfg.ActionKeys()
 	for _, id := range slices.Sorted(maps.Keys(keys)) {
@@ -65,6 +57,63 @@ func validateQuickEntry(q *QuickEntry, cfg *uiconf.Config) []string {
 		if err := checkAccelerator(q.Shortcut); err != "" {
 			errs = append(errs, fmt.Sprintf("quick_entry: shortcut %q: %s", q.Shortcut, err))
 		}
+	}
+	return errs
+}
+
+// validateCaptureForm checks one form and its optional list, at the config
+// path where: both exist, and the list has an `assign:` over the form's
+// entity type.
+func validateCaptureForm(where, form, list string, cfg *uiconf.Config) []string {
+	if form == "" {
+		return []string{where + ": form is required"}
+	}
+	var errs []string
+	formType, ok := cfg.FormEntityType(form)
+	if !ok {
+		errs = append(errs, fmt.Sprintf("%s: references unknown form %q", where, form))
+	}
+	if list == "" {
+		return errs
+	}
+	listType, hasAssign, found := cfg.ListAssign(list)
+	switch {
+	case !found:
+		errs = append(errs, fmt.Sprintf("%s: references unknown list %q", where, list))
+	case !hasAssign:
+		errs = append(errs, fmt.Sprintf("%s: list %q has no assign: block to take defaults from", where, list))
+	case ok && listType != formType:
+		errs = append(errs, fmt.Sprintf(
+			"%s: list %q is over %q but form %q creates %q", where, list, listType, form, formType))
+	}
+	return errs
+}
+
+// validateQuickEntryTargets checks `targets:` (TKT-912LF9). Each target names
+// its own prefix, unique ignoring case, and replaces the single form and list.
+func validateQuickEntryTargets(q *QuickEntry, cfg *uiconf.Config) []string {
+	var errs []string
+	if q.Form != "" || q.List != "" {
+		errs = append(errs, "quick_entry: use either form and list, or targets, not both")
+	}
+	if len(q.Targets) == 0 {
+		errs = append(errs, "quick_entry: targets is empty; name at least one target or remove it")
+	}
+	seen := map[string]bool{}
+	for i, target := range q.Targets {
+		where := fmt.Sprintf("quick_entry.targets[%d]", i)
+		folded := strings.ToLower(target.Prefix)
+		switch {
+		case target.Prefix == "":
+			errs = append(errs, where+": prefix is required")
+		case !quickEntryPrefix.MatchString(target.Prefix):
+			errs = append(errs, fmt.Sprintf(
+				"%s: prefix %q must be one word of letters, digits, - or _", where, target.Prefix))
+		case seen[folded]:
+			errs = append(errs, fmt.Sprintf("%s: prefix %q is used twice; case does not count", where, target.Prefix))
+		}
+		seen[folded] = true
+		errs = append(errs, validateCaptureForm(where, target.Form, target.List, cfg)...)
 	}
 	return errs
 }
@@ -115,17 +164,30 @@ func quickEntryKey(k string) bool {
 	return false
 }
 
-// QuickEntry is the `ui.deck.quick_entry:` block: one create form, opened
-// by a key in the web app and by a global hotkey in the desktop app.
+// QuickEntry is the `ui.deck.quick_entry:` block: what a person can capture
+// from the palette, opened by a key in the web app and by a global hotkey in
+// the desktop app. It has either Form and List, or Targets.
 type QuickEntry struct {
 	// Form is the form to open, a key of `forms:`.
-	Form string `yaml:"form"`
+	Form string `yaml:"form,omitempty"`
 	// List optionally names a list whose `assign:` block fills the form's
 	// defaults, as for a row created in that list.
 	List string `yaml:"list,omitempty"`
 	// Shortcut is the desktop hotkey, for example "CmdOrCtrl+Shift+Space".
 	// Empty means [DefaultQuickEntryShortcut].
 	Shortcut string `yaml:"shortcut,omitempty"`
+	// Targets are the forms of a project with several, the default first.
+	Targets []QuickEntryTarget `yaml:"targets,omitempty"`
+}
+
+// QuickEntryTarget is one form of `targets:`, chosen by typing its prefix.
+type QuickEntryTarget struct {
+	// Prefix is the word typed before the colon, as in "task: buy milk".
+	Prefix string `yaml:"prefix"`
+	// Form is the form that creates the item, a key of `forms:`.
+	Form string `yaml:"form"`
+	// List is as [QuickEntry.List].
+	List string `yaml:"list,omitempty"`
 }
 
 // DefaultQuickEntryShortcut is the desktop hotkey when `shortcut:` is unset.
