@@ -63,7 +63,7 @@
     "@vitest/coverage-v8": "^5.0.5",
     "@vue/tsconfig": "^0.9.1",
     "lucide-vue-next": "^1.0.0",
-    "playwright": "^1.66.0",
+    "playwright": "^1.66.1",
     "storybook": "^11.0.3",
     "typescript": "~6.0.2",
     "vite": "^8.4.4",
