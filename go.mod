@@ -6,8 +6,8 @@ toolchain go1.27.5
 
 require (
 	github.com/Sourcehaven-BV/rela v0.0.0-20261224062836-ad6ac31fa099
-	github.com/chromedp/cdproto v0.162.4
-	github.com/chromedp/chromedp v0.24.8
+	github.com/chromedp/cdproto v0.162.7
+	github.com/chromedp/chromedp v0.24.9
 	github.com/stretchr/testify v1.12.1
 	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261216
 	github.com/zalando/go-keyring v0.2.9
