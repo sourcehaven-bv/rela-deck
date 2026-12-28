@@ -9,7 +9,7 @@ require (
 	github.com/chromedp/cdproto v0.162.7
 	github.com/chromedp/chromedp v0.24.9
 	github.com/stretchr/testify v1.12.1
-	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261216
+	github.com/wailsapp/wails/v3 v3.2.0
 	github.com/zalando/go-keyring v0.2.9
 	golang.org/x/sys v0.51.0
 	gopkg.in/yaml.v3 v3.0.1
@@ -76,7 +76,7 @@ require (
 	github.com/danieljoos/wincred v1.2.3 // indirect
 	github.com/dlclark/regexp2/v2 v2.2.1 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
-	github.com/ebitengine/purego v0.11.1 // indirect
+	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/emersion/go-ical v0.0.0-20250609112844-439c63cef608 // indirect
 	github.com/emersion/go-webdav v0.8.1 // indirect
 	github.com/emirpasic/gods v1.18.1 // indirect
