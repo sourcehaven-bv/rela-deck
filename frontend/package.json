@@ -35,7 +35,7 @@
     "@milkdown/plugin-collab": "7.26.1",
     "@pinia/colada": "^2.0.3",
     "axios": "^1.22.0",
-    "dompurify": "^3.5.1",
+    "dompurify": "^3.5.2",
     "lucide-vue-next": "^1.0.0",
     "marked": "^18.4.2",
     "mermaid": "^12.4.1",
