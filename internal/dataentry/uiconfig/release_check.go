@@ -57,6 +57,11 @@ func (r Release) validate() error {
 		}
 		tabs = append(tabs, q.Tab)
 	}
+	return r.validateTabs(tabs)
+}
+
+func (r Release) validateTabs(tabs []string) error {
+	v := r.Versions
 	var destinations []string
 	bindings := map[string]PublicationRelation{}
 	for tab, p := range r.Publications {
@@ -66,7 +71,9 @@ func (r Release) validate() error {
 			return errors.New("publication relations require a separate versions.dependencies property")
 		}
 		for _, link := range p.Relations {
-			if prev, ok := bindings[link.Relation]; ok && (prev.World != link.World || prev.Target != link.Target || prev.Face != link.Face || prev.Available != link.Available) {
+			if prev, ok := bindings[link.Relation]; ok && (prev.World != link.World || prev.Target != link.Target ||
+				prev.Face != link.Face || prev.Available != link.Available) {
+
 				return fmt.Errorf("inconsistent target for %s", link.Relation)
 			}
 			bindings[link.Relation] = link
@@ -99,7 +106,9 @@ func (q ReviewBinding) validate() error {
 	}
 	var phases []string
 	for _, s := range q.Steps {
-		if s.Label == "" || !slices.Contains([]string{"draft", "created", "review", "approved"}, s.When) && !(strings.HasPrefix(s.When, "decision:") && slices.Contains(states, strings.TrimPrefix(s.When, "decision:"))) {
+		known := slices.Contains([]string{"draft", "created", "review", "approved"}, s.When)
+		decision := strings.HasPrefix(s.When, "decision:") && slices.Contains(states, strings.TrimPrefix(s.When, "decision:"))
+		if s.Label == "" || !known && !decision {
 			return fmt.Errorf("invalid review step %q or missing label", s.When)
 		}
 		phases = append(phases, s.When)
@@ -199,7 +208,7 @@ func CheckReleaseProject(_ context.Context, dir string) error {
 		return nil
 	}
 	var app releaseApp
-	if err = yaml.Unmarshal(data, &app); err != nil {
+	if err := yaml.Unmarshal(data, &app); err != nil {
 		return fmt.Errorf("read app.yaml: %w", err)
 	}
 	for root, page := range app.UI.Deck.Entities {
@@ -221,11 +230,11 @@ func (a releaseApp) check(dir, root string, node *yaml.Node) error {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	var r Release
-	if err = dec.Decode(&r); err != nil {
-		return err
+	if decodeErr := dec.Decode(&r); decodeErr != nil {
+		return decodeErr
 	}
-	if err = r.validate(); err != nil {
-		return err
+	if checkErr := r.validate(); checkErr != nil {
+		return checkErr
 	}
 	if r.Form != "" && a.Forms[r.Form].Type != root {
 		return fmt.Errorf("form %q must have entity_type %q", r.Form, root)
@@ -257,8 +266,8 @@ func (a releaseApp) check(dir, root string, node *yaml.Node) error {
 		return err
 	}
 	var s releaseSchema
-	if err = yaml.Unmarshal(data, &s); err != nil {
-		return err
+	if parseErr := yaml.Unmarshal(data, &s); parseErr != nil {
+		return parseErr
 	}
 	return s.check(root, r)
 }
@@ -299,14 +308,17 @@ func (s releaseSchema) relation(name, from, to string) error {
 
 func (s releaseSchema) check(root string, r Release) error {
 	v := r.Versions
-	errs := []error{s.properties(root, v.Number), s.copy(root, v.Snapshot, v.Draft, v.Review), s.copy(root, v.Approve, v.Review, v.Approved)}
+	errs := []error{s.properties(root, v.Number),
+		s.copy(root, v.Snapshot, v.Draft, v.Review), s.copy(root, v.Approve, v.Review, v.Approved)}
 	if name := v.ApproveWithoutReview; name != "" {
 		errs = append(errs, s.copy(root, name, v.Review, v.Approved))
 		normal, override := s.Copies[v.Approve], s.Copies[name]
 		if override.Guard.Permission == "" || override.Guard.Permission == normal.Guard.Permission || len(normal.Guard.Validations) == 0 {
 			errs = append(errs, errors.New("approve_without_review needs a separate permission and an approval validation on the regular copy"))
 		}
-		if !reflect.DeepEqual(normal.Snapshot, override.Snapshot) || !reflect.DeepEqual(normal.Relations, override.Relations) {
+		if !reflect.DeepEqual(normal.Snapshot, override.Snapshot) ||
+			!reflect.DeepEqual(normal.Relations, override.Relations) {
+
 			errs = append(errs, errors.New("approve_without_review must preserve snapshot and relation settings"))
 		}
 	}
@@ -316,6 +328,11 @@ func (s releaseSchema) check(root string, r Release) error {
 			errs = append(errs, errors.New("atomic versions require snapshot.sequence matching versions.number"))
 		}
 	}
+	return errors.Join(errors.Join(errs...), s.checkRules(root, r), s.checkEditor(root, r),
+		s.checkReview(root, r), s.checkPublications(root, r))
+}
+func (s releaseSchema) checkRules(root string, r Release) error {
+	var errs []error
 	for name, rule := range r.Rules {
 		if !slices.Contains(s.Relations[name].From, root) {
 			errs = append(errs, s.properties(root, name))
@@ -338,6 +355,12 @@ func (s releaseSchema) check(root string, r Release) error {
 			}
 		}
 	}
+	return errors.Join(errs...)
+}
+
+func (s releaseSchema) checkEditor(root string, r Release) error {
+	var errs []error
+	v := r.Versions
 	for _, link := range r.EditorRelations {
 		errs = append(errs, s.relation(link.Relation, root, link.Target))
 		if link.Section == "" || link.Label == "" || s.Relations[link.Relation].Scope != "content" || s.Copies[v.Snapshot].Relations[link.Relation] != "replace" || s.Copies[v.Approve].Relations[link.Relation] != "replace" {
@@ -347,6 +370,12 @@ func (s releaseSchema) check(root string, r Release) error {
 			errs = append(errs, fmt.Errorf("unknown face %s@%s", link.Target, link.Face))
 		}
 	}
+	return errors.Join(errs...)
+}
+
+func (s releaseSchema) checkReview(root string, r Release) error {
+	var errs []error
+	v := r.Versions
 	if v.ReviewWorld != "" {
 		if _, ok := s.Worlds[v.ReviewWorld]; !ok {
 			errs = append(errs, fmt.Errorf("unknown review world %q", v.ReviewWorld))
@@ -368,8 +397,17 @@ func (s releaseSchema) check(root string, r Release) error {
 		if q.Reference != "" {
 			errs = append(errs, s.properties(q.Requests, q.Reference))
 		}
-		errs = append(errs, s.relation(q.Relation, q.Requests, root), s.properties(q.Requests, q.Record, q.Number, q.Name, q.Subject, q.Recipient, q.State, q.Deadline, q.Message), s.properties(q.Recipients, q.Display, q.Invitable))
+		errs = append(errs, s.relation(q.Relation, q.Requests, root),
+			s.properties(q.Requests, q.Record, q.Number, q.Name, q.Subject,
+				q.Recipient, q.State, q.Deadline, q.Message),
+			s.properties(q.Recipients, q.Display, q.Invitable))
 	}
+	return errors.Join(errs...)
+}
+
+func (s releaseSchema) checkPublications(root string, r Release) error {
+	var errs []error
+	v := r.Versions
 	for _, p := range r.Publications {
 		if p.Delivery != "" {
 			errs = append(errs, s.properties(p.Delivery, "build", "release", "status", "checked", "confirmed"))
@@ -385,7 +423,10 @@ func (s releaseSchema) check(root string, r Release) error {
 		if _, ok := s.Worlds[p.World]; !ok {
 			errs = append(errs, fmt.Errorf("unknown world %q", p.World))
 		}
-		errs = append(errs, s.relation(p.Relation, p.Entity, root), s.properties(p.Entity, p.Payload, p.Number, p.Record, p.State), s.copy(p.Entity, p.Publish, p.Selection, p.Published), s.copy(p.Entity, p.Withdraw, p.Selection, p.Published))
+		errs = append(errs, s.relation(p.Relation, p.Entity, root),
+			s.properties(p.Entity, p.Payload, p.Number, p.Record, p.State),
+			s.copy(p.Entity, p.Publish, p.Selection, p.Published),
+			s.copy(p.Entity, p.Withdraw, p.Selection, p.Published))
 		for _, rel := range p.Relations {
 			errs = append(errs, s.checkLink(root, v, rel))
 		}
@@ -448,12 +489,18 @@ func (s releaseSchema) checkProjection(root string, v VersionBinding, p Publicat
 		return fmt.Errorf("copy %s needs a render projection", p.Publish)
 	}
 	cfg := snap.Projection
-	if cfg.Source != root+"@"+v.Approved || cfg.Baseline != v.Dependencies || cfg.Record != p.Record || cfg.Number != p.Number || cfg.Payload != p.Payload || cfg.Prefix != p.Prefix || !slices.Equal(cfg.Fields, p.Fields) || len(cfg.Links) != len(p.Relations) {
+	if cfg.Source != root+"@"+v.Approved || cfg.Baseline != v.Dependencies ||
+		cfg.Record != p.Record || cfg.Number != p.Number || cfg.Payload != p.Payload || cfg.Prefix != p.Prefix ||
+		!slices.Equal(cfg.Fields, p.Fields) || len(cfg.Links) != len(p.Relations) {
+
 		return fmt.Errorf("copy %s projection disagrees with publication settings", p.Publish)
 	}
 	for i, l := range p.Relations {
 		link := cfg.Links[i]
-		if link.Relation != l.Relation || link.Target != l.Target || link.Face != l.Face || link.Available != l.Available || link.OnUnavailable != l.OnUnavailable || len(link.Fields) != len(l.Fields) {
+		if link.Relation != l.Relation || link.Target != l.Target || link.Face != l.Face ||
+			link.Available != l.Available || link.OnUnavailable != l.OnUnavailable ||
+			len(link.Fields) != len(l.Fields) {
+
 			return fmt.Errorf("copy %s mismatched link %s", p.Publish, l.Relation)
 		}
 		for j, f := range l.Fields {

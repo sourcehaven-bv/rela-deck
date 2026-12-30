@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { getMe } from '@/api'
 import { useI18n } from 'vue-i18n'
 import RlButton from 'rela-components/components/common/RlButton.vue'
 import RlModal from 'rela-components/components/overlay/RlModal.vue'
@@ -97,7 +98,7 @@ let generation = 0
 async function refresh() {
   const ticket = ++generation
   try {
-    const [requests, users, notes, source, statusRow] = await Promise.all([
+    const [requests, users, notes, source, statusRow, identity] = await Promise.all([
       records(q.requests, requestFilter),
       props.editor && !locked.value ? records(q.recipients) : null,
       listComments(flow.type, address),
@@ -105,6 +106,7 @@ async function refresh() {
       q.status_type && q.status_prefix && !props.editor
         ? records(q.status_type, { only_ids: q.status_prefix + flow.id })
         : null,
+      getMe(),
     ])
     const matches = requests.data.filter(
       (r) =>
@@ -112,7 +114,9 @@ async function refresh() {
         r.properties[q.number] === number &&
         (!q.reference || r.properties[q.reference] === reference)
     )
-    const request = matches.find((i) => i._actions?.update)
+    const request = matches.find(
+      (i) => i._actions?.update && i.properties[q.recipient] === identity.user
+    )
     const own = request ? await getEntity(q.requests, request.id) : undefined
     const named = await namedComments(
       notes.flatMap((n) => versionComment(n, version, marker)),
