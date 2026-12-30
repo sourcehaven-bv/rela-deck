@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { PiniaColada } from '@pinia/colada'
+import { installVisibleRefetch, resetVisibleRefetch } from '@/composables/visibleRefetch'
+import { PiniaColada, useQueryCache } from '@pinia/colada'
 import EntityDetail from './EntityDetail.vue'
 import { useSchemaStore } from '@/stores/schema'
 import type { Entity } from '@/types'
@@ -12,22 +13,31 @@ import type { ViewResponse } from '@/api'
 // still reloads about once a second, and nothing reloads after unmount.
 
 const fetchViewMock = vi.fn()
+const commandsMock = vi.fn(async () => [])
+const commentsMock = vi.fn(async () => [])
+vi.mock('@/api/comments', async (orig) => ({
+  ...(await orig<typeof import('@/api/comments')>()),
+  listComments: () => commentsMock(),
+}))
 type Handler = (data: { type: string }) => void
 const handlers = new Set<Handler>()
+const refresh = new Set<Handler>()
 
 vi.mock('@/api', async (orig) => ({
   ...(await orig<typeof import('@/api')>()),
   fetchView: (...a: unknown[]) => fetchViewMock(...a),
-  getCommands: async () => [],
+  getCommands: () => commandsMock(),
 }))
 vi.mock('@/composables/useEvents', async (orig) => ({
   ...(await orig<typeof import('@/composables/useEvents')>()),
   useEvents: () => ({
     on: (event: string, fn: Handler) => {
       if (event === 'entity:changed') handlers.add(fn)
+      if (event === 'refresh') refresh.add(fn)
     },
     off: (event: string, fn: Handler) => {
       if (event === 'entity:changed') handlers.delete(fn)
+      if (event === 'refresh') refresh.delete(fn)
     },
   }),
 }))
@@ -52,20 +62,25 @@ const view: ViewResponse = {
 }
 
 describe('EntityDetail entity:changed listener', () => {
+  let pinia: ReturnType<typeof createPinia>
   beforeEach(() => {
+    refresh.clear()
     vi.useFakeTimers()
     handlers.clear()
-    const pinia = createPinia()
+    pinia = createPinia()
     setActivePinia(pinia)
     useSchemaStore().entityTypes.set(entityType, {
       name: entityType,
       label: 'Document',
+      commentable: true,
       properties: { title: { type: 'string', values: null } },
     } as never)
     fetchViewMock.mockReset().mockResolvedValue(view)
   })
 
   afterEach(() => {
+    resetVisibleRefetch()
+    vi.restoreAllMocks()
     vi.useRealTimers()
     document.body.innerHTML = ''
   })
@@ -74,10 +89,13 @@ describe('EntityDetail entity:changed listener', () => {
     const wrapper = mount(EntityDetail, {
       props: { entityType, entityId: 'DOC-1' },
       attachTo: document.body,
-      global: { plugins: [createPinia(), PiniaColada] },
+      global: { plugins: [pinia, PiniaColada] },
     })
     await flushPromises()
+    installVisibleRefetch(useQueryCache())
     fetchViewMock.mockClear()
+    commandsMock.mockClear()
+    commentsMock.mockClear()
     return wrapper
   }
 
@@ -85,6 +103,64 @@ describe('EntityDetail entity:changed listener', () => {
     expect(handlers.size).toBeGreaterThan(0)
     for (const fn of handlers) fn({ type })
   }
+
+  it('coalesces repeated hidden events into one full read on return', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    const wrapper = await mountDetail()
+    await vi.advanceTimersByTimeAsync(90000)
+    expect(fetchViewMock).not.toHaveBeenCalled()
+    visibility.mockReturnValue('hidden')
+    for (let i = 0; i < 3; i++) {
+      emit(entityType)
+      await vi.advanceTimersByTimeAsync(30000)
+    }
+    for (const read of [fetchViewMock, commentsMock, commandsMock])
+      expect(read).not.toHaveBeenCalled()
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(4000)
+    await flushPromises()
+    for (const read of [fetchViewMock, commentsMock, commandsMock])
+      expect(read).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('supersedes a queued refresh before the visibility timer fires', async () => {
+    const wrapper = await mountDetail()
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    emit(entityType)
+    await vi.advanceTimersByTimeAsync(1000)
+    emit(entityType)
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(1000)
+    await flushPromises()
+    expect(fetchViewMock).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('drops queued work on unmount', async () => {
+    const wrapper = await mountDetail()
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    emit(entityType)
+    await vi.advanceTimersByTimeAsync(1000)
+    wrapper.unmount()
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(fetchViewMock).not.toHaveBeenCalled()
+  })
+
+  it('refreshes the full detail after a stream resync', async () => {
+    const wrapper = await mountDetail()
+    for (const fn of refresh) fn({ type: '' })
+    await vi.advanceTimersByTimeAsync(1000)
+    await flushPromises()
+    for (const read of [fetchViewMock, commentsMock, commandsMock])
+      expect(read).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
 
   it('debounces a burst for its own type into one reload', async () => {
     await mountDetail()
