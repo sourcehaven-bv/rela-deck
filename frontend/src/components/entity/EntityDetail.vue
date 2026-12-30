@@ -8,6 +8,7 @@ import RlIcon from 'rela-components/components/common/RlIcon.vue'
 import RlIconButton from 'rela-components/components/common/RlIconButton.vue'
 import { useSchemaStore, useUIStore } from '@/stores'
 import { useScopeNavigation } from '@/composables'
+import { runWhenVisible, cancelWhenVisible } from '@/composables/visibleRefetch'
 import { useEvents, type EntityEventData } from '@/composables/useEvents'
 import { useBackTarget } from '@/composables/useBackTarget'
 import { isCancelledFetch } from '@/api/errors'
@@ -530,8 +531,8 @@ const entryContentSection = computed(() => {
 // Section ids offered as comment anchor targets (TKT-FIO205). `sectionId` is
 // the operator-authored name from app.yaml, which is why it is anchorable
 // at all: it is a NAME, not an offset, so it survives edits to the entity body.
-const commentSectionIds = computed(
-  () => drawnSections.value.map((s) => s.sectionId).filter(Boolean)
+const commentSectionIds = computed(() =>
+  drawnSections.value.map((s) => s.sectionId).filter(Boolean)
 )
 
 // Unlike entryContentSection this also finds the section of an empty body.
@@ -2700,6 +2701,7 @@ let entityChangedTimer: ReturnType<typeof setTimeout> | undefined
 let entityChangedSince: number | undefined
 function onEntityChanged(data: EntityEventData) {
   if (data.type && data.type !== entityType) return
+  cancelWhenVisible(onEntityChanged)
   const now = Date.now()
   entityChangedSince ??= now
   const delay = Math.max(
@@ -2709,14 +2711,24 @@ function onEntityChanged(data: EntityEventData) {
   clearTimeout(entityChangedTimer)
   entityChangedTimer = setTimeout(() => {
     entityChangedSince = undefined
-    session.invalidate(true)
+    runWhenVisible(onEntityChanged, () => session.invalidate(true))
   }, delay)
 }
-onMounted(() => onServerEvent('entity:changed', onEntityChanged))
+onMounted(() => {
+  onServerEvent('entity:changed', onEntityChanged)
+  onServerEvent('refresh', onEntityChanged)
+})
 onBeforeUnmount(() => {
   offServerEvent('entity:changed', onEntityChanged)
-  clearTimeout(entityChangedTimer)
+  offServerEvent('refresh', onEntityChanged)
+  cancelDetailReload()
 })
+
+function cancelDetailReload() {
+  cancelWhenVisible(onEntityChanged)
+  clearTimeout(entityChangedTimer)
+  entityChangedSince = undefined
+}
 
 // A route or world change puts another row on screen. Pending edits are
 // flushed first, to the row they were made on: each instance keeps its own
@@ -2725,6 +2737,7 @@ onBeforeUnmount(() => {
 watch(
   () => [entityType, entityId, worldParam.value],
   () => {
+    cancelDetailReload()
     void contentAutoSave.value?.commitImmediately()
     loadView()
   }
