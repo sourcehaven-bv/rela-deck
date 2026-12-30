@@ -97,7 +97,9 @@ Each review request links to the original record through an identity-scoped
 relation and stores the record ID and integer edition. Request IDs combine
 the configured prefix, record ID, edition and recipient ID with hyphens.
 Use a dedicated request type per workflow for unambiguous inbox links.
-The recipient ID must identify the user or team in the notification flow.
+Only records whose configured `invitable` property is explicitly true appear
+in the invitation picker. The recipient ID must identify the user or team
+in the notification flow.
 The reviewer must be able to update their own decision property. Configure
 Rela transitions for the action values. Deck intersects decisions with the
 allowed transitions from the API. A decision with `comment: true` requests
@@ -113,6 +115,15 @@ Step labels can use `draft`, `created`, `review`, `approved` and
 `decision:<value>`. A matching decision step takes priority while the
 version is open. The approval button follows the server's copy offer.
 Rela evaluates guards at invocation and returns any violations to Deck.
+
+## Optional website publication
+
+For internal approval only, omit `release.publications` and the corresponding
+page tabs. Keep the version and approval copies. A new internal project
+needs no delivery flow, website projection, publication state or publisher
+permissions. For an existing site, withdraw any live content through the
+publisher before retiring the integration. Removing a tab does not withdraw
+content or revoke API access.
 
 Each destination uses a separate publication ID formed from its prefix
 and the root ID. The selection face stores its face name in the state field.
@@ -230,7 +241,11 @@ reviewers should see in the snapshot projection.
 
 ## Conditional forms
 
-Configure `rules` and `notices` under the release binding. Expressions use
+Set `release.form` to an existing form for the same entity type. Its field
+and step conditions apply to editing and reading revisions. The editor uses
+the view for section order and widgets. Configure extra `rules` for row
+cells, list selections and inferred switches. Use `notices` under the
+release binding for guidance in a section. Expressions use
 `form` for current answers and `entity` for list lengths. In a row, both
 refer to that row. A selection matches one exact item in a list.
 

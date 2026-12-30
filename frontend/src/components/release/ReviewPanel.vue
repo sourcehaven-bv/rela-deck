@@ -73,7 +73,7 @@ const available = computed(() =>
   people.value
     .filter(
       (p) =>
-        p.properties[q.invitable] !== false &&
+        p.properties[q.invitable] === true &&
         !invites.value.some((i) => i.properties[q.recipient] === p.id)
     )
     .map((p) => ({ label: personName(p, q), value: p.id }))

@@ -5,7 +5,7 @@ go 1.27.0
 toolchain go1.27.5
 
 require (
-	github.com/Sourcehaven-BV/rela v0.0.0-20261230150938-539adb19e4ee
+	github.com/Sourcehaven-BV/rela v0.0.0-20261230152611-396234847dcd
 	github.com/chromedp/cdproto v0.162.7
 	github.com/chromedp/chromedp v0.25.0
 	github.com/stretchr/testify v1.12.1
