@@ -8,6 +8,7 @@ import type { RowIssue } from '@/widgets/types'
 import StatusControl from './StatusControl.vue'
 
 const props = defineProps<{
+  cellRules?: Record<string, import('@/utils/fieldRules').FieldRule>
   field: FormFieldOrRelation
   propertyDef?: PropertyDef
   value: unknown
@@ -133,6 +134,7 @@ const currentValue = computed(() => (props.value == null ? '' : String(props.val
         :staged-files="stagedFiles"
         :max="max"
         :row-issues="rowIssues"
+        :cell-rules="cellRules"
         :entity-type="entityType"
         :entity-id="entityId"
         @update:model-value="emit('update', $event)"

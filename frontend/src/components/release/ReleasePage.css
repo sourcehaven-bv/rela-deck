@@ -1,0 +1,101 @@
+[data-property] {
+  min-width: 0;
+}
+[data-property]:focus-within {
+  scroll-margin-block: var(--space-lg);
+}
+.release {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-lg) var(--rl-page-gutter);
+  overflow-wrap: anywhere;
+}
+.release > * {
+  max-width: 1180px;
+  margin-inline: auto;
+}
+.release :deep(.line) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+.release :deep(.grow) {
+  flex: 1;
+  min-width: 0;
+}
+.release :deep(.layout > article) {
+  min-width: 0;
+}
+.release :deep(.stack) {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-md);
+}
+.release :deep(.muted) {
+  color: var(--rl-color-text-muted);
+  font-size: var(--rl-font-size-sm);
+}
+.release :deep(.layout) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: var(--space-xl);
+  align-items: start;
+}
+.release :deep(h2) {
+  font-size: var(--rl-font-size-xl);
+  margin: 0;
+  font-weight: 600;
+}
+.release :deep(h3) {
+  font-size: var(--rl-font-size-lg);
+  margin: 0;
+  font-weight: 600;
+}
+.release :deep([role='alert']) {
+  color: var(--rl-color-danger);
+  padding: var(--space-sm);
+}
+.release :deep(.notice) {
+  margin-block: var(--space-md);
+  line-height: 1.5;
+  background: var(--rl-color-info-bg);
+  color: var(--rl-color-info-fg);
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+}
+.release :deep(input[readonly]) {
+  background: var(--rl-color-bg-hover);
+}
+nav {
+  max-height: calc(100dvh - 180px);
+  overflow-y: auto;
+  position: sticky;
+  top: 0;
+}
+.release nav h3 {
+  margin: 0 var(--space-sm) var(--space-md);
+}
+.mobile-section {
+  display: none;
+}
+@media (max-width: 900px) {
+  .release :deep(.line > h2.grow),
+  .release :deep(.publication-heading) {
+    flex: 1 0 100%;
+  }
+  .release :deep(.layout) {
+    display: flex;
+    flex-direction: column;
+  }
+  .layout > nav {
+    display: none;
+  }
+  .layout .mobile-section {
+    display: block;
+  }
+  .release :deep(.layout > *) {
+    width: 100%;
+  }
+}

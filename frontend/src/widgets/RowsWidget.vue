@@ -12,6 +12,7 @@
 // read-only with the reason, and the widget never emits, so a save keeps it.
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { mandatory, shown, suggestion } from '@/utils/fieldRules'
 import type { PropertyDef } from '@/types'
 import type { RowIssue, WidgetProps } from './types'
 import RlButton from 'rela-components/components/common/RlButton.vue'
@@ -26,7 +27,12 @@ const emit = defineEmits<{ 'update:modelValue': [value: unknown] }>()
 const { t } = useI18n()
 
 const fieldDefs = computed<Record<string, PropertyDef>>(() => props.propertyDef?.rows?.fields ?? {})
-const fields = computed(() => Object.keys(fieldDefs.value).sort())
+const fields = computed(() => {
+  const names = Object.keys(fieldDefs.value).sort()
+  const position = (k: string) => props.cellRules?.[k]?.position ?? Infinity
+  return names.sort((a, b) => position(a) - position(b))
+})
+const cards = computed(() => editing.value && (fields.value.length > 3 || !!props.cellRules))
 const max = computed(() => props.propertyDef?.rows?.max ?? Infinity)
 const malformed = computed(() => rowsShapeProblem(props.modelValue, fieldDefs.value, max.value))
 const rows = computed<Row[]>(() =>
@@ -87,6 +93,11 @@ function setCell(i: number, name: string, value: unknown) {
   const row: Row = { ...rows.value[i] }
   if (isEmptyCell(value)) delete row[name]
   else row[name] = value
+  for (const [k, rule] of Object.entries(props.cellRules ?? {})) {
+    if (!rule.suggestions || k === name || !isEmptyCell(row[k])) continue
+    const hint = suggestion(rule, row)
+    if (hint && hint !== suggestion(rule, rows.value[i])) row[k] = hint
+  }
   commit(rows.value.map((r, j) => (j === i ? row : r)))
 }
 
@@ -113,7 +124,12 @@ function moveRow(i: number, to: number) {
 </script>
 
 <template>
-  <div :id="editing ? undefined : id" class="rows-widget" :aria-describedby="describedBy">
+  <div
+    :id="editing ? undefined : id"
+    class="rows-widget"
+    :class="{ 'rows-widget--wide': cards }"
+    :aria-describedby="describedBy"
+  >
     <template v-if="malformed">
       <p class="rows-issue rows-issue--error" role="alert">
         {{
@@ -139,9 +155,19 @@ function moveRow(i: number, to: number) {
       <tbody>
         <template v-for="(row, i) in rows" :key="rowKeys[i] ?? i">
           <tr :class="{ 'rows-row--issue': issuesAt(i).length > 0 }">
-            <td v-for="f in fields" :key="f">
-              <label v-if="editing" class="rows-sr-only" :for="cellId(i, f)">
-                {{ t('widgets.rows.cellLabel', { field: label(f), n: i + 1 }) }}
+            <td v-for="f in fields.filter((name) => shown(cellRules?.[name], row))" :key="f">
+              <label
+                v-if="editing"
+                :class="cards ? 'rows-label' : 'rows-sr-only'"
+                :for="cellId(i, f)"
+              >
+                {{ cards ? label(f) : t('widgets.rows.cellLabel', { field: label(f), n: i + 1 }) }}
+                <span
+                  v-if="cards && (fieldDefs[f]?.required || mandatory(cellRules?.[f], row))"
+                  aria-hidden="true"
+                >
+                  *</span
+                >
               </label>
               <component
                 :is="cellWidget(f)"
@@ -151,11 +177,21 @@ function moveRow(i: number, to: number) {
                 :property-def="fieldDefs[f]"
                 :property-name="f"
                 :label="t('widgets.rows.cellLabel', { field: label(f), n: i + 1 })"
-                :required="fieldDefs[f]?.required"
+                :required="fieldDefs[f]?.required || mandatory(cellRules?.[f], row)"
                 :invalid="cellInvalid(i, f)"
                 :entity-type="entityType"
                 @update:model-value="(v: unknown) => setCell(i, f, v)"
               />
+              <small v-if="suggestion(cellRules?.[f], row)" role="status">
+                {{
+                  t(
+                    row[f] && row[f] !== suggestion(cellRules?.[f], row)
+                      ? 'release.deviation'
+                      : 'release.suggestion',
+                    { value: suggestion(cellRules?.[f], row) }
+                  )
+                }}
+              </small>
             </td>
             <td v-if="editing" class="rows-actions">
               <RlButton
@@ -212,6 +248,39 @@ function moveRow(i: number, to: number) {
 </template>
 
 <style scoped>
+.rows-widget--wide table,
+.rows-widget--wide tbody {
+  display: block;
+}
+.rows-widget--wide thead {
+  display: none;
+}
+.rows-widget--wide tr {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  border: 1px solid var(--rl-color-border);
+  border-radius: var(--rl-radius-lg);
+  padding: var(--space-sm);
+  margin-bottom: var(--space-sm);
+  gap: var(--space-sm);
+}
+.rows-widget.rows-widget--wide tbody td {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: auto;
+  gap: var(--space-xs);
+}
+.rows-widget.rows-widget--wide tbody td.rows-actions {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  justify-content: flex-end;
+}
+.rows-label {
+  font-size: var(--rl-font-size-sm);
+  font-weight: 500;
+}
+
 .rows-widget table {
   border-collapse: collapse;
 }

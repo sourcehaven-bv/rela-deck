@@ -51,12 +51,13 @@ type listWire struct {
 }
 
 type entityPageWire struct {
-	CompactHeader     bool `json:"compact_header,omitempty"`
-	CommentsOpen      bool `json:"comments_open,omitempty"`
-	BodyCommentsOnly  bool `json:"body_comments_only,omitempty"`
-	SingleColumn      bool `json:"single_column,omitempty"`
-	SubtleBodyHeading bool `json:"subtle_body_heading,omitempty"`
-	IconBar           bool `json:"icon_bar,omitempty"`
+	Release           *uiconfig.Release `json:"release,omitempty"`
+	CompactHeader     bool              `json:"compact_header,omitempty"`
+	CommentsOpen      bool              `json:"comments_open,omitempty"`
+	BodyCommentsOnly  bool              `json:"body_comments_only,omitempty"`
+	SingleColumn      bool              `json:"single_column,omitempty"`
+	SubtleBodyHeading bool              `json:"subtle_body_heading,omitempty"`
+	IconBar           bool              `json:"icon_bar,omitempty"`
 	// TaskSections is keyed by the source of a section of the page.
 	TaskSections map[string]taskSectionWire `json:"task_sections,omitempty"`
 	ParentLine   *parentLineWire            `json:"parent_line,omitempty"`
@@ -258,7 +259,7 @@ func entityPagesWire(ui uiconfig.Config, api v1.Config, schema uihost.SchemaSumm
 	for id, p := range ui.EntityPages {
 		if slices.Contains(types, id) {
 			out[id] = entityPageWire{
-				CompactHeader: p.CompactHeader, CommentsOpen: p.CommentsOpen,
+				Release: p.Release, CompactHeader: p.CompactHeader, CommentsOpen: p.CommentsOpen,
 				BodyCommentsOnly: p.BodyCommentsOnly, SingleColumn: p.SingleColumn,
 				SubtleBodyHeading: p.SubtleBodyHeading, IconBar: p.IconBar,
 				TaskSections: taskSectionsWire(id, p.TaskSections, api, schema),

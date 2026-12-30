@@ -601,6 +601,7 @@ export interface ListQueryScope {
 }
 
 export interface ListParams extends ListQueryScope {
+  only_ids?: string
   /**
    * kanban_id is list_id for a board. A read names at most one of the two.
    * Not on ListQueryScope: a position scope carries list_id only.

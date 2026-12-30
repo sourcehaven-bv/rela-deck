@@ -16,6 +16,10 @@ import { api } from './client'
 // CopyInvokeResult reports what an invoked copy produced. Mirrors
 // v1.CopyResult.
 export interface CopyInvokeResult {
+  reference?: string
+  version?: number
+  sequence?: number
+  preview?: string
   definition: string
   entityId: string
   // The coordinate written — `published`, `nl`. Empty means the default state.
@@ -50,9 +54,17 @@ export async function invokeCopy(
   name: string,
   sourceId: string,
   targetId?: string,
+  options?: {
+    expected_sequence?: number
+    expected_payload?: string
+    expected_projection?: string
+    refresh_snapshots?: boolean
+    preview?: boolean
+  }
 ): Promise<CopyInvokeResult> {
   return api.post<CopyInvokeResult>(`/_copies/${encodeURIComponent(name)}`, {
     source_id: sourceId,
+    ...options,
     ...(targetId ? { target_id: targetId } : {}),
   })
 }

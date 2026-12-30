@@ -158,6 +158,23 @@ describe('RelationPicker — entity label rendering', () => {
     wrapper.unmount()
   })
 
+  it('filters new choices while keeping existing links visible and removable', async () => {
+    const linked = entity('TKT-101', 'Linked')
+    const wrapper = await mountPicker(
+      [linked.id],
+      [linked, entity('TKT-102', 'Hidden'), entity('TKT-103', 'Allowed')]
+    )
+    await wrapper.setProps({ candidateFilter: (row: Entity) => row.id === 'TKT-103' })
+    await wrapper.get('input[role="combobox"]').trigger('focus')
+    expect(wrapper.findAll('.dropdown-item .entity-label').map((item) => item.text())).toEqual([
+      'Allowed (TKT-103)',
+    ])
+    expect(wrapper.get('.selected-entity').text()).toContain('Linked')
+    await wrapper.get('.remove-btn').trigger('click')
+    expect(wrapper.emitted('update')).toEqual([[[]]])
+    wrapper.unmount()
+  })
+
   it('dropdown search filters on _title (display name), not just id', async () => {
     const a = entity('TKT-200', 'Alpha feature')
     const b = entity('TKT-201', 'Beta feature')

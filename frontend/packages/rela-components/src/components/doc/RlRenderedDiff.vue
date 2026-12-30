@@ -14,6 +14,8 @@ const { before, after, context = 1 } = defineProps<{
   after: string
   /** Unchanged blocks kept visible on each side of a change. */
   context?: number
+  /** Hide navigation for a single change in an embedded field. */
+  compact?: boolean
 }>()
 
 const messages = useMessages()
@@ -62,7 +64,7 @@ function step(delta: number) {
   <div ref="root" class="rl-rd">
     <p v-if="!total" class="rl-rd__empty">{{ messages.diffNoChanges }}</p>
     <template v-else>
-      <div class="rl-rd__bar" role="group" :aria-label="messages.diffChangeCount({ count: total })">
+      <div v-if="!compact || total > 1" class="rl-rd__bar" role="group" :aria-label="messages.diffChangeCount({ count: total })">
         <span class="rl-rd__count">{{ messages.diffChangeCount({ count: total }) }}</span>
         <span class="rl-rd__pos" aria-live="polite">{{ messages.diffPosition({ current: current + 1, total }) }}</span>
         <button type="button" class="rl-rd__step" :aria-label="messages.diffPrevious" @click="step(-1)">↑</button>

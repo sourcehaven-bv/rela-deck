@@ -133,6 +133,22 @@ const anchorType = computed(() => pageConfig.value?.entity_type)
 const anchorId = computed(() => (anchorType.value ? (props.entity ?? props.tab) : undefined))
 const tabId = computed(() => routeTabId(pageConfig.value, props))
 const activeTab = computed(() => tabs.value.find((t) => t.id === tabId.value))
+const ReleasePage = defineAsyncComponent(() => import('@/components/release/ReleasePage.vue'))
+const release = computed(() => {
+  const config = anchorType.value && schemaStore.deck?.entity_pages?.[anchorType.value]?.release
+  const tab = activeTab.value?.id
+  if (
+    config &&
+    config.page === props.page &&
+    tab &&
+    (tab === config.editor ||
+      tab === config.review?.tab ||
+      tab === config.versions.tab ||
+      Object.prototype.hasOwnProperty.call(config.publications ?? {}, tab))
+  )
+    return config
+  return undefined
+})
 const steps = computed(() => pageConfig.value?.mode === 'steps')
 
 function tabHref(id: string): string {
@@ -161,9 +177,15 @@ watchEffect(() => {
  * same 404. Keyed like the entity's detail, so an SSE change to it refetches
  * the title and badge. A refetch that is refused drops what was held.
  */
+const reviewAnchor = computed(() => {
+  const config = release.value
+  if (!config || !config.versions.review_world || tabs.value.some((t) => t.id === config.editor))
+    return anchorId.value
+  return anchorId.value + '@' + config.versions.review
+})
 const anchorQuery = useQuery({
-  key: () => entityKeys.detail(anchorType.value ?? '', anchorId.value ?? ''),
-  query: () => getEntity(anchorType.value as string, anchorId.value as string),
+  key: () => entityKeys.detail(anchorType.value ?? '', reviewAnchor.value ?? ''),
+  query: () => getEntity(anchorType.value as string, reviewAnchor.value as string),
   enabled: () => !!anchorType.value && !!anchorId.value,
 })
 const queryCache = useQueryCache()
@@ -172,10 +194,12 @@ const queryCache = useQueryCache()
 useLiveSubscription(
   'page-anchor',
   () =>
-    anchorType.value && anchorId.value ? liveEntityPath(anchorType.value, anchorId.value) : null,
+    anchorType.value && anchorId.value
+      ? liveEntityPath(anchorType.value, reviewAnchor.value ?? anchorId.value)
+      : null,
   () =>
     void invalidateWhenVisible(queryCache, {
-      key: entityKeys.detail(anchorType.value ?? '', anchorId.value ?? ''),
+      key: entityKeys.detail(anchorType.value ?? '', reviewAnchor.value ?? ''),
       exact: true,
     })
 )
@@ -206,6 +230,11 @@ function toViewTab(tab: SidebarPageTab): ViewTab {
  * URL carries no query: sort, filters and selection belong to the tab they
  * were made on.
  */
+function openEditorField(id: string, field?: string) {
+  if (field) void router.push({ path: tabHref(id), query: { field } })
+  else select(id)
+}
+
 function select(id: string) {
   if (id !== props.tab) void router.push(tabHref(id))
 }
@@ -439,6 +468,16 @@ onBeforeUnmount(() => {
           : t('page.anchorNone', { type: pageConfig.label.toLocaleLowerCase(intlLocale()) })
       "
     />
+    <ReleasePage
+      v-else-if="release && activeTab && anchor && anchorType"
+      :key="page + '/' + anchor.type + '/' + anchor.id"
+      :config="release"
+      :anchor="anchor"
+      :tab="activeTab"
+      :tabs="tabs"
+      @navigate="openEditorField"
+    />
+    <template v-else-if="release" />
     <PageWalk
       v-else-if="activeTab?.walk"
       :key="`walk/${page}/${anchorId ?? ''}/${activeTab.id}`"

@@ -70,8 +70,131 @@ export interface FormSettings {
   relation_from_parent?: Record<string, string>
 }
 
+export interface EditorRelation {
+  relation: string
+  target: string
+  label: string
+  section: string
+  face: string
+  available?: string
+}
+export interface Release {
+  form?: string
+  rules?: Record<string, import('@/utils/fieldRules').FieldRule>
+  notices?: Array<{ section: string; when: string; text: string }>
+  editor_relations?: EditorRelation[]
+  page: string
+  editor?: string
+  versions: VersionBinding
+  review?: ReviewBinding
+  publications?: Record<string, PublicationBinding>
+}
+
+export interface VersionBinding {
+  tab?: string
+  review_world?: string
+  atomic?: boolean
+  dependencies?: string
+  draft: string
+  review: string
+  approved: string
+  number: string
+  snapshot: string
+  approve: string
+  approve_without_review?: string
+}
+
+export interface ReviewBinding {
+  status_type?: string
+  status_prefix?: string
+  record_type?: string
+  reference?: string
+  tab: string
+  requests: string
+  recipients: string
+  relation: string
+  prefix: string
+  record: string
+  number: string
+  recipient: string
+  name: string
+  subject: string
+  state: string
+  deadline: string
+  message: string
+  display: string
+  invitable: string
+  initial: string
+  steps: ReviewStep[]
+  decisions: Decision[]
+}
+
+export interface ReviewStep {
+  when: string
+  label: string
+}
+
+export interface Decision {
+  value: string
+  label: string
+  status: string
+  comment?: boolean
+  positive?: boolean
+}
+
+export interface PublicationBinding {
+  impact_world?: string
+  receipt?: string
+  delivery?: string
+  projection?: boolean
+  inbox?: string
+  entity: string
+  relation: string
+  prefix: string
+  world: string
+  selection: string
+  published: string
+  state: string
+  online: string
+  record: string
+  number: string
+  payload: string
+  publish: string
+  withdraw: string
+  title: string
+  fields: PublicationField[]
+  relations?: PublicationRelation[]
+}
+
+export type RelationMode = 'live' | 'tracked' | 'snapshot'
+export interface PublicationRelation {
+  inverse?: string
+  on_unavailable?: string
+  relation: string
+  label: string
+  target: string
+  face: string
+  world: string
+  available?: string
+  mode?: RelationMode
+  fields: RelatedField[]
+}
+
+export interface RelatedField extends PublicationField {
+  label: string
+  mode?: RelationMode
+  requires_review?: boolean
+}
+
+export interface PublicationField {
+  property: string
+  required?: boolean
+  default?: boolean
+}
+
 /** `ui.deck.entity_pages.<entity type>`. */
 export interface EntityPageSettings {
+  release?: Release
   compact_header?: boolean
   comments_open?: boolean
   /** New comments go on the body only. */

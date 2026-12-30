@@ -8,9 +8,10 @@
  * screen waits, at most [sidebarWaitMs], so a cold load does not flash the
  * plain screen; a sidebar that fails to load must not leave it blank.
  */
-import { computed, onBeforeUnmount, ref, watchEffect } from 'vue'
+import { defineAsyncComponent, computed, onBeforeUnmount, ref, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import EntityDetail from '@/components/entity/EntityDetail.vue'
+import { useSchemaStore } from '@/stores/schema'
 import { usePageStore } from '@/stores/pages'
 import { useSpaceStore } from '@/stores/space'
 import { pageTabPath } from '@/utils/pageContext'
@@ -31,12 +32,40 @@ const timer = setTimeout(() => (waited.value = true), sidebarWaitMs)
 onBeforeUnmount(() => clearTimeout(timer))
 const ready = computed(() => pageStore.loaded || waited.value)
 
+const schema = useSchemaStore()
+const ReleaseLink = defineAsyncComponent(() => import('@/components/release/ReleaseLink.vue'))
+const releasePage = computed(() => {
+  if (route.query.plain === '1') return undefined
+  const targets = []
+  for (const [type, { release }] of Object.entries(schema.deck.entity_pages ?? {})) {
+    const review = release?.review
+    if (
+      release &&
+      review &&
+      props.type === review.requests &&
+      pageStore.pages[release.page]?.tabs.some((t) => t.id === review.tab)
+    )
+      targets.push({ type, page: release.page, review })
+  }
+  return targets.length ? { targets } : undefined
+})
+
 const detailPath = computed(() => {
   if (route.query.plain === '1') return undefined
   for (const [page, cfg] of Object.entries(pageStore.pages)) {
-    if (!cfg.replaces_detail || cfg.entity_type !== props.type) continue
-    const tab = cfg.tabs.find((t) => t.view === 'detail')
-    if (tab) return spaceStore.href(pageTabPath({ page, tab: tab.id, entity: props.id }))
+    if (cfg.entity_type !== props.type) continue
+    const release = schema.deck.entity_pages?.[props.type]?.release
+    const tab = release?.review?.tab
+    if (
+      release?.page === page &&
+      tab &&
+      !cfg.tabs.some((t) => t.id === release.editor) &&
+      cfg.tabs.some((t) => t.id === tab)
+    )
+      return spaceStore.href(pageTabPath({ page, tab, entity: props.id }))
+    if (!cfg.replaces_detail) continue
+    const detail = cfg.tabs.find((t) => t.view === 'detail')
+    if (detail) return spaceStore.href(pageTabPath({ page, tab: detail.id, entity: props.id }))
   }
   return undefined
 })
@@ -47,5 +76,12 @@ watchEffect(() => {
 </script>
 
 <template>
-  <EntityDetail v-if="ready && !detailPath" :entity-type="type" :entity-id="id" names-tab />
+  <ReleaseLink
+    v-if="ready && releasePage"
+    :id="id"
+    :key="type + id"
+    v-bind="releasePage"
+    :type="type"
+  />
+  <EntityDetail v-else-if="ready && !detailPath" :entity-type="type" :entity-id="id" names-tab />
 </template>

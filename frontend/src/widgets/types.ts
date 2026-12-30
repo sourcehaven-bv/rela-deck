@@ -29,6 +29,7 @@ type WidgetMode = 'display' | 'edit'
 // via WidgetRoutingHint, not a real PropertyDef). Widgets that need
 // schema info in display mode must tolerate its absence.
 export interface WidgetProps<T = unknown> {
+  cellRules?: Record<string, import('@/utils/fieldRules').FieldRule>
   modelValue: T
   // The widget's render mode. Required.
   mode: WidgetMode
