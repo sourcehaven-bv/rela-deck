@@ -24,7 +24,7 @@ func TestOptions_FollowsEmbeddedSPA(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Options: %v", err)
 	}
-	if len(opts) != 3 {
-		t.Fatalf("Options returned %d options, want UI, collab and tenant shell", len(opts))
+	if len(opts) != 4 {
+		t.Fatalf("Options returned %d options, want release check, UI, collab and tenant shell", len(opts))
 	}
 }

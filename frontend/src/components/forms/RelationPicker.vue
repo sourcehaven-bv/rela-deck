@@ -41,6 +41,7 @@ export interface RelationPickerIncomingState {
 }
 
 const props = defineProps<{
+  candidateFilter?: (row: Entity) => boolean
   field: FormFieldOrRelation
   entityType: string
   entityId?: string
@@ -295,6 +296,7 @@ const linkableCandidates = computed(() =>
 const filteredCandidates = computed(() => {
   const offered = linkableCandidates.value.filter(
     (c) =>
+      (!props.candidateFilter || props.candidateFilter(c)) &&
       !effectiveValue.value.includes(candidateKey(c)) &&
       (!isScoped.value || (scopeAllowed.value?.has(c.id) ?? false))
   )

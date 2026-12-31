@@ -55,6 +55,7 @@ const (
 
 // EntityPage is `ui.deck.entity_pages.<entity type>:`.
 type EntityPage struct {
+	Release *Release `yaml:"release"`
 	// CompactHeader draws Edit as an icon and puts the other actions in the
 	// "more actions" menu, also where the full row fits.
 	CompactHeader bool `yaml:"compact_header"`
@@ -124,7 +125,7 @@ var (
 	boardKeys      = []string{"hide_card_ids", "add_label", "card_footer", "card_avatar"}
 	entityTypeKeys = []string{"marker"}
 	listKeys       = []string{"listed_groups_only", "add_label", "hide_checkboxes", "plain_links"}
-	entityPageKeys = []string{"compact_header", "comments_open", "body_comments_only", "single_column", "subtle_body_heading", "icon_bar", "task_sections", "parent_line"}
+	entityPageKeys = []string{"release", "compact_header", "comments_open", "body_comments_only", "single_column", "subtle_body_heading", "icon_bar", "task_sections", "parent_line"}
 	parentLineKeys = []string{"source", "relation"}
 	formKeys       = []string{"template_label", "template_select", "add_another", "relation_from_parent"}
 	checklistKeys  = []string{"dashboard", "list", "property", "done", "date"}
@@ -174,6 +175,11 @@ func validateSettings(ui Config, cfg *uiconf.Config) []string {
 	}
 	errs = append(errs, validateTaskSections(ui.EntityPages)...)
 	for _, id := range slices.Sorted(maps.Keys(ui.EntityPages)) {
+		if r := ui.EntityPages[id].Release; r != nil {
+			if err := r.validate(); err != nil {
+				errs = append(errs, "entity_pages."+id+".release: "+err.Error())
+			}
+		}
 		if p := ui.EntityPages[id].ParentLine; p != nil && isBlank(p.Source) {
 			errs = append(errs, fmt.Sprintf("entity_pages.%s.parent_line: source is required", id))
 		}

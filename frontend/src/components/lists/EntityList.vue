@@ -1283,6 +1283,11 @@ function navigateToEntity(entity: Entity) {
  * wherever they came from, which is what they mean by it.
  */
 function openPanel(entity: Entity) {
+  const pages = schemaStore.deck?.entity_pages
+  if (pages?.[entity.type]?.release || Object.values(pages ?? {}).some((p) => p.release?.review?.requests === entity.type)) {
+    navigateToEntity(entity)
+    return
+  }
   if (entity.id === selectedEntityId.value) return
   void router.replace({ query: { ...route.query, selected: entity.id } })
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/Sourcehaven-BV/rela-deck/internal/dataentry"
+	"github.com/Sourcehaven-BV/rela-deck/internal/dataentry/uiconfig"
 	"github.com/Sourcehaven-BV/rela/pkg/relaserver"
 )
 
@@ -21,6 +22,7 @@ func Options(args []string) ([]relaserver.Option, error) {
 		return nil, fmt.Errorf("embedded SPA check failed: %w", err)
 	}
 	return []relaserver.Option{
+		relaserver.WithProjectCheck(uiconfig.CheckReleaseProject),
 		relaserver.WithUI(dataentry.Builder()),
 		relaserver.WithCollab(dataentry.EmbeddedBuildID()),
 		relaserver.WithTenantShell(dataentry.TenantShell),

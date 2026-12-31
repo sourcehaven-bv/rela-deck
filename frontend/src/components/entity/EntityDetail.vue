@@ -207,7 +207,17 @@ const emit = defineEmits<{
 
 const router = useRouter()
 const route = useRoute()
+import { destinations } from '@/components/release/operations'
+import PublicationInbox from '@/components/release/PublicationInbox.vue'
 const schemaStore = useSchemaStore()
+const impactDestinations = computed(() =>
+  destinations(schemaStore.deck).filter(
+    (d) =>
+      d.binding.relations?.some((l) => l.target === entityType && l.inverse) &&
+      d.binding.impact_world &&
+      schemaStore.worlds.has(d.binding.impact_world)
+  )
+)
 const uiStore = useUIStore()
 const { t } = useI18n()
 // Backlinks come from the mention index, which keeps no history, so a
@@ -3229,6 +3239,12 @@ function treeContainsEntity(nodes: ViewTreeNode[] | undefined, id: string): bool
         @close="pileActions.newPileOpen.value = false"
       />
 
+      <PublicationInbox
+        v-for="dest in impactDestinations"
+        :key="dest.root + '/' + dest.tab + '/' + entityId"
+        :dest="dest"
+        :target="{ id: entry?.id ?? entityId, type: entityType }"
+      />
       <!-- Inaccessible (git-crypt encrypted) banner. Sits above the
            sections so it dominates the visual hierarchy when the entity
            cannot be read with the current key. -->
