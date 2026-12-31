@@ -2,17 +2,8 @@ import { test, expect } from './fixtures';
 import { EntityPage } from '../pages';
 
 /**
- * Mermaid diagrams in entity body content, rendered in a REAL browser through
- * the real mermaid library and the real sanitizer.
- *
- * The unit tests in frontend/src/utils/markdown.test.ts mock mermaid.render()
- * — necessary for the attack cases, since strict mermaid never emits a
- * <script> — so this is the one place that checks what mermaid ACTUALLY emits
- * survives sanitization. Flowchart labels are XHTML inside <foreignObject>, and
- * every single-pass DOMPurify configuration silently discards them while the
- * shapes still render: the diagram looks fine and reads as empty boxes. jsdom
- * cannot run mermaid at all (no layout engine — getBBox), so this cannot be a
- * unit test.
+ * Exercise the real Mermaid renderer and sanitizer in Chromium. The Markdown
+ * unit tests mock SVG output and cannot verify the positions of label lines.
  */
 test.describe('Mermaid diagrams in entity content', () => {
   let featureId: string | null = null;
@@ -53,12 +44,13 @@ test.describe('Mermaid diagrams in entity content', () => {
     expect(labels).toContain('Line2');
     expect(labels).toContain('Done');
 
-    // The label SUBTREE must survive, not just its text: text alone also
-    // survives the broken configurations. The .nodeLabel wrapper is mermaid's
-    // styling hook; the <br> is what keeps a multi-line node from collapsing
-    // into one run-together word.
-    expect(await entity.mermaidLabelElementCount()).toBeGreaterThan(0);
-    expect(await entity.mermaidLabelLineBreakCount()).toBeGreaterThan(0);
+    const lines = await entity.mermaidLabelLines('Line1');
+    expect(lines.map((line) => line.text)).toEqual(['Line1', 'Line2']);
+    for (const line of lines) {
+      expect(line.width).toBeGreaterThan(0);
+      expect(line.height).toBeGreaterThan(0);
+    }
+    expect(lines[1]!.top).toBeGreaterThan(lines[0]!.top);
   });
 
   test('strips executable content from a hostile label', async ({ appPage }) => {
@@ -67,8 +59,6 @@ test.describe('Mermaid diagrams in entity content', () => {
     await entity.waitForMermaidDiagram();
 
     expect(await entity.mermaidEventHandlerAttributes()).toEqual([]);
-    // Strict mermaid strips the handler but still emits the <img>; the
-    // sanitizer must remove the element itself.
     expect(await entity.mermaidEmbeddedMediaCount()).toBe(0);
   });
 });

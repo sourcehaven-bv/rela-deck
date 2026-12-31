@@ -728,22 +728,18 @@ export class EntityPage extends BasePage {
     await expect(this.mermaidDiagrams.first()).toBeVisible({ timeout: 15_000 });
   }
 
-  /** Text of every node label in the first diagram. Flowchart labels are
-   *  XHTML inside <foreignObject>; sequence labels are SVG <text>. */
   async mermaidLabelTexts(): Promise<string[]> {
-    return this.mermaidDiagrams.first().locator('foreignObject, text').allTextContents();
+    return this.mermaidDiagrams.first().locator('.node text').allTextContents();
   }
 
-  /** Number of mermaid `.nodeLabel` wrappers inside the first diagram's
-   *  labels. Zero means the label MARKUP was stripped even if text survived. */
-  async mermaidLabelElementCount(): Promise<number> {
-    return this.mermaidDiagrams.first().locator('foreignObject .nodeLabel').count();
-  }
-
-  /** Number of <br> elements inside the first diagram's labels — a
-   *  multi-line node label that survived sanitization keeps its line break. */
-  async mermaidLabelLineBreakCount(): Promise<number> {
-    return this.mermaidDiagrams.first().locator('foreignObject br').count();
+  async mermaidLabelLines(label: string) {
+    return this.mermaidDiagrams.first().locator('.node text')
+      .filter({ hasText: label })
+      .locator('tspan')
+      .evaluateAll((spans) => spans.map((span) => {
+        const { top, width, height } = span.getBoundingClientRect();
+        return { text: span.textContent, top, width, height };
+      }));
   }
 
   /** Names of every on* attribute anywhere inside the first diagram. */
