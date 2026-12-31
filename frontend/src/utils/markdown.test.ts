@@ -17,6 +17,17 @@ import {
 } from './markdown'
 import { setLinkSpace } from './spacePath'
 
+function flowchartResult(svg: string): import('mermaid').RenderResult {
+  return {
+    svg,
+    diagramType: 'flowchart',
+    width: 100,
+    height: 50,
+    warnings: [],
+    bindFunctions: vi.fn(),
+  }
+}
+
 describe('markdown', () => {
   describe('renderMarkdown', () => {
     it('returns empty string for empty content', () => {
@@ -503,11 +514,7 @@ describe('markdown', () => {
 
       // Mock mermaid.render to avoid actual rendering
       const mermaid = await import('mermaid')
-      vi.spyOn(mermaid.default, 'render').mockResolvedValue({
-        svg: '<svg>mocked</svg>',
-        diagramType: 'flowchart',
-        bindFunctions: vi.fn(),
-      })
+      vi.spyOn(mermaid.default, 'render').mockResolvedValue(flowchartResult('<svg>mocked</svg>'))
 
       await renderMermaidDiagrams(container)
 
@@ -537,11 +544,9 @@ describe('markdown', () => {
       container.innerHTML = '<pre class="mermaid">graph TD\nA--&gt;B</pre>'
 
       const mermaid = await import('mermaid')
-      const renderSpy = vi.spyOn(mermaid.default, 'render').mockResolvedValue({
-        svg: '<svg>server-rendered</svg>',
-        diagramType: 'flowchart',
-        bindFunctions: vi.fn(),
-      })
+      const renderSpy = vi
+        .spyOn(mermaid.default, 'render')
+        .mockResolvedValue(flowchartResult('<svg>server-rendered</svg>'))
 
       await renderMermaidDiagrams(container)
 
@@ -580,11 +585,7 @@ describe('markdown', () => {
         const container = document.createElement('div')
         container.innerHTML = '<pre><code class="language-mermaid">graph TD\nA-->B</code></pre>'
         const mermaid = await import('mermaid')
-        vi.spyOn(mermaid.default, 'render').mockResolvedValue({
-          svg,
-          diagramType: 'flowchart',
-          bindFunctions: vi.fn(),
-        })
+        vi.spyOn(mermaid.default, 'render').mockResolvedValue(flowchartResult(svg))
         await renderMermaidDiagrams(container)
         const diagram = container.querySelector('.mermaid-diagram')
         expect(diagram).toBeTruthy()
